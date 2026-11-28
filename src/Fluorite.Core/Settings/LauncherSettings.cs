@@ -36,6 +36,19 @@ public enum VersionCardAction
     CopyVersion,
 }
 
+/// <summary>
+/// Where a game's log opens (Settings › Open a game's log): from Activity or a notification, and when the game launches
+/// or crashes. Either can be asked for by hand too.
+/// </summary>
+public enum GameLogPlace
+{
+    /// <summary>In the launcher: on the instance's page, or on a page of its own for a copy launched alongside.</summary>
+    Launcher,
+
+    /// <summary>In a window of its own, beside the launcher.</summary>
+    Window,
+}
+
 /// <summary>How the launcher's own window opens (Settings › Launcher window size). It can be resized either way.</summary>
 public enum LauncherWindowMode
 {
@@ -116,8 +129,22 @@ public sealed class LauncherSettings
     public HomeLoadingStyle HomeLoading { get; set; } = HomeLoadingStyle.Indicator;
     public VersionCardAction VersionCardClick { get; set; } = VersionCardAction.NewInstance;
     public bool CloseToTray { get; set; }
+    public GameLogPlace OpenGameLogIn { get; set; } = GameLogPlace.Launcher;
+
+    /// <summary>A launch opens its log (where <see cref="OpenGameLogIn"/> says), to follow it as it goes.</summary>
     public bool ShowLogOnLaunch { get; set; }
+
     public bool ShowLogOnCrash { get; set; } = true;
+
+    /// <summary>A game's log window closes as the game does; not after a crash, which it explains.</summary>
+    public bool CloseLogWindowOnExit { get; set; } = true;
+
+    /// <summary>A log window's size, in DIPs: as the last one was closed.</summary>
+    public const int DefaultLogWindowWidth = 960, DefaultLogWindowHeight = 640;
+
+    public int LogWindowWidth { get; set; } = DefaultLogWindowWidth;
+    public int LogWindowHeight { get; set; } = DefaultLogWindowHeight;
+
     public bool NotifyOnGameExit { get; set; } = true;
 
     /// <summary>Show the instance being played on Discord (Rich Presence), in builds that have a Discord application. Off until the user turns it on.</summary>

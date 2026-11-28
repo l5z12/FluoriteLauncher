@@ -50,6 +50,26 @@ public static class Bind
     /// <summary>A crash finding's icon: a warning for a likely cause, a question mark for a possible one.</summary>
     public static string FindingGlyph(bool possible) => possible ? "" : "";
     public static Brush FindingBrush(bool possible) => Resource(possible ? "SystemFillColorCautionBrush" : "SystemFillColorCriticalBrush");
+
+    /// <summary>"  ·  text" after a name, or nothing while there's no text.</summary>
+    public static string After(string? text) => string.IsNullOrEmpty(text) ? "" : "  ·  " + text;
+
+    /// <summary>A session's dot: launching, running, crashed (or failed), or over.</summary>
+    public static Brush SessionBrush(bool preparing, bool running, bool crashed) => Resource(
+        preparing ? "AccentFillColorDefaultBrush"
+        : running ? "SystemFillColorSuccessBrush"
+        : crashed ? "SystemFillColorCriticalBrush"
+        : "TextFillColorTertiaryBrush");
+
+    /// <summary>A session's state by its name: the pill behind it, then its word.</summary>
+    public static Brush SessionBackground(bool preparing, bool running, bool crashed) => Resource(
+        preparing ? "SystemFillColorAttentionBackgroundBrush"
+        : running ? "SystemFillColorSuccessBackgroundBrush"
+        : crashed ? "SystemFillColorCriticalBackgroundBrush"
+        : "SystemFillColorNeutralBackgroundBrush");
+
+    public static Brush SessionText(bool preparing, bool running, bool crashed) =>
+        preparing || running || crashed ? SessionBrush(preparing, running, crashed) : Resource("TextFillColorSecondaryBrush");
     public static string PinText(bool pinned) => Services.Loc.Get(pinned ? "Content_Unpin" : "Content_Pin");
     public static string Time(DateTimeOffset t) => t.ToLocalTime().ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
     public static string Level(GameLogLevel l) => l == GameLogLevel.Unknown ? "" : l.ToString().ToUpperInvariant();

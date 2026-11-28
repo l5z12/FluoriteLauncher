@@ -760,6 +760,13 @@ public sealed partial class LibraryViewModel(
         item.IsRunning = true;
     }
 
+    /// <summary>Another copy alongside the running one, as <paramref name="accountId"/> or the usual account.</summary>
+    public void LaunchAnother(InstanceItem item, string? accountId)
+    {
+        runner.LaunchAnother(item.Instance, accountId);
+        item.IsRunning = true;
+    }
+
     [RelayCommand]
     private static void OpenFolder(InstanceItem item) =>
         System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(item.Instance.GameDirectory) { UseShellExecute = true });

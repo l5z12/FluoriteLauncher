@@ -33,6 +33,15 @@ public sealed record CrashContext
     /// <summary>Only crash files written after this count (the session's start).</summary>
     public DateTimeOffset? Since { get; init; }
 
+    /// <summary>The game's process: Java names its crash log after it (<c>hs_err_pid&lt;id&gt;.log</c>).</summary>
+    public int? ProcessId { get; init; }
+
+    /// <summary>
+    /// Another game ran in <see cref="GameDirectory"/> meanwhile: the newest crash file there may be that game's, so
+    /// only the files this session names (in its log, or by its process id) are taken.
+    /// </summary>
+    public bool SharedDirectory { get; init; }
+
     public int? JavaMajor { get; init; }
     public CpuArch JavaArch { get; init; }
 
@@ -378,14 +387,19 @@ public static partial class CrashAnalyzer
             if (File.Exists(path))
                 return path;
         }
-        return NewestSince(context.GameDirectory is { } dir ? Path.Combine(dir, "crash-reports") : null, "*.txt", context.Since);
+        return context.SharedDirectory ? null
+            : NewestSince(context.GameDirectory is { } dir ? Path.Combine(dir, "crash-reports") : null, "*.txt", context.Since);
     }
 
     private static string? FindJvmCrashLog(CrashContext context)
     {
         if (JvmLogPath().Match(context.Log) is { Success: true } m && File.Exists(m.Groups["path"].Value))
             return m.Groups["path"].Value;
-        return NewestSince(context.GameDirectory, "hs_err_pid*.log", context.Since);
+        // Java writes it to its working folder (the game's), named after its process.
+        if (context is { GameDirectory: { } gameDir, ProcessId: { } pid }
+            && Path.Combine(gameDir, $"hs_err_pid{pid.ToString(CultureInfo.InvariantCulture)}.log") is var own && File.Exists(own))
+            return own;
+        return context.SharedDirectory ? null : NewestSince(context.GameDirectory, "hs_err_pid*.log", context.Since);
     }
 
     private static string? NewestSince(string? dir, string pattern, DateTimeOffset? since)

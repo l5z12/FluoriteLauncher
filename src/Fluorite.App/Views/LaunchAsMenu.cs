@@ -12,7 +12,12 @@ namespace Fluorite.App.Views;
 /// </summary>
 internal static class LaunchAsMenu
 {
-    public static async Task FillAsync(IList<MenuFlyoutItemBase> items, GameInstance instance, Action<string> launch)
+    /// <summary>The accounts these games play as.</summary>
+    public static IReadOnlySet<string> PlayingAs(IEnumerable<RunningGame> games) =>
+        games.Select(g => g.AccountId).OfType<string>().ToHashSet(StringComparer.Ordinal);
+
+    /// <param name="playing">Accounts already in game (in a copy of the instance): marked, as a server lets each in once.</param>
+    public static async Task FillAsync(IList<MenuFlyoutItemBase> items, GameInstance instance, Action<string> launch, IReadOnlySet<string>? playing = null)
     {
         var service = App.Get<AccountService>();
         var accounts = await service.GetAccountsAsync();
@@ -25,9 +30,14 @@ internal static class LaunchAsMenu
         {
             var item = new MenuFlyoutItem
             {
-                Text = account.NeedsSignIn
-                    ? $"{account.PlayerName}  ·  {AccountItem.KindOf(account)}  ·  {Loc.Get("LaunchAs_SignInAgain")}"
-                    : $"{account.PlayerName}  ·  {AccountItem.KindOf(account)}",
+                // "Steve  ·  Microsoft", then "in game" (a copy of the instance plays as it) and "sign in again".
+                Text = string.Join("  ·  ", new[]
+                {
+                    account.PlayerName,
+                    AccountItem.KindOf(account),
+                    playing?.Contains(account.Id) == true ? Loc.Get("LaunchAs_Playing") : null,
+                    account.NeedsSignIn ? Loc.Get("LaunchAs_SignInAgain") : null,
+                }.OfType<string>()),
                 Icon = account.Id == preferred ? new FontIcon { Glyph = "" } : null,
             };
             var accountId = account.Id;
@@ -43,10 +53,40 @@ internal static class LaunchAsMenu
         items.Add(manage);
     }
 
-    /// <summary>For an instance card's context menu: fills its (only) "Launch as" submenu, whose Tag is the card's item.</summary>
-    public static async Task FillSubmenuAsync(object? flyout, Action<InstanceItem, string> launch)
+    /// <summary>
+    /// An instance card's context menu as it opens (its entries' Tag is the card's item): while nothing runs, Play and
+    /// "Launch as"; once a copy runs, Play is off and "Launch another copy" and "Launch another as" stand in, so a
+    /// second copy is only ever started by asking for one. Entries are found by AutomationId: Play, LaunchAs,
+    /// LaunchAnother.
+    /// </summary>
+    public static async Task PrepareCardMenuAsync(object? flyout, Action<InstanceItem, string?> play, Action<InstanceItem, string?> another)
     {
-        if (flyout is MenuFlyout menu && menu.Items.OfType<MenuFlyoutSubItem>().FirstOrDefault() is { Tag: InstanceItem item } sub)
-            await FillAsync(sub.Items, item.Instance, accountId => launch(item, accountId));
+        if (flyout is not MenuFlyout menu || menu.Items.FirstOrDefault(e => e.Tag is InstanceItem) is not { Tag: InstanceItem item })
+            return;
+        var active = App.Get<GameRunner>().Active(item.Instance);
+        item.IsRunning = active.Count > 0; // The card may not have heard its game end (or another start it).
+        MenuFlyoutSubItem? launchAs = null;
+        foreach (var entry in menu.Items)
+        {
+            switch (Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(entry))
+            {
+                case "Play":
+                    entry.IsEnabled = !item.IsRunning;
+                    break;
+                case "LaunchAnother":
+                    entry.Visibility = item.IsRunning ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
+                    break;
+                case "LaunchAs" when entry is MenuFlyoutSubItem sub:
+                    sub.Text = Loc.Get(item.IsRunning ? "Menu_LaunchAnotherAs" : "Menu_LaunchAs/Text");
+                    launchAs = sub;
+                    break;
+            }
+        }
+        if (launchAs is null)
+            return;
+        if (item.IsRunning)
+            await FillAsync(launchAs.Items, item.Instance, accountId => another(item, accountId), PlayingAs(active));
+        else
+            await FillAsync(launchAs.Items, item.Instance, accountId => play(item, accountId));
     }
 }

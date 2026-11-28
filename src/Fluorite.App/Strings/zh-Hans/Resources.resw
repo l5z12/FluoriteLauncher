@@ -67,13 +67,13 @@
   <data name="Instance_LastPlayed" xml:space="preserve"><value>上次游玩：{0}</value></data>
   <data name="Instance_NeverPlayed" xml:space="preserve"><value>从未游玩</value></data>
   <!-- 实例 -->
-  <data name="Instance_TabLog.Text" xml:space="preserve"><value>日志</value></data>
+  <data name="Instance_TabSessions.Text" xml:space="preserve"><value>会话</value></data>
   <data name="Instance_TabSettings.Text" xml:space="preserve"><value>设置</value></data>
   <data name="Instance_CopyLog.Text" xml:space="preserve"><value>复制日志</value></data>
   <data name="Instance_AutoScroll.Content" xml:space="preserve"><value>自动滚动</value></data>
   <data name="Instance_RunningBadge.Text" xml:space="preserve"><value>运行中</value></data>
   <data name="Instance_LogEmptyTitle.Text" xml:space="preserve"><value>暂无日志</value></data>
-  <data name="Instance_LogEmptyHint" xml:space="preserve"><value>启动此实例后，游戏输出会显示在这里。</value></data>
+  <data name="Session_LogEmptyEnded" xml:space="preserve"><value>结束前没有任何输出。</value></data>
   <data name="Instance_LogEmptyStarting" xml:space="preserve"><value>游戏启动后，输出会显示在这里。</value></data>
   <data name="Instance_OpenLastLog.Content" xml:space="preserve"><value>打开上次游戏的日志</value></data>
   <data name="Instance_SettingsHint.Text" xml:space="preserve"><value>留空则使用全局设置。</value></data>
@@ -94,6 +94,57 @@
   <data name="Launch_Natives" xml:space="preserve"><value>正在解压本地库…</value></data>
   <data name="Launch_Starting" xml:space="preserve"><value>正在启动游戏…</value></data>
   <data name="Launch_Running" xml:space="preserve"><value>运行中</value></data>
+  <data name="Launch_WaitingForOther" xml:space="preserve"><value>正在等待另一个副本启动…</value></data>
+  <data name="Launch_SharedFolder" xml:space="preserve"><value>此文件夹中还有一个游戏在运行：它们共用存档、设置和模组，同一个世界一次只能在其中一个里打开。</value></data>
+  <data name="Launch_SameAccount" xml:space="preserve"><value>{0} 也在另一个游戏中：同一服务器一次只能进入其中一个。</value></data>
+  <data name="Worlds_BackupAfterOthers" xml:space="preserve"><value>此文件夹中的另一个游戏关闭后，再备份世界。</value></data>
+  <data name="Session_Number" xml:space="preserve"><value>#{0}</value></data>
+  <data name="Session_Named" xml:space="preserve"><value>{0}（{1}）</value></data>
+  <data name="Instance_StopAll" xml:space="preserve"><value>全部停止</value></data>
+  <data name="Instance_RunningCount" xml:space="preserve"><value>{0} 个运行中</value></data>
+  <data name="Instance_LaunchAnother" xml:space="preserve"><value>再启动一个</value></data>
+  <data name="Instance_StopSession" xml:space="preserve"><value>停止 {0}</value></data>
+  <data name="Session_Title" xml:space="preserve"><value>{0} — {1}</value></data>
+  <data name="Session_Label" xml:space="preserve"><value>#{0} · {1}</value></data>
+  <data name="Activity_RemoveGame.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>从列表中移除</value></data>
+  <data name="Activity_RemoveGame.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>从列表中移除</value></data>
+  <data name="Instance_RunningBadgeButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>显示会话</value></data>
+  <data name="Instance_RunningMenuButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>再启动一个…</value></data>
+  <data name="Instance_RunningMenuButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>再启动一个副本，或停止其中一个</value></data>
+  <data name="Menu_LaunchAnother.Text" xml:space="preserve"><value>再启动一个</value></data>
+  <data name="Menu_LaunchAnotherAs" xml:space="preserve"><value>使用账户再启动一个</value></data>
+  <data name="LaunchAs_Playing" xml:space="preserve"><value>游戏中</value></data>
+  <data name="Palette_LaunchAnother" xml:space="preserve"><value>再启动一个 {0}</value></data>
+  <data name="Instance_RunningBadgeButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>显示此实例的会话</value></data>
+  <data name="Session_StateLaunching" xml:space="preserve"><value>正在启动</value></data>
+  <data name="Session_StateStopped" xml:space="preserve"><value>已停止</value></data>
+  <data name="Session_StateFailed" xml:space="preserve"><value>未能启动</value></data>
+  <data name="Session_StateCrashed" xml:space="preserve"><value>已崩溃</value></data>
+  <data name="Session_StateClosed" xml:space="preserve"><value>已关闭</value></data>
+  <data name="Session_StateCancelled" xml:space="preserve"><value>已取消</value></data>
+  <data name="Session_Started" xml:space="preserve"><value>{0} 开始</value></data>
+  <data name="Session_Played" xml:space="preserve"><value>玩了 {0}</value></data>
+  <data name="Session_OpenInstance" xml:space="preserve"><value>打开 {0}</value></data>
+  <data name="Session_OpenWindowButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>在窗口中打开</value></data>
+  <data name="Session_OpenWindowButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>在单独的窗口中打开</value></data>
+  <data name="Session_ShowInLauncherButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>在启动器中显示</value></data>
+  <data name="Session_ShowInLauncherButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>在启动器中显示（关闭此窗口）</value></data>
+  <data name="Instance_SessionsEmptyTitle.Text" xml:space="preserve"><value>暂无会话</value></data>
+  <data name="Instance_SessionsEmptyHint.Text" xml:space="preserve"><value>从此实例启动的每个游戏都会带着编号显示在这里，并可打开各自的日志。</value></data>
+  <data name="Activity_OpenWindow.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>在窗口中打开</value></data>
+  <data name="Activity_OpenWindow.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>在单独的窗口中打开</value></data>
+  <data name="Activity_OpenInLauncher.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>在启动器中打开</value></data>
+  <data name="Activity_OpenInLauncher.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>在启动器内的页面中打开</value></data>
+  <data name="SessionMenu_OpenWindow.Text" xml:space="preserve"><value>在窗口中打开</value></data>
+  <data name="SessionMenu_OpenLauncher.Text" xml:space="preserve"><value>在启动器中打开</value></data>
+  <data name="SessionMenu_Remove.Text" xml:space="preserve"><value>从列表中移除</value></data>
+  <data name="Settings_OpenGameLog.Header" xml:space="preserve"><value>会话的打开位置</value></data>
+  <data name="Settings_OpenGameLog.Description" xml:space="preserve"><value>点击会话或其通知时，以及游戏启动或崩溃时。按住 Ctrl 单击或用鼠标中键单击，则在另一处打开。</value></data>
+  <data name="Settings_OpenGameLogLauncher.Content" xml:space="preserve"><value>在启动器内的页面中</value></data>
+  <data name="Settings_OpenGameLogWindow.Content" xml:space="preserve"><value>在单独的窗口中</value></data>
+  <data name="Settings_ShowLogOnLaunch.Header" xml:space="preserve"><value>游戏启动时显示日志</value></data>
+  <data name="Settings_CloseLogWindow.Header" xml:space="preserve"><value>游戏关闭时关闭日志窗口</value></data>
+  <data name="Settings_CloseLogWindow.Description" xml:space="preserve"><value>崩溃后不会关闭：窗口会显示原因。</value></data>
   <data name="Launch_Exited" xml:space="preserve"><value>游戏已关闭。</value></data>
   <data name="Launch_Crashed" xml:space="preserve"><value>游戏意外退出（退出代码 {0}）。</value></data>
   <data name="Launch_Cancelled" xml:space="preserve"><value>已取消启动。</value></data>
@@ -286,7 +337,6 @@
   <data name="Activity_Title.Text" xml:space="preserve"><value>活动</value></data>
   <data name="Activity_ClearFinished.Content" xml:space="preserve"><value>清除已结束</value></data>
   <data name="Activity_Empty.Text" xml:space="preserve"><value>当前没有正在下载或运行的任务。</value></data>
-  <data name="Activity_ViewLog.Content" xml:space="preserve"><value>查看日志</value></data>
   <data name="Activity_Stop.Content" xml:space="preserve"><value>停止</value></data>
   <data name="Modpack_ComingSoonTitle" xml:space="preserve"><value>整合包导入即将推出</value></data>
   <data name="Modpack_ComingSoonBody" xml:space="preserve"><value>Fluorite 暂时还不能导入“{0}”。整合包导入将在后续更新中提供。</value></data>
@@ -419,7 +469,6 @@
   <data name="Library_NewButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>新建实例</value></data>
   <data name="Library_RefreshButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>刷新</value></data>
   <data name="Library_OpenFolderButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>打开实例文件夹</value></data>
-  <data name="Common_StopButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>停止</value></data>
   <data name="Instance_CopyLogA11y.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>复制日志</value></data>
   <data name="Common_CancelLabel" xml:space="preserve"><value>取消</value></data>
   <data name="Common_Close" xml:space="preserve"><value>关闭</value></data>

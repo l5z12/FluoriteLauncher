@@ -9,9 +9,23 @@ public static class Dialogs
 {
     private static readonly SemaphoreSlim s_gate = new(1, 1);
 
+    private static Window? s_owner;
+
+    /// <summary>The window dialogs and pickers open over: the one last activated (the launcher, or a game's log window).</summary>
+    public static Window? Owner => s_owner ?? App.Window;
+
+    public static void SetOwner(Window window) => s_owner = window;
+
+    /// <summary>That window has closed: dialogs open over the launcher again.</summary>
+    public static void ForgetOwner(Window window)
+    {
+        if (ReferenceEquals(s_owner, window))
+            s_owner = null;
+    }
+
     public static ContentDialog Create(string title, object content, string? primary = null, string? close = null, string? secondary = null)
     {
-        var root = App.Window?.Content as FrameworkElement;
+        var root = Owner?.Content as FrameworkElement;
         var dialog = new ContentDialog
         {
             Title = title,

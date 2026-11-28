@@ -5,12 +5,10 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:Fluorite.App.Views"
     xmlns:vm="using:Fluorite.App.ViewModels"
-    xmlns:services="using:Fluorite.App.Services"
-    xmlns:logging="using:Fluorite.Core.Logging">
+    xmlns:services="using:Fluorite.App.Services">
 
     <Grid Padding="36,24,36,24" RowSpacing="12">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -38,14 +36,18 @@
             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                 <StackPanel Orientation="Horizontal" Spacing="12">
                     <TextBlock Text="{x:Bind ViewModel.Item.Name, Mode=OneWay}" Style="{StaticResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" />
-                    <Border VerticalAlignment="Center" Margin="0,4,0,0" Padding="8,2,10,3" CornerRadius="10"
-                            Background="{ThemeResource SystemFillColorSuccessBackgroundBrush}"
-                            Visibility="{x:Bind local:Bind.Visible(ViewModel.IsGameRunning), Mode=OneWay}">
+                    <!-- "Launching", "Running", "2 running": to the Sessions tab, where each one is. -->
+                    <Button VerticalAlignment="Center" Margin="0,4,0,0" Padding="8,2,10,3" CornerRadius="10" MinHeight="0" BorderThickness="0"
+                            Background="{x:Bind local:Bind.SessionBackground(ViewModel.IsLaunching, ViewModel.IsGameRunning, x:False), Mode=OneWay}"
+                            Click="RunningBadge_Click" x:Uid="Instance_RunningBadgeButton"
+                            Visibility="{x:Bind local:Bind.Collapsed(ViewModel.CanPlay), Mode=OneWay}">
                         <StackPanel Orientation="Horizontal" Spacing="6">
-                            <Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{ThemeResource SystemFillColorSuccessBrush}" />
-                            <TextBlock x:Uid="Instance_RunningBadge" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource SystemFillColorSuccessBrush}" />
+                            <Ellipse Width="8" Height="8" VerticalAlignment="Center"
+                                     Fill="{x:Bind local:Bind.SessionBrush(ViewModel.IsLaunching, ViewModel.IsGameRunning, x:False), Mode=OneWay}" />
+                            <TextBlock Text="{x:Bind ViewModel.RunningText, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}"
+                                       Foreground="{x:Bind local:Bind.SessionBrush(ViewModel.IsLaunching, ViewModel.IsGameRunning, x:False), Mode=OneWay}" />
                         </StackPanel>
-                    </Border>
+                    </Button>
                 </StackPanel>
                 <TextBlock Text="{x:Bind ViewModel.Item.VersionText, Mode=OneWay}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
             </StackPanel>
@@ -68,13 +70,24 @@
                         </Button.Flyout>
                     </Button>
                 </StackPanel>
-                <Button Command="{x:Bind ViewModel.StopCommand}"
-                        Visibility="{x:Bind local:Bind.Collapsed(ViewModel.CanPlay), Mode=OneWay}" MinWidth="120" x:Uid="Common_StopButton">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon Glyph="&#xE71A;" FontSize="14" />
-                        <TextBlock x:Uid="Common_Stop" />
-                    </StackPanel>
-                </Button>
+                <!-- Stop (every copy), with an attached ▾ for another copy, or stopping one of several. -->
+                <StackPanel Orientation="Horizontal" Spacing="1" Visibility="{x:Bind local:Bind.Collapsed(ViewModel.CanPlay), Mode=OneWay}">
+                    <Button Command="{x:Bind ViewModel.StopCommand}" CornerRadius="4,0,0,4" MinWidth="104"
+                            AutomationProperties.Name="{x:Bind ViewModel.StopText, Mode=OneWay}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE71A;" FontSize="14" />
+                            <TextBlock Text="{x:Bind ViewModel.StopText, Mode=OneWay}" />
+                        </StackPanel>
+                    </Button>
+                    <Button CornerRadius="0,4,4,0" Padding="8,0" VerticalAlignment="Stretch" x:Uid="Instance_RunningMenuButton">
+                        <FontIcon Glyph="&#xE70D;" FontSize="12" />
+                        <Button.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedRight" Opening="RunningMenu_Opening">
+                                <MenuFlyoutItem Text="…" IsEnabled="False" />
+                            </MenuFlyout>
+                        </Button.Flyout>
+                    </Button>
+                </StackPanel>
                 <Button Click="UpdatePack_Click" x:Uid="Instance_UpdatePackButton" Visibility="{x:Bind local:Bind.Visible(ViewModel.IsModpack), Mode=OneWay}">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <FontIcon Glyph="&#xE895;" FontSize="14" />
@@ -100,91 +113,10 @@
                        Visibility="{x:Bind local:Bind.VisibleIfText(ViewModel.PackInfo), Mode=OneWay, FallbackValue=Collapsed}" />
         </StackPanel>
 
-        <!-- Launch status: only while launching (or after a crash); a running game shows a badge by the name. -->
-        <StackPanel Grid.Row="2" Spacing="6" Visibility="{x:Bind local:Bind.Visible(ViewModel.ShowLaunchStatus), Mode=OneWay}">
-            <InfoBar x:Uid="Instance_CrashBar" Severity="Error" IsClosable="True"
-                     IsOpen="{x:Bind ViewModel.ShowCrash, Mode=OneWay}" Message="{x:Bind ViewModel.Game.Status, Mode=OneWay}">
-                <InfoBar.ActionButton>
-                    <Button x:Uid="Instance_CopyLogButton" Click="CopyLog_Click" />
-                </InfoBar.ActionButton>
-            </InfoBar>
-            <!-- Why it crashed (what the analyzer recognised), and ways to get help. -->
-            <StackPanel Spacing="8" Visibility="{x:Bind local:Bind.Visible(ViewModel.HasDiagnosis), Mode=OneWay}">
-                <ScrollViewer MaxHeight="320" VerticalScrollBarVisibility="Auto" Visibility="{x:Bind local:Bind.Collapsed(ViewModel.NoFindings), Mode=OneWay}">
-                    <ItemsControl ItemsSource="{x:Bind ViewModel.CrashFindings}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="services:CrashFindingItem">
-                                <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,8">
-                                    <Grid ColumnSpacing="14">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-                                        <FontIcon Glyph="{x:Bind local:Bind.FindingGlyph(IsPossible)}" FontSize="18" VerticalAlignment="Top" Margin="0,2,0,0"
-                                                  Foreground="{x:Bind local:Bind.FindingBrush(IsPossible)}" />
-                                        <StackPanel Grid.Column="1" Spacing="4">
-                                            <TextBlock x:Uid="Crash_Possible" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                                       Visibility="{x:Bind local:Bind.Visible(IsPossible)}" />
-                                            <TextBlock Text="{x:Bind Title}" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
-                                            <TextBlock Text="{x:Bind Advice}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
-                                            <TextBlock Text="{x:Bind Details}" FontFamily="Cascadia Mono, Consolas" FontSize="12" TextWrapping="Wrap" IsTextSelectionEnabled="True"
-                                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="0,4,0,0"
-                                                       Visibility="{x:Bind local:Bind.Visible(HasDetails)}" />
-                                        </StackPanel>
-                                    </Grid>
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </ScrollViewer>
-                <TextBlock x:Uid="Crash_NoFindings" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                           Visibility="{x:Bind local:Bind.Visible(ViewModel.NoFindings), Mode=OneWay}" />
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <!-- When the loader refused the mods: their own details say how, and what can be done. -->
-                    <Button Style="{StaticResource AccentButtonStyle}" Command="{x:Bind ViewModel.FixModsCommand}" x:Uid="Crash_FixModsButton"
-                            Visibility="{x:Bind local:Bind.Visible(ViewModel.CrashFromMods), Mode=OneWay}">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <FontIcon Glyph="&#xE90F;" FontSize="12" />
-                            <TextBlock x:Uid="Crash_FixMods" />
-                        </StackPanel>
-                    </Button>
-                    <Button Command="{x:Bind ViewModel.UploadLogCommand}" x:Uid="Crash_UploadLogButton">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <FontIcon Glyph="&#xE898;" FontSize="12" />
-                            <TextBlock x:Uid="Crash_UploadLog" />
-                        </StackPanel>
-                    </Button>
-                    <Button Command="{x:Bind ViewModel.SaveDiagnosticsCommand}" x:Uid="Crash_SaveDiagnosticsButton">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <FontIcon Glyph="&#xE74E;" FontSize="12" />
-                            <TextBlock x:Uid="Crash_SaveDiagnostics" />
-                        </StackPanel>
-                    </Button>
-                    <HyperlinkButton x:Uid="Crash_OpenReport" Command="{x:Bind ViewModel.OpenCrashReportCommand}"
-                                     Visibility="{x:Bind local:Bind.VisibleIfText(ViewModel.CrashReportFile), Mode=OneWay, FallbackValue=Collapsed}" />
-                </StackPanel>
-                <TextBlock Text="{x:Bind ViewModel.FixModsStatus, Mode=OneWay}" TextWrapping="Wrap" Foreground="{ThemeResource SystemFillColorSuccessBrush}"
-                           Visibility="{x:Bind local:Bind.VisibleIfText(ViewModel.FixModsStatus), Mode=OneWay, FallbackValue=Collapsed}" />
-            </StackPanel>
-            <TextBlock Text="{x:Bind ViewModel.Game.Status, Mode=OneWay}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                       Visibility="{x:Bind local:Bind.Collapsed(ViewModel.ShowCrash), Mode=OneWay}" TextWrapping="Wrap" />
-            <ProgressBar Value="{x:Bind ViewModel.Game.Progress, Mode=OneWay}" IsIndeterminate="{x:Bind ViewModel.Game.IsIndeterminate, Mode=OneWay}"
-                         Visibility="{x:Bind local:Bind.Visible(ViewModel.Game.IsPreparing), Mode=OneWay}" />
-            <Grid ColumnSpacing="12" Visibility="{x:Bind local:Bind.VisibleIfText(ViewModel.Game.Transfer), Mode=OneWay, FallbackValue=Collapsed}">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <TextBlock Text="{x:Bind ViewModel.Game.CurrentFile, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                           TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
-                <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.Game.Transfer, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-            </Grid>
-        </StackPanel>
-
         <!-- Scrolls sideways when the window is too narrow for every tab. -->
-        <ScrollViewer Grid.Row="3" HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Hidden" VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled">
+        <ScrollViewer Grid.Row="2" HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Hidden" VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled">
             <SelectorBar x:Name="Tabs" SelectionChanged="Tabs_SelectionChanged">
-                <SelectorBarItem x:Uid="Instance_TabLog" Tag="Log" IsSelected="True" />
+                <SelectorBarItem x:Uid="Instance_TabSessions" Tag="Sessions" IsSelected="True" />
                 <SelectorBarItem x:Uid="Instance_TabMods" Tag="Mod" />
                 <SelectorBarItem x:Uid="Instance_TabResourcePacks" Tag="ResourcePack" />
                 <SelectorBarItem x:Uid="Instance_TabShaders" Tag="ShaderPack" />
@@ -198,107 +130,45 @@
             </SelectorBar>
         </ScrollViewer>
 
-        <!-- Log -->
-        <Grid x:Name="LogPanel" Grid.Row="4" RowSpacing="8">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="*" />
-            </Grid.RowDefinitions>
-            <!-- Nothing logged yet: say what will appear here instead of an empty box. -->
-            <StackPanel Grid.RowSpan="2" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8" MaxWidth="420"
-                        Visibility="{x:Bind local:Bind.Collapsed(ViewModel.HasLog), Mode=OneWay}">
-                <FontIcon Glyph="&#xE756;" FontSize="40" Foreground="{ThemeResource TextFillColorTertiaryBrush}" Margin="0,0,0,4" />
-                <TextBlock x:Uid="Instance_LogEmptyTitle" Style="{StaticResource SubtitleTextBlockStyle}" HorizontalAlignment="Center" />
-                <TextBlock Text="{x:Bind ViewModel.LogEmptyHint, Mode=OneWay}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+        <!-- Sessions: each game started from it, #1, #2…, alike: its state here, its log on its own page or in its window. -->
+        <Grid x:Name="SessionsPanel" Grid.Row="3">
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8" MaxWidth="420"
+                        Visibility="{x:Bind local:Bind.Collapsed(ViewModel.HasSessions), Mode=OneWay}">
+                <FontIcon Glyph="&#xE7FC;" FontSize="40" Foreground="{ThemeResource TextFillColorTertiaryBrush}" Margin="0,0,0,4" />
+                <TextBlock x:Uid="Instance_SessionsEmptyTitle" Style="{StaticResource SubtitleTextBlockStyle}" HorizontalAlignment="Center" />
+                <TextBlock x:Uid="Instance_SessionsEmptyHint" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                            TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" />
                 <HyperlinkButton x:Uid="Instance_OpenLastLog" Command="{x:Bind ViewModel.OpenLastLogCommand}" HorizontalAlignment="Center"
                                  Visibility="{x:Bind local:Bind.VisibleIfNotNull(ViewModel.LastLogFile), Mode=OneWay, FallbackValue=Collapsed}" />
             </StackPanel>
-
-            <StackPanel Orientation="Horizontal" Spacing="8" Visibility="{x:Bind local:Bind.Visible(ViewModel.HasLog), Mode=OneWay}">
-                <Button Click="CopyLog_Click" x:Uid="Instance_CopyLogA11y">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <FontIcon Glyph="&#xE8C8;" FontSize="12" />
-                        <TextBlock x:Uid="Instance_CopyLog" />
-                    </StackPanel>
-                </Button>
-                <Button Command="{x:Bind ViewModel.UploadLogCommand}" x:Uid="Instance_UploadLogA11y">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <FontIcon Glyph="&#xE898;" FontSize="12" />
-                        <TextBlock x:Uid="Instance_UploadLog" />
-                    </StackPanel>
-                </Button>
-                <ToggleButton x:Name="AutoScroll" x:Uid="Instance_AutoScroll" IsChecked="True" Click="AutoScroll_Click" />
-            </StackPanel>
-            <Border Grid.Row="1" Style="{StaticResource CardBorderStyle}" Padding="0" Visibility="{x:Bind local:Bind.Visible(ViewModel.HasLog), Mode=OneWay}">
-                <!-- No add/remove animations (every new line would slide in) and no per-line scrolling: the panel itself
-                     keeps the newest line in view while auto-scroll is on. Lines are selected as rows (drag, Shift/Ctrl+click,
-                     Ctrl+A) and copied with Ctrl+C or the context menu; per-line text selection couldn't span lines. -->
-                <ListView x:Name="LogList" ItemsSource="{x:Bind ViewModel.Game.Log, Mode=OneWay}" SelectionMode="Extended" Padding="8"
-                          Loaded="LogList_Loaded" SelectionChanged="LogList_SelectionChanged" ContextRequested="LogList_ContextRequested"
-                          KeyboardAcceleratorPlacementMode="Hidden">
-                    <ListView.KeyboardAccelerators>
-                        <KeyboardAccelerator Key="C" Modifiers="Control" Invoked="CopySelected_Invoked" />
-                    </ListView.KeyboardAccelerators>
-                    <ListView.ContextFlyout>
-                        <MenuFlyout>
-                            <MenuFlyoutItem x:Name="CopySelectedItem" x:Uid="Instance_LogCopySelected" Click="CopySelected_Click" KeyboardAcceleratorTextOverride="Ctrl+C">
-                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8C8;" /></MenuFlyoutItem.Icon>
-                            </MenuFlyoutItem>
-                            <MenuFlyoutItem x:Uid="Instance_LogSelectAll" Click="SelectAll_Click" KeyboardAcceleratorTextOverride="Ctrl+A">
-                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8B3;" /></MenuFlyoutItem.Icon>
-                            </MenuFlyoutItem>
-                            <MenuFlyoutItem x:Uid="Instance_LogCopyAll" Click="CopyLog_Click">
-                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8C8;" /></MenuFlyoutItem.Icon>
-                            </MenuFlyoutItem>
-                        </MenuFlyout>
-                    </ListView.ContextFlyout>
-                    <ListView.ItemContainerTransitions>
-                        <TransitionCollection />
-                    </ListView.ItemContainerTransitions>
-                    <ListView.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <ItemsStackPanel ItemsUpdatingScrollMode="KeepLastItemInView" />
-                        </ItemsPanelTemplate>
-                    </ListView.ItemsPanel>
-                    <ListView.ItemContainerStyle>
-                        <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
-                            <Setter Property="MinHeight" Value="0" />
-                            <Setter Property="Padding" Value="4,1" />
-                        </Style>
-                    </ListView.ItemContainerStyle>
-                    <ListView.ItemTemplate>
-                        <DataTemplate x:DataType="logging:GameLogEntry">
-                            <StackPanel>
-                                <TextBlock FontFamily="Cascadia Mono, Consolas" FontSize="12" TextWrapping="Wrap">
-                                    <Run Text="{x:Bind local:Bind.Time(Timestamp)}" Foreground="{ThemeResource LogTimestampBrush}" />
-                                    <Run Text="{x:Bind local:Bind.Level(Level)}" Foreground="{x:Bind local:Bind.LevelBrush(Level)}" FontWeight="SemiBold" />
-                                    <Run Text="{x:Bind Message}" Foreground="{x:Bind local:Bind.LevelBrush(Level)}" />
-                                </TextBlock>
-                                <TextBlock Text="{x:Bind Throwable}" FontFamily="Cascadia Mono, Consolas" FontSize="12" TextWrapping="Wrap"
-                                           Foreground="{ThemeResource SystemFillColorCriticalBrush}"
-                                           Visibility="{x:Bind local:Bind.VisibleIfText(Throwable), FallbackValue=Collapsed}" />
-                            </StackPanel>
+            <ScrollViewer Visibility="{x:Bind local:Bind.Visible(ViewModel.HasSessions), Mode=OneWay}">
+                <ItemsRepeater x:Name="SessionsList" ItemsSource="{x:Bind ViewModel.Sessions}">
+                    <ItemsRepeater.Layout>
+                        <StackLayout Spacing="8" />
+                    </ItemsRepeater.Layout>
+                    <ItemsRepeater.ItemTemplate>
+                        <DataTemplate x:DataType="services:RunningGame">
+                            <local:SessionCard Game="{x:Bind}" />
                         </DataTemplate>
-                    </ListView.ItemTemplate>
-                </ListView>
-            </Border>
+                    </ItemsRepeater.ItemTemplate>
+                </ItemsRepeater>
+            </ScrollViewer>
         </Grid>
 
         <!-- Content tabs (view models are created on first selection) -->
-        <local:ContentPanel x:Name="ModPanel" Grid.Row="4" Visibility="Collapsed" />
-        <local:ContentPanel x:Name="ResourcePackPanel" Grid.Row="4" Visibility="Collapsed" />
-        <local:ContentPanel x:Name="ShaderPackPanel" Grid.Row="4" Visibility="Collapsed" />
-        <local:ContentPanel x:Name="DataPackPanel" Grid.Row="4" Visibility="Collapsed" />
+        <local:ContentPanel x:Name="ModPanel" Grid.Row="3" Visibility="Collapsed" />
+        <local:ContentPanel x:Name="ResourcePackPanel" Grid.Row="3" Visibility="Collapsed" />
+        <local:ContentPanel x:Name="ShaderPackPanel" Grid.Row="3" Visibility="Collapsed" />
+        <local:ContentPanel x:Name="DataPackPanel" Grid.Row="3" Visibility="Collapsed" />
 
         <!-- Worlds, servers, screenshots (view models are created on first selection) -->
-        <local:WorldsPanel x:Name="WorldsTab" Grid.Row="4" Visibility="Collapsed" />
-        <local:ServersPanel x:Name="ServersTab" Grid.Row="4" Visibility="Collapsed" />
-        <local:ScreenshotsPanel x:Name="ScreenshotsTab" Grid.Row="4" Visibility="Collapsed" />
-        <local:SnapshotsPanel x:Name="SnapshotsTab" Grid.Row="4" Visibility="Collapsed" />
+        <local:WorldsPanel x:Name="WorldsTab" Grid.Row="3" Visibility="Collapsed" />
+        <local:ServersPanel x:Name="ServersTab" Grid.Row="3" Visibility="Collapsed" />
+        <local:ScreenshotsPanel x:Name="ScreenshotsTab" Grid.Row="3" Visibility="Collapsed" />
+        <local:SnapshotsPanel x:Name="SnapshotsTab" Grid.Row="3" Visibility="Collapsed" />
 
         <!-- Version: Minecraft version + mod loader -->
-        <ScrollViewer x:Name="VersionPanel" Grid.Row="4" Visibility="Collapsed">
+        <ScrollViewer x:Name="VersionPanel" Grid.Row="3" Visibility="Collapsed">
             <StackPanel Spacing="12">
                 <TextBlock x:Uid="Version_Hint" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
                 <InfoBar Severity="Informational" IsClosable="False" IsOpen="{x:Bind local:Bind.Not(ViewModel.CanEditVersion), Mode=OneWay}" x:Uid="Version_LockedBar" />
@@ -324,7 +194,7 @@
         </ScrollViewer>
 
         <!-- Settings -->
-        <ScrollViewer x:Name="SettingsPanel" Grid.Row="4" Visibility="Collapsed">
+        <ScrollViewer x:Name="SettingsPanel" Grid.Row="3" Visibility="Collapsed">
             <StackPanel Spacing="12">
                 <TextBlock x:Uid="Instance_SettingsHint" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
                 <ComboBox x:Uid="Instance_Account" ItemsSource="{x:Bind ViewModel.AccountChoices}" SelectedIndex="{x:Bind ViewModel.AccountIndex, Mode=TwoWay}"

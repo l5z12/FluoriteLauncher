@@ -3,9 +3,7 @@ using Fluorite.App.ViewModels;
 using Fluorite.Modding.Content;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Navigation;
-using Windows.ApplicationModel.DataTransfer;
 
 namespace Fluorite.App.Views;
 
@@ -21,6 +19,7 @@ public sealed partial class InstancePage : Page
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
         App.Get<ContentInstallService>().ComponentsChanged += Installer_ComponentsChanged;
+        ViewModel.Launched += ViewModel_Launched;
         if (e.Parameter is InstanceItem item)
         {
             var initializing = ViewModel.InitializeAsync(item); // Knows the instance at once; the tabs need it.
@@ -29,7 +28,6 @@ public sealed partial class InstancePage : Page
                 ShowTab(tab);
             await initializing;
         }
-        ApplyAutoScroll();
     }
 
     /// <summary>An update moved the loader to the version the new mods need: the Version tab and card show it.</summary>
@@ -50,8 +48,10 @@ public sealed partial class InstancePage : Page
         if (ViewModel.Item is { } shown)
             shown.ReturnTab = Tabs.SelectedItem?.Tag as string;
         App.Get<ContentInstallService>().ComponentsChanged -= Installer_ComponentsChanged;
+        ViewModel.Launched -= ViewModel_Launched;
         Bindings.StopTracking();
-        LogList.ItemsSource = null;
+        ViewModel.Detach();
+        SessionsList.ItemsSource = null; // The cards let go of their games.
         // Drop the tabs' lists and images now: the page's controls otherwise stay alive until the GC finalizes them.
         foreach (var panel in ContentPanels)
         {
@@ -139,10 +139,7 @@ public sealed partial class InstancePage : Page
             _ = panel.ViewModel?.RefreshAsync();
     }
 
-    /// <summary>Switches to the Log tab (after a crash, while this page is already open).</summary>
-    public void ShowLog() => ShowTab("Log");
-
-    /// <summary>Switches to the tab with this tag ("Log", "Mod", "Worlds"…), if there is one.</summary>
+    /// <summary>Switches to the tab with this tag ("Sessions", "Mod", "Worlds"…), if there is one.</summary>
     public void ShowTab(string tag)
     {
         if (!Tabs.IsLoaded)
@@ -196,164 +193,14 @@ public sealed partial class InstancePage : Page
         }
     }
 
-    private void LogList_Loaded(object sender, RoutedEventArgs e)
-    {
-        ApplyAutoScroll();
-        if (_dragHandlersAdded)
-            return;
-        // The pressed row captures the pointer and handles its events, so listen to handled ones too.
-        LogList.AddHandler(PointerPressedEvent, new PointerEventHandler(LogList_PointerPressed), handledEventsToo: true);
-        LogList.AddHandler(PointerMovedEvent, new PointerEventHandler(LogList_PointerMoved), handledEventsToo: true);
-        LogList.AddHandler(PointerReleasedEvent, new PointerEventHandler(LogList_PointerEnded), handledEventsToo: true);
-        LogList.AddHandler(PointerCaptureLostEvent, new PointerEventHandler(LogList_PointerEnded), handledEventsToo: true);
-        _dragHandlersAdded = true;
-    }
-
-    // ── Log selection: drag across lines like text, copy as text ────────
-
-    private bool _dragHandlersAdded;
-    private int _dragAnchor = -1;
-    private int _dragEnd = -1;
-
-    private void LogList_PointerPressed(object sender, PointerRoutedEventArgs e)
-    {
-        var point = e.GetCurrentPoint(LogList);
-        var modifiers = e.KeyModifiers & (Windows.System.VirtualKeyModifiers.Shift | Windows.System.VirtualKeyModifiers.Control);
-        // Shift/Ctrl+click keep the list's own range and toggle selection.
-        _dragAnchor = point.Properties.IsLeftButtonPressed && modifiers == 0 ? IndexAt(point.Position) : -1;
-        _dragEnd = _dragAnchor;
-    }
-
-    private void LogList_PointerMoved(object sender, PointerRoutedEventArgs e)
-    {
-        if (_dragAnchor < 0)
-            return;
-        var point = e.GetCurrentPoint(LogList);
-        if (!point.Properties.IsLeftButtonPressed)
-        {
-            _dragAnchor = -1;
-            return;
-        }
-        var y = point.Position.Y;
-        // Past the top or bottom edge: scroll that way, faster the further out.
-        if (FindScrollViewer(LogList) is { } scroller && (y < 0 || y > LogList.ActualHeight))
-        {
-            var step = y < 0 ? y : y - LogList.ActualHeight;
-            scroller.ChangeView(null, scroller.VerticalOffset + Math.Clamp(step, -60, 60), null, disableAnimation: true);
-        }
-        var index = IndexAt(new Windows.Foundation.Point(Math.Clamp(point.Position.X, 4, Math.Max(4, LogList.ActualWidth - 4)), Math.Clamp(y, 4, Math.Max(4, LogList.ActualHeight - 4))));
-        if (index < 0 || index == _dragEnd)
-            return;
-        _dragEnd = index;
-        var first = Math.Min(_dragAnchor, index);
-        LogList.SelectedItems.Clear();
-        LogList.SelectRange(new Microsoft.UI.Xaml.Data.ItemIndexRange(first, (uint)(Math.Abs(index - _dragAnchor) + 1)));
-    }
-
-    private void LogList_PointerEnded(object sender, PointerRoutedEventArgs e) => _dragAnchor = -1;
-
-    /// <summary>Index of the log line under a point in the list's coordinates; -1 when there's none.</summary>
-    private int IndexAt(Windows.Foundation.Point point)
-    {
-        var inWindow = LogList.TransformToVisual(null).TransformPoint(point);
-        foreach (var element in Microsoft.UI.Xaml.Media.VisualTreeHelper.FindElementsInHostCoordinates(inWindow, LogList))
-        {
-            if (element is ListViewItem item)
-                return LogList.IndexFromContainer(item);
-        }
-        return -1;
-    }
-
-    private static ScrollViewer? FindScrollViewer(DependencyObject root)
-    {
-        for (var i = 0; i < Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(root); i++)
-        {
-            var child = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(root, i);
-            if ((child as ScrollViewer ?? FindScrollViewer(child)) is { } found)
-                return found;
-        }
-        return null;
-    }
-
-    /// <summary>Selecting lines pauses auto-scroll, so new output doesn't move them away mid-selection.</summary>
-    private void LogList_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (LogList.SelectedRanges.Count > 0 && AutoScroll.IsChecked == true)
-        {
-            AutoScroll.IsChecked = false;
-            ApplyAutoScroll();
-        }
-    }
-
-    /// <summary>Right-clicking a line outside the selection selects just it, as in a file list.</summary>
-    private void LogList_ContextRequested(UIElement sender, ContextRequestedEventArgs args)
-    {
-        if ((args.OriginalSource as FrameworkElement)?.DataContext is Core.Logging.GameLogEntry entry && !LogList.SelectedItems.Contains(entry))
-            LogList.SelectedItem = entry;
-        CopySelectedItem.IsEnabled = LogList.SelectedRanges.Count > 0;
-    }
-
-    private void CopySelected_Invoked(Microsoft.UI.Xaml.Input.KeyboardAccelerator sender, Microsoft.UI.Xaml.Input.KeyboardAcceleratorInvokedEventArgs args)
-    {
-        args.Handled = true;
-        CopySelected();
-    }
-
-    private void CopySelected_Click(object sender, RoutedEventArgs e) => CopySelected();
-
-    private void SelectAll_Click(object sender, RoutedEventArgs e) => LogList.SelectAll();
-
-    /// <summary>Copies the selected lines, in log order.</summary>
-    private void CopySelected()
-    {
-        if (ViewModel.Game?.Log is not { } log || LogList.SelectedRanges.Count == 0)
-            return;
-        var lines = LogList.SelectedRanges
-            .OrderBy(r => r.FirstIndex)
-            .SelectMany(r => Enumerable.Range(r.FirstIndex, (int)r.Length))
-            .Where(i => i < log.Count)
-            .Select(i => log[i]);
-        var dp = new DataPackage();
-        dp.SetText(InstanceViewModel.FormatLog(lines));
-        Clipboard.SetContent(dp);
-    }
-
-    private void AutoScroll_Click(object sender, RoutedEventArgs e)
-    {
-        if (AutoScroll.IsChecked == true)
-            LogList.SelectedItems.Clear(); // Following the output again: the old selection would just scroll away.
-        ApplyAutoScroll();
-    }
-
-    /// <summary>
-    /// On: the list's panel keeps the newest line in view as lines arrive (no scrolling per line, which made the
-    /// view jump). Off: what's on screen stays put, even while old lines are trimmed from the top.
-    /// </summary>
-    private void ApplyAutoScroll()
-    {
-        var on = AutoScroll.IsChecked == true;
-        if (LogList.ItemsPanelRoot is ItemsStackPanel panel)
-            panel.ItemsUpdatingScrollMode = on ? ItemsUpdatingScrollMode.KeepLastItemInView : ItemsUpdatingScrollMode.KeepItemsInView;
-        if (on && ViewModel.Game is { Log.Count: > 0 } game)
-            LogList.ScrollIntoView(game.Log[^1]);
-    }
-
     private void Tabs_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
     {
         var tag = sender.SelectedItem?.Tag as string;
-        LogPanel.Visibility = tag == "Log" ? Visibility.Visible : Visibility.Collapsed;
+        SessionsPanel.Visibility = tag == "Sessions" ? Visibility.Visible : Visibility.Collapsed;
         VersionPanel.Visibility = tag == "Version" ? Visibility.Visible : Visibility.Collapsed;
         SettingsPanel.Visibility = tag == "Settings" ? Visibility.Visible : Visibility.Collapsed;
         ShowContent(tag);
         ShowGameData(tag);
-    }
-
-    private void CopyLog_Click(object sender, RoutedEventArgs e)
-    {
-        var dp = new DataPackage();
-        dp.SetText(ViewModel.LogAsText());
-        Clipboard.SetContent(dp);
-        CopiedFeedback.Show(sender);
     }
 
     private void OpenFolder_Click(object sender, RoutedEventArgs e)
@@ -366,7 +213,7 @@ public sealed partial class InstancePage : Page
     {
         if (ViewModel.Instance is not { } instance)
             return;
-        if (ViewModel.Game?.IsActive == true)
+        if (!ViewModel.CanPlay)
         {
             await Dialogs.ShowMessageAsync(Loc.Get("Modpack_UpdateTitle"), Loc.Get("Version_StopFirst"));
             return;
@@ -397,4 +244,38 @@ public sealed partial class InstancePage : Page
         if (sender is MenuFlyout menu && ViewModel.Instance is { } instance)
             await LaunchAsMenu.FillAsync(menu.Items, instance, ViewModel.LaunchAs);
     }
+
+    /// <summary>
+    /// The ▾ by Stop: another session (as the usual account or another one), and with sessions side by side, stopping
+    /// just one of them.
+    /// </summary>
+    private async void RunningMenu_Opening(object sender, object e)
+    {
+        if (sender is not MenuFlyout menu || ViewModel.Instance is not { } instance)
+            return;
+        menu.Items.Clear();
+        var another = new MenuFlyoutItem { Text = Loc.Get("Instance_LaunchAnother"), Icon = new FontIcon { Glyph = "" } };
+        another.Click += (_, _) => ViewModel.LaunchAnother();
+        menu.Items.Add(another);
+        var anotherAs = new MenuFlyoutSubItem { Text = Loc.Get("Menu_LaunchAnotherAs"), Icon = new FontIcon { Glyph = "" } };
+        anotherAs.Items.Add(new MenuFlyoutItem { Text = "…", IsEnabled = false });
+        menu.Items.Add(anotherAs);
+        var active = ViewModel.ActiveSessions;
+        if (active.Count > 1)
+        {
+            menu.Items.Add(new MenuFlyoutSeparator());
+            foreach (var game in active)
+            {
+                var stop = new MenuFlyoutItem { Text = Loc.Format("Instance_StopSession", game.Label), Icon = new FontIcon { Glyph = "" } };
+                stop.Click += (_, _) => game.Stop();
+                menu.Items.Add(stop);
+            }
+        }
+        await LaunchAsMenu.FillAsync(anotherAs.Items, instance, id => ViewModel.LaunchAnother(id), LaunchAsMenu.PlayingAs(active));
+    }
+
+    /// <summary>Played from the header: on the Sessions tab, where its card shows how the launch goes.</summary>
+    private void ViewModel_Launched(object? sender, EventArgs e) => ShowTab("Sessions");
+
+    private void RunningBadge_Click(object sender, RoutedEventArgs e) => ShowTab("Sessions");
 }

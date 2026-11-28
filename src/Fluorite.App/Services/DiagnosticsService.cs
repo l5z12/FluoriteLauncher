@@ -71,7 +71,7 @@ public sealed class DiagnosticsService(MclogsClient mclogs)
     /// <summary>Asks where to save, then writes the zip and shows it in Explorer.</summary>
     public async Task SaveBundleAsync(RunningGame game)
     {
-        if (App.Window is not { } window)
+        if (Dialogs.Owner is not { } window)
             return;
         var picker = new Microsoft.Windows.Storage.Pickers.FileSavePicker(window.AppWindow.Id)
         {
@@ -129,8 +129,10 @@ public sealed class DiagnosticsService(MclogsClient mclogs)
             if (game.Launched?.Prepared.Command is { } command)
                 Add(zip, "launch-command.txt", command.ToDisplayString(secrets));
 
+            // Not when another game ran in the folder too: its logs may be that game's (another account's, whose
+            // secrets this session can't redact). The session's own log above has everything this game printed.
             var gameDir = game.Instance.GameDirectory;
-            foreach (var log in s_gameLogs)
+            foreach (var log in game.SharedFolder ? [] : s_gameLogs)
                 AddFile(zip, "logs/" + log, Path.Combine(gameDir, "logs", log), since, 16 * 1024 * 1024);
             AddFile(zip, "crash-report.txt", game.Diagnosis?.CrashReportFile, null, 4 * 1024 * 1024);
             AddFile(zip, Path.GetFileName(game.Diagnosis?.JvmCrashFile ?? "hs_err.log"), game.Diagnosis?.JvmCrashFile, null, 4 * 1024 * 1024);

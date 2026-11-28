@@ -36,10 +36,14 @@
                                 PreviewKeyDown="Card_PreviewKeyDown">
                             <Button.ContextFlyout>
                                 <MenuFlyout Opening="InstanceMenu_Opening">
-                                    <MenuFlyoutItem x:Uid="Menu_Play" Tag="{x:Bind}" Click="Play_Click" KeyboardAcceleratorTextOverride="Ctrl+Enter" IsEnabled="{x:Bind local:Bind.Not(IsRunning), Mode=OneWay}">
+                                    <MenuFlyoutItem x:Uid="Menu_Play" AutomationProperties.AutomationId="Play" Tag="{x:Bind}" Click="Play_Click" KeyboardAcceleratorTextOverride="Ctrl+Enter">
                                         <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE768;" /></MenuFlyoutItem.Icon>
                                     </MenuFlyoutItem>
-                                    <MenuFlyoutSubItem x:Uid="Menu_LaunchAs" Tag="{x:Bind}" IsEnabled="{x:Bind local:Bind.Not(IsRunning), Mode=OneWay}">
+                                    <!-- Shown once a copy runs (LaunchAsMenu.PrepareCardMenuAsync). -->
+                                    <MenuFlyoutItem x:Uid="Menu_LaunchAnother" AutomationProperties.AutomationId="LaunchAnother" Tag="{x:Bind}" Click="LaunchAnother_Click" Visibility="Collapsed">
+                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE768;" /></MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutSubItem x:Uid="Menu_LaunchAs" AutomationProperties.AutomationId="LaunchAs" Tag="{x:Bind}">
                                         <MenuFlyoutSubItem.Icon><FontIcon Glyph="&#xE77B;" /></MenuFlyoutSubItem.Icon>
                                         <MenuFlyoutItem Text="…" IsEnabled="False" />
                                     </MenuFlyoutSubItem>

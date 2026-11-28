@@ -14,10 +14,49 @@ namespace Fluorite.App.Services;
 /// <summary>A launch in progress or a running game, observable by the UI.</summary>
 public sealed partial class RunningGame : ProgressItem
 {
-    public RunningGame(GameInstance instance) => Instance = instance;
+    private static int s_launches;
+
+    internal RunningGame(GameInstance instance, int number)
+    {
+        Instance = instance;
+        Number = number;
+        Id = $"{Environment.ProcessId}-{Interlocked.Increment(ref s_launches)}";
+    }
 
     public GameInstance Instance { get; }
     public string Name => Instance.Name;
+
+    /// <summary>This session's own, in this run of the app (a toast about it opens it, not another copy's).</summary>
+    public string Id { get; }
+
+    /// <summary>
+    /// Its number among the instance's sessions: #1, #2… Every session has one, and each is shown the same way (its
+    /// own page, or window). The lowest number no session still listed (in Activity) has.
+    /// </summary>
+    public int Number { get; }
+
+    /// <summary>"#2".</summary>
+    public string NumberText => Loc.Format("Session_Number", Number);
+
+    /// <summary>Who plays, once the account is known.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Label), nameof(Title))]
+    public partial string? PlayerName { get; set; }
+
+    /// <summary>"#2 · Alex" ("#2" until the account is known): in menus, toasts and its window's title.</summary>
+    public string Label => PlayerName is { } player ? Loc.Format("Session_Label", Number, player) : NumberText;
+
+    /// <summary>"Survival — #2 · Alex": its window's title.</summary>
+    public string Title => Loc.Format("Session_Title", Name, Label);
+
+    /// <summary>Who it plays as: a server (or LAN world) lets each account in once at a time.</summary>
+    internal string? AccountId { get; set; }
+
+    /// <summary>
+    /// Another game ran in the same folder while this one did: the folder's <c>latest.log</c> and newest crash files
+    /// may be that game's.
+    /// </summary>
+    internal bool SharedFolder { get; set; }
     public ObservableCollection<GameLogEntry> Log { get; } = [];
     internal LaunchedGame? Launched { get; set; }
     internal CancellationTokenSource Cancellation { get; } = new();
@@ -91,7 +130,7 @@ internal sealed class LogArchive
     public string ToText()
     {
         lock (_lock)
-            return ViewModels.InstanceViewModel.FormatLog(_entries);
+            return ViewModels.SessionViewModel.FormatLog(_entries);
     }
 }
 
@@ -104,7 +143,16 @@ public sealed class GameRunner(
     private const int LogTrimChunk = 2_000;
     private readonly DispatcherQueue _ui = DispatcherQueue.GetForCurrentThread();
 
+    /// <summary>Per instance: one launch prepares at a time, so a second copy never installs or extracts alongside the first.</summary>
+    private readonly Dictionary<string, SemaphoreSlim> _preparing = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Running games per instance (play time) and per game folder (backups, crash files).</summary>
+    private readonly Occupancy<RunningGame> _instanceUse = new(), _folderUse = new();
+
     public ObservableCollection<RunningGame> Games { get; } = [];
+
+    /// <summary>Raised on the UI thread as a launch begins (not when Play brings up a game already going).</summary>
+    public event EventHandler<RunningGame>? Launching;
 
     /// <summary>Raised on the UI thread when the JVM has started.</summary>
     public event EventHandler<RunningGame>? GameStarted;
@@ -117,22 +165,47 @@ public sealed class GameRunner(
 
     public int ActiveCount => Games.Count(g => g.IsActive);
 
+    /// <summary>A launch in progress or a running game of the instance (the first, when copies run side by side).</summary>
     public RunningGame? Find(GameInstance instance) =>
         Games.FirstOrDefault(g => g.Instance.Directory == instance.Directory && g.IsActive);
 
     public RunningGame? Latest(GameInstance instance) =>
         Games.LastOrDefault(g => g.Instance.Directory == instance.Directory);
 
-    /// <param name="accountId">Play as this account this once ("Launch as"); null uses the instance's default or the selected one.</param>
-    public RunningGame Launch(GameInstance instance, QuickPlay? quickPlay = null, string? accountId = null)
-    {
-        if (Find(instance) is { } existing)
-            return existing;
+    /// <summary>Every launch in progress and running game of the instance, in the order they were started.</summary>
+    public IReadOnlyList<RunningGame> Active(GameInstance instance) =>
+        Games.Where(g => g.Instance.Directory == instance.Directory && g.IsActive).ToList();
 
-        var game = new RunningGame(instance) { Status = Loc.Get("Launch_Preparing") };
+    /// <summary>Every session of the instance still listed (in Activity), in the order they were started.</summary>
+    public IReadOnlyList<RunningGame> SessionsOf(GameInstance instance) =>
+        Games.Where(g => g.Instance.Directory == instance.Directory).ToList();
+
+    /// <summary>
+    /// Plays the instance, or, when it's already launching or running, brings up that game: Play, shortcuts, the tray
+    /// and Quick Play never start a second copy by a repeated click. <see cref="LaunchAnother"/> does, when asked to.
+    /// </summary>
+    /// <param name="accountId">Play as this account this once ("Launch as"); null uses the instance's default or the selected one.</param>
+    public RunningGame Launch(GameInstance instance, QuickPlay? quickPlay = null, string? accountId = null) =>
+        Find(instance) ?? Start(instance, quickPlay, accountId);
+
+    /// <summary>
+    /// Another copy of the instance, alongside the one(s) running: same folder (worlds, settings, mods), its own
+    /// process, log and account. It prepares once the copy launching before it has started.
+    /// </summary>
+    public RunningGame LaunchAnother(GameInstance instance, string? accountId = null) => Start(instance, null, accountId);
+
+    private RunningGame Start(GameInstance instance, QuickPlay? quickPlay, string? accountId)
+    {
+        // The lowest number free among the instance's sessions still listed: #1 again once the others are cleared.
+        var taken = SessionsOf(instance).Select(g => g.Number).ToHashSet();
+        var number = 1;
+        while (taken.Contains(number))
+            number++;
+        var game = new RunningGame(instance, number) { Status = Loc.Get("Launch_Preparing") };
         game.PropertyChanged += (_, _) => ActivityChanged?.Invoke(this, EventArgs.Empty);
         Games.Add(game);
         ActivityChanged?.Invoke(this, EventArgs.Empty);
+        Launching?.Invoke(this, game);
         _ = RunAsync(game, quickPlay, accountId);
         return game;
     }
@@ -142,6 +215,13 @@ public sealed class GameRunner(
         foreach (var g in Games.Where(g => !g.IsActive).ToList())
             Games.Remove(g);
         ActivityChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Takes one finished session off the list (Clear finished, for just it); a running one stays.</summary>
+    public void Remove(RunningGame game)
+    {
+        if (!game.IsActive && Games.Remove(game))
+            ActivityChanged?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>Combined progress for the taskbar button.</summary>
@@ -169,11 +249,26 @@ public sealed class GameRunner(
     {
         var ct = game.Cancellation.Token;
         var started = new Stopwatch();
+        var gate = PreparingGate(game.Instance);
+        var preparing = false; // Holds the gate.
+        var counted = false; // Among the games running in its instance and folder.
         try
         {
+            // Before waiting for another session: its card, page and window name who it's for.
+            var account = await ResolveAccountAsync(game.Instance, accountId, ct);
+            game.PlayerName = account.PlayerName;
+            game.AccountId = account.Id;
+            if (!gate.Wait(0))
+            {
+                // Another copy is launching: its loader install, mod check and natives come first.
+                game.Status = Loc.Get("Launch_WaitingForOther");
+                await gate.WaitAsync(ct);
+                game.Status = Loc.Get("Launch_Preparing");
+            }
+            preparing = true;
             foreach (var w in game.Instance.Warnings)
                 AppendLocal(game, GameLogLevel.Warn, w);
-            var account = await ResolveAccountAsync(game.Instance, accountId, ct);
+            NoteOtherGames(game);
             if (settings.Current.CheckModsBeforeLaunch && !await CheckModsAsync(game, ct))
             {
                 game.Status = Loc.Get("Launch_Cancelled");
@@ -194,6 +289,9 @@ public sealed class GameRunner(
             // Instances of an official/HMCL .minecraft launch from that folder's versions, libraries and assets.
             var launched = await Task.Run(() => pipeline.ForStore(game.Instance.Store, http).LaunchAsync(versionId, options, progress, ct), ct);
             game.Launched = launched;
+            // Its files are in place and its Java has them open: a copy waiting may prepare now.
+            gate.Release();
+            preparing = false;
             foreach (var w in launched.Prepared.Warnings)
                 AppendLocal(game, GameLogLevel.Warn, w);
 
@@ -204,11 +302,15 @@ public sealed class GameRunner(
             var sessionStart = DateTimeOffset.UtcNow;
             game.StartedAt = sessionStart;
             started.Start();
+            Count(game, sessionStart);
+            counted = true;
             GameStarted?.Invoke(this, game);
 
             await PumpAsync(game, launched);
             var exitCode = await launched.Process.Exited;
             started.Stop();
+            var (played, backUpSince) = Uncount(game, DateTimeOffset.UtcNow);
+            counted = false;
 
             game.PlayTime = started.Elapsed;
             if (exitCode != 0 && !game.StoppedByUser)
@@ -222,10 +324,16 @@ public sealed class GameRunner(
             game.Status = game.StoppedByUser ? Loc.Get("Launch_Stopped")
                 : exitCode == 0 ? Loc.Get("Launch_Exited")
                 : Loc.Format("Launch_Crashed", exitCode);
-            await RecordStatsAsync(game.Instance, started.Elapsed);
-            // In the background: the window, toast and tray react to the exit without waiting for big worlds to zip.
+            await RecordStatsAsync(game.Instance, started.Elapsed, played);
             if (settings.Current.AutoBackupWorlds)
-                _ = BackUpPlayedWorldsAsync(game, sessionStart);
+            {
+                // In the background: the window, toast and tray react to the exit without waiting for big worlds to
+                // zip. Not while another game in the folder may be writing them: the last one out backs up for all.
+                if (backUpSince is { } since)
+                    _ = BackUpPlayedWorldsAsync(game, since);
+                else
+                    AppendLocal(game, GameLogLevel.Info, Loc.Get("Worlds_BackupAfterOthers"));
+            }
         }
         catch (Exception ex) when (ex is OperationCanceledException or AuthException { Failure: AuthFailure.Cancelled })
         {
@@ -241,11 +349,69 @@ public sealed class GameRunner(
         }
         finally
         {
+            if (preparing)
+                gate.Release();
+            if (counted)
+                Uncount(game, DateTimeOffset.UtcNow); // Or later games here would wait on it for good.
             game.ClearDownload();
             game.IsPreparing = false;
             game.IsRunning = false;
             GameEnded?.Invoke(this, game);
         }
+    }
+
+    private SemaphoreSlim PreparingGate(GameInstance instance)
+    {
+        if (!_preparing.TryGetValue(instance.Directory, out var gate))
+            _preparing[instance.Directory] = gate = new SemaphoreSlim(1, 1);
+        return gate;
+    }
+
+    /// <summary>Where two games conflict: one folder, however it's written.</summary>
+    private static string FolderKey(string path)
+    {
+        try
+        {
+            return Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return path;
+        }
+    }
+
+    private static bool SameFolder(RunningGame a, RunningGame b) =>
+        string.Equals(FolderKey(a.Instance.GameDirectory), FolderKey(b.Instance.GameDirectory), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Its Java has started: it's among the games running in its instance and folder.</summary>
+    private void Count(RunningGame game, DateTimeOffset now)
+    {
+        _instanceUse.Enter(game.Instance.Directory, game, now);
+        var others = _folderUse.Enter(FolderKey(game.Instance.GameDirectory), game, now);
+        if (others.Count > 0)
+        {
+            game.SharedFolder = true;
+            foreach (var other in others)
+                other.SharedFolder = true;
+        }
+    }
+
+    /// <returns>The play time to add for the instance, and, when it was the last game in its folder, since when to back up worlds.</returns>
+    private (TimeSpan Played, DateTimeOffset? BackUpSince) Uncount(RunningGame game, DateTimeOffset now)
+    {
+        var (played, _) = _instanceUse.Leave(game.Instance.Directory, game, now);
+        var (_, firstStart) = _folderUse.Leave(FolderKey(game.Instance.GameDirectory), game, now);
+        return (played, firstStart);
+    }
+
+    /// <summary>What the log should say when other games are going: sharing the folder, or playing as the same account.</summary>
+    private void NoteOtherGames(RunningGame game)
+    {
+        var others = Games.Where(g => g != game && g.IsActive).ToList();
+        if (others.Any(o => SameFolder(o, game)))
+            AppendLocal(game, GameLogLevel.Info, Loc.Get("Launch_SharedFolder"));
+        if (others.Any(o => o.AccountId == game.AccountId))
+            AppendLocal(game, GameLogLevel.Warn, Loc.Format("Launch_SameAccount", game.PlayerName ?? ""));
     }
 
     /// <summary>
@@ -278,7 +444,8 @@ public sealed class GameRunner(
     /// </summary>
     private async Task<bool> CheckModsAsync(RunningGame game, CancellationToken ct)
     {
-        var offerFix = settings.Current.FixModProblems;
+        // Not while another game in the folder runs: fixing replaces mods that game has open.
+        var offerFix = settings.Current.FixModProblems && !Games.Any(g => g != game && g.IsRunning && SameFolder(g, game));
         for (var pass = 0; ; pass++)
         {
             game.Status = Loc.Get("Launch_CheckingMods");
@@ -394,6 +561,8 @@ public sealed class GameRunner(
                 ExitCode = exitCode,
                 GameDirectory = game.Instance.GameDirectory,
                 Since = since,
+                ProcessId = launched.Process.Id,
+                SharedDirectory = game.SharedFolder,
                 JavaMajor = launched.Prepared.Java.Major,
                 JavaArch = launched.Prepared.Java.Arch,
                 RequiredJavaMajor = launched.Prepared.Version.JavaVersion?.MajorVersion,
@@ -553,11 +722,13 @@ public sealed class GameRunner(
         _ui.TryEnqueue(() => game.Log.Add(entry));
     }
 
-    private async Task RecordStatsAsync(GameInstance instance, TimeSpan played)
+    /// <param name="session">How long this game ran.</param>
+    /// <param name="played">What it adds to the instance's play time: less than <paramref name="session"/> when copies ran side by side.</param>
+    private async Task RecordStatsAsync(GameInstance instance, TimeSpan session, TimeSpan played)
     {
         var stats = instance.Manifest.Stats;
         stats.LastPlayed = DateTimeOffset.Now;
-        stats.LastSessionSeconds = (long)played.TotalSeconds;
+        stats.LastSessionSeconds = (long)session.TotalSeconds;
         stats.TotalPlaySeconds += (long)played.TotalSeconds;
         stats.LaunchCount++;
         try

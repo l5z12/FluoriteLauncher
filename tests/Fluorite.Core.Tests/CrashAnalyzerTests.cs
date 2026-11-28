@@ -98,6 +98,45 @@ public class CrashAnalyzerTests
     }
 
     [Fact]
+    public void CrashFiles_InAFolderTwoGamesShare_AreOnlyTheOnesThisGameWrote()
+    {
+        var dir = Directory.CreateTempSubdirectory("fluorite-crash-").FullName;
+        try
+        {
+            var since = DateTimeOffset.UtcNow.AddMinutes(-1);
+            Directory.CreateDirectory(Path.Combine(dir, "crash-reports"));
+            var theOthers = Path.Combine(dir, "crash-reports", "crash-2026-11-27_10.00.00-client.txt");
+            File.WriteAllText(theOthers, "---- Minecraft Crash Report ----");
+            File.WriteAllText(Path.Combine(dir, "hs_err_pid200.log"), "# A fatal error has been detected");
+            var own = Path.Combine(dir, "hs_err_pid100.log");
+            File.WriteAllText(own, "# A fatal error has been detected");
+            File.SetLastWriteTimeUtc(own, DateTime.UtcNow.AddSeconds(-10)); // Older than the other game's.
+
+            CrashAnalysis Analyze(bool shared) => CrashAnalyzer.Analyze(new CrashContext
+            {
+                Log = "[10:00:00] [Render thread/INFO]: Stopping!",
+                ExitCode = 1,
+                GameDirectory = dir,
+                Since = since,
+                ProcessId = 100,
+                SharedDirectory = shared,
+            });
+
+            var alone = Analyze(shared: false);
+            Assert.Equal(own, alone.JvmCrashFile); // By its process id, though another is newer.
+            Assert.Equal(theOthers, alone.CrashReportFile);
+
+            var shared = Analyze(shared: true);
+            Assert.Equal(own, shared.JvmCrashFile);
+            Assert.Null(shared.CrashReportFile); // The log doesn't name it: it may be the other game's.
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
     public void LogRetention_DeletesLauncherLogsOlderThanTheLimit()
     {
         var dir = Directory.CreateTempSubdirectory("fluorite-logs-").FullName;

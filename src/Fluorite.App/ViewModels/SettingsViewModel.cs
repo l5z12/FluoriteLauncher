@@ -43,6 +43,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         LauncherHeight = s.LauncherHeight == DefaultLauncherHeight ? double.NaN : s.LauncherHeight;
         CloseToTray = s.CloseToTray;
         ShowLogOnCrash = s.ShowLogOnCrash;
+        OpenGameLogInIndex = (int)s.OpenGameLogIn;
+        ShowLogOnLaunch = s.ShowLogOnLaunch;
+        CloseLogWindowOnExit = s.CloseLogWindowOnExit;
         NotifyOnGameExit = s.NotifyOnGameExit;
         CheckModsBeforeLaunch = s.CheckModsBeforeLaunch;
         FixModProblems = s.FixModProblems;
@@ -108,6 +111,11 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] public partial int OnGameStartIndex { get; set; }
     [ObservableProperty] public partial bool CloseToTray { get; set; }
     [ObservableProperty] public partial bool ShowLogOnCrash { get; set; }
+
+    /// <summary>0: in the launcher (the instance's page, or a copy's own); 1: in a window of its own.</summary>
+    [ObservableProperty] public partial int OpenGameLogInIndex { get; set; }
+    [ObservableProperty] public partial bool ShowLogOnLaunch { get; set; }
+    [ObservableProperty] public partial bool CloseLogWindowOnExit { get; set; }
     [ObservableProperty] public partial bool NotifyOnGameExit { get; set; }
     [ObservableProperty] public partial bool CheckModsBeforeLaunch { get; set; }
     [ObservableProperty] public partial bool FixModProblems { get; set; }
@@ -221,6 +229,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     }
 
     partial void OnShowLogOnCrashChanged(bool value) => Persist(s => s.ShowLogOnCrash = value);
+    partial void OnOpenGameLogInIndexChanged(int value) => Persist(s => s.OpenGameLogIn = (Core.Settings.GameLogPlace)Math.Clamp(value, 0, 1));
+    partial void OnShowLogOnLaunchChanged(bool value) => Persist(s => s.ShowLogOnLaunch = value);
+    partial void OnCloseLogWindowOnExitChanged(bool value) => Persist(s => s.CloseLogWindowOnExit = value);
     partial void OnNotifyOnGameExitChanged(bool value) => Persist(s => s.NotifyOnGameExit = value);
 
     /// <summary>Only builds with a Discord application can show Rich Presence; the setting is hidden otherwise.</summary>

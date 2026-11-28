@@ -10,7 +10,8 @@ public sealed class NotificationService(ILogger<NotificationService> logger)
     private bool _registered;
 
     /// <summary>Raised on the notification thread with the instance id to open.</summary>
-    public event EventHandler<string>? OpenInstanceRequested;
+    /// <summary>A toast about a game was clicked: its instance, and the session (<see cref="RunningGame.Id"/>) it was about.</summary>
+    public event EventHandler<(string Instance, string? Session)>? OpenInstanceRequested;
 
     public void Register()
     {
@@ -41,16 +42,17 @@ public sealed class NotificationService(ILogger<NotificationService> logger)
         }
     }
 
+    /// <param name="sessionId">The crashed copy's <see cref="RunningGame.Id"/>: clicked, its log shows, not another copy's.</param>
     /// <param name="cause">What the crash analyzer found, if anything.</param>
-    public void ShowGameCrashed(string instanceId, string instanceName, int exitCode, string? cause = null) =>
+    public void ShowGameCrashed(string instanceId, string sessionId, string instanceName, int exitCode, string? cause = null) =>
         Show(Loc.Format("Toast_CrashedTitle", instanceName),
             cause is null ? Loc.Format("Toast_CrashedBody", exitCode) : Loc.Format("Toast_CrashedCause", cause, exitCode),
-            instanceId, Loc.Get("Toast_ViewLog"));
+            instanceId, sessionId, Loc.Get("Toast_ViewLog"));
 
-    public void ShowGameClosed(string instanceId, string instanceName, TimeSpan played) =>
-        Show(Loc.Format("Toast_ClosedTitle", instanceName), Loc.Format("Toast_ClosedBody", (int)played.TotalMinutes), instanceId, null);
+    public void ShowGameClosed(string instanceId, string sessionId, string instanceName, TimeSpan played) =>
+        Show(Loc.Format("Toast_ClosedTitle", instanceName), Loc.Format("Toast_ClosedBody", (int)played.TotalMinutes), instanceId, sessionId, null);
 
-    private void Show(string title, string body, string instanceId, string? buttonText)
+    private void Show(string title, string body, string instanceId, string sessionId, string? buttonText)
     {
         if (!_registered)
             return;
@@ -59,10 +61,11 @@ public sealed class NotificationService(ILogger<NotificationService> logger)
             var builder = new AppNotificationBuilder()
                 .AddArgument("action", "open")
                 .AddArgument("instance", instanceId)
+                .AddArgument("session", sessionId)
                 .AddText(title)
                 .AddText(body);
             if (buttonText is not null)
-                builder.AddButton(new AppNotificationButton(buttonText).AddArgument("action", "open").AddArgument("instance", instanceId));
+                builder.AddButton(new AppNotificationButton(buttonText).AddArgument("action", "open").AddArgument("instance", instanceId).AddArgument("session", sessionId));
             AppNotificationManager.Default.Show(builder.BuildNotification());
         }
         catch (Exception ex)
@@ -77,6 +80,6 @@ public sealed class NotificationService(ILogger<NotificationService> logger)
     public void HandleArguments(IDictionary<string, string> arguments)
     {
         if (arguments.TryGetValue("action", out var action) && action == "open" && arguments.TryGetValue("instance", out var id))
-            OpenInstanceRequested?.Invoke(this, id);
+            OpenInstanceRequested?.Invoke(this, (id, arguments.TryGetValue("session", out var session) ? session : null));
     }
 }
