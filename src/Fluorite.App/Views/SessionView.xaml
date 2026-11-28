@@ -22,7 +22,7 @@
             </Grid.ColumnDefinitions>
             <!-- The instance's icon: its page. -->
             <Button Click="OpenInstance_Click" Style="{StaticResource SubtleButtonStyle}" Padding="4" Margin="-4,0,0,0" VerticalAlignment="Center"
-                    ToolTipService.ToolTip="{x:Bind OpenInstanceText, Mode=OneWay}" AutomationProperties.Name="{x:Bind OpenInstanceText, Mode=OneWay}"
+                    ToolTipService.ToolTip="{x:Bind OpenInstanceText}" AutomationProperties.Name="{x:Bind OpenInstanceText}"
                     Visibility="{x:Bind local:Bind.Collapsed(InWindow)}">
                 <Border Width="48" Height="48" CornerRadius="8">
                     <Grid>
