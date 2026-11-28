@@ -726,6 +726,31 @@ public class ContentServiceTests
     }
 
     [Fact]
+    public void Count_ListsWhatAScanWould_WithoutReadingThem()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "fluorite-test-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var mods = Path.Combine(dir, "mods");
+            Directory.CreateDirectory(Path.Combine(mods, "not-a-mod"));
+            foreach (var name in new[] { "a.jar", "b.jar.disabled", "c.zip", "notes.txt", ".hidden.jar" })
+                File.WriteAllText(Path.Combine(mods, name), "not really a jar");
+            var packs = Path.Combine(dir, "resourcepacks");
+            Directory.CreateDirectory(Path.Combine(packs, "Folder pack"));
+            File.WriteAllText(Path.Combine(packs, "pack.zip.disabled"), "");
+
+            Assert.Equal((3, 1), ContentManager.Count(dir, new ContentLocation(ContentKind.Mod)));
+            Assert.Equal((2, 1), ContentManager.Count(dir, new ContentLocation(ContentKind.ResourcePack)));
+            Assert.Equal((0, 0), ContentManager.Count(dir, new ContentLocation(ContentKind.ShaderPack))); // No folder.
+        }
+        finally
+        {
+            if (Directory.Exists(dir))
+                Directory.Delete(dir, true);
+        }
+    }
+
+    [Fact]
     public async Task Scan_HashesOnce_TogglesAndKeepsRecord()
     {
         var ct = TestContext.Current.CancellationToken;

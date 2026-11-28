@@ -92,20 +92,37 @@ public sealed class ContentManager : IDisposable
             .ToList();
     }
 
+    /// <summary>The files (and pack folders) a scan of <paramref name="location"/> lists, unread: none if there's no folder.</summary>
+    public static IEnumerable<FileSystemInfo> EntriesIn(string gameDirectory, ContentLocation location)
+    {
+        var folder = location.FullPath(gameDirectory);
+        if (!Directory.Exists(folder))
+            yield break;
+        foreach (var info in new DirectoryInfo(folder).EnumerateFileSystemInfos())
+        {
+            if (info.Name.StartsWith('.'))
+                continue;
+            if (info is DirectoryInfo ? location.AcceptsDirectories : location.Accepts(info.Name))
+                yield return info;
+        }
+    }
+
+    /// <summary>How many a scan would list, and how many of those are disabled, without opening or hashing any.</summary>
+    public static (int Total, int Disabled) Count(string gameDirectory, ContentLocation location)
+    {
+        int total = 0, disabled = 0;
+        foreach (var info in EntriesIn(gameDirectory, location))
+        {
+            total++;
+            if (ContentLocation.IsDisabled(info.Name))
+                disabled++;
+        }
+        return (total, disabled);
+    }
+
     public async Task<IReadOnlyList<ContentFile>> ScanAsync(ContentLocation location, CancellationToken ct = default)
     {
-        var folder = location.FullPath(GameDirectory);
-        var entries = new List<FileSystemInfo>();
-        if (Directory.Exists(folder))
-        {
-            foreach (var info in new DirectoryInfo(folder).EnumerateFileSystemInfos())
-            {
-                if (info.Name.StartsWith('.'))
-                    continue;
-                if (info is DirectoryInfo ? location.AcceptsDirectories : location.Accepts(info.Name))
-                    entries.Add(info);
-            }
-        }
+        var entries = EntriesIn(GameDirectory, location).ToList();
 
         // Hash and parse outside the lock (I/O heavy), then merge into the index.
         await _lock.WaitAsync(ct).ConfigureAwait(false);

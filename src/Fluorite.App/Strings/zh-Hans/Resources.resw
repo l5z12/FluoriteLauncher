@@ -68,6 +68,31 @@
   <data name="Instance_NeverPlayed" xml:space="preserve"><value>从未游玩</value></data>
   <!-- 实例 -->
   <data name="Instance_TabSessions.Text" xml:space="preserve"><value>会话</value></data>
+  <data name="Instance_TabOverview.Text" xml:space="preserve"><value>概览</value></data>
+  <data name="Overview_LastPlayed.Text" xml:space="preserve"><value>上次游玩</value></data>
+  <data name="Overview_PlayTime.Text" xml:space="preserve"><value>游玩时长</value></data>
+  <data name="Overview_Launches.Text" xml:space="preserve"><value>启动次数</value></data>
+  <data name="Overview_LastSession.Text" xml:space="preserve"><value>上次游玩时长</value></data>
+  <data name="Overview_PlayingNow" xml:space="preserve"><value>正在游玩</value></data>
+  <data name="Overview_Never" xml:space="preserve"><value>从未</value></data>
+  <data name="Overview_AveragePerSession" xml:space="preserve"><value>平均每次约 {0}</value></data>
+  <data name="Overview_Disabled" xml:space="preserve"><value>{0} 个已禁用</value></data>
+  <data name="Overview_AllSessions.Content" xml:space="preserve"><value>全部会话</value></data>
+  <data name="Overview_RecentWorlds.Text" xml:space="preserve"><value>最近的世界</value></data>
+  <data name="Overview_AllWorlds.Content" xml:space="preserve"><value>全部世界</value></data>
+  <data name="Overview_LatestScreenshots.Text" xml:space="preserve"><value>最新截图</value></data>
+  <data name="Overview_AllScreenshots.Content" xml:space="preserve"><value>全部截图</value></data>
+  <data name="Overview_Notes.Text" xml:space="preserve"><value>备注</value></data>
+  <data name="Overview_NotesBox.PlaceholderText" xml:space="preserve"><value>用途、种子、需要记住的事…</value></data>
+  <data name="Overview_NotesBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>备注</value></data>
+  <data name="Overview_NotesNotSaved" xml:space="preserve"><value>未保存：{0}</value></data>
+  <data name="Overview_Details.Text" xml:space="preserve"><value>详细信息</value></data>
+  <data name="Overview_Folder.Text" xml:space="preserve"><value>文件夹</value></data>
+  <data name="Overview_Size.Text" xml:space="preserve"><value>大小</value></data>
+  <data name="Overview_Created.Text" xml:space="preserve"><value>创建于</value></data>
+  <data name="Overview_Measuring" xml:space="preserve"><value>正在计算…</value></data>
+  <data name="Overview_CopyFolderButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>复制路径</value></data>
+  <data name="Overview_CopyFolderButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>复制路径</value></data>
   <data name="Instance_TabSettings.Text" xml:space="preserve"><value>设置</value></data>
   <data name="Instance_CopyLog.Text" xml:space="preserve"><value>复制日志</value></data>
   <data name="Instance_AutoScroll.Content" xml:space="preserve"><value>自动滚动</value></data>

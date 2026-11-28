@@ -126,6 +126,7 @@ public static class AppHost
         s.AddTransient<BrowseViewModel>();
         s.AddTransient<ProjectViewModel>();
         s.AddTransient<ContentListViewModel>();
+        s.AddTransient<OverviewViewModel>();
         s.AddTransient<WorldsViewModel>();
         s.AddTransient<ServersViewModel>();
         s.AddTransient<ScreenshotsViewModel>();
