@@ -318,6 +318,9 @@ public sealed partial class InstanceViewModel(
 
     [ObservableProperty] public partial bool IsLaunching { get; set; }
 
+    /// <summary>The sessions were listed once already (with the instance loaded).</summary>
+    private bool _sessionsKnown;
+
     private void UpdateState()
     {
         // The instance: any copy.
@@ -331,12 +334,15 @@ public sealed partial class InstanceViewModel(
             : Loc.Get(running == 1 ? "Instance_RunningBadge/Text" : "Session_StateLaunching");
         if (Instance is not null)
             CollectionSync.Sync(Sessions, runner.SessionsOf(Instance));
+        // The last log is looked for as the list empties (or the page opens), not at every other game's download tick.
+        var hadSessions = _sessionsKnown && HasSessions;
         HasSessions = Sessions.Count > 0;
-        if (!HasSessions && Instance is not null)
+        if (!HasSessions && (hadSessions || !_sessionsKnown) && Instance is not null)
         {
             var path = Path.Combine(Instance.GameDirectory, "logs", "latest.log");
             LastLogFile = File.Exists(path) ? path : null;
         }
+        _sessionsKnown = Instance is not null;
         if (Item is not null)
             Item.IsRunning = !CanPlay;
     }

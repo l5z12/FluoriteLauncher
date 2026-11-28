@@ -129,11 +129,13 @@ public sealed class DiagnosticsService(MclogsClient mclogs)
             if (game.Launched?.Prepared.Command is { } command)
                 Add(zip, "launch-command.txt", command.ToDisplayString(secrets));
 
-            // Not when another game ran in the folder too: its logs may be that game's (another account's, whose
-            // secrets this session can't redact). The session's own log above has everything this game printed.
+            // Not when another game ran in the folder too, nor when they're newer than this game: they may be another
+            // game's (another account's, whose secrets this session can't redact). Nor when it never started: they're
+            // an earlier game's. The session's own log above has everything this game printed.
             var gameDir = game.Instance.GameDirectory;
-            foreach (var log in game.SharedFolder ? [] : s_gameLogs)
-                AddFile(zip, "logs/" + log, Path.Combine(gameDir, "logs", log), since, 16 * 1024 * 1024);
+            var until = game.EndedAt?.UtcDateTime.AddSeconds(5);
+            foreach (var log in game.SharedFolder || since is null ? [] : s_gameLogs)
+                AddFile(zip, "logs/" + log, Path.Combine(gameDir, "logs", log), since, 16 * 1024 * 1024, until);
             AddFile(zip, "crash-report.txt", game.Diagnosis?.CrashReportFile, null, 4 * 1024 * 1024);
             AddFile(zip, Path.GetFileName(game.Diagnosis?.JvmCrashFile ?? "hs_err.log"), game.Diagnosis?.JvmCrashFile, null, 4 * 1024 * 1024);
         });
@@ -145,11 +147,14 @@ public sealed class DiagnosticsService(MclogsClient mclogs)
             writer.Write(LogRedactor.Redact(text, secrets));
         }
 
-        void AddFile(ZipArchive zip, string name, string? file, DateTime? newerThan, int maxBytes)
+        void AddFile(ZipArchive zip, string name, string? file, DateTime? newerThan, int maxBytes, DateTime? olderThan = null)
         {
             try
             {
-                if (file is null || !File.Exists(file) || (newerThan is { } t && File.GetLastWriteTimeUtc(file) < t))
+                if (file is null || !File.Exists(file))
+                    return;
+                var written = File.GetLastWriteTimeUtc(file);
+                if ((newerThan is { } t && written < t) || (olderThan is { } u && written > u))
                     return;
                 using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
                 // Keep the end of an oversized log: that's where the crash is.

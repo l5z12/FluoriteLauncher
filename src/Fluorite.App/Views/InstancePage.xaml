@@ -38,14 +38,14 @@
                     <TextBlock Text="{x:Bind ViewModel.Item.Name, Mode=OneWay}" Style="{StaticResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" />
                     <!-- "Launching", "Running", "2 running": to the Sessions tab, where each one is. -->
                     <Button VerticalAlignment="Center" Margin="0,4,0,0" Padding="8,2,10,3" CornerRadius="10" MinHeight="0" BorderThickness="0"
-                            Background="{x:Bind local:Bind.SessionBackground(ViewModel.IsLaunching, ViewModel.IsGameRunning, x:False), Mode=OneWay}"
+                            Background="{x:Bind local:Bind.SessionBackground(ViewModel.IsLaunching, ViewModel.IsGameRunning, x:False, ActualTheme), Mode=OneWay}"
                             Click="RunningBadge_Click" x:Uid="Instance_RunningBadgeButton"
                             Visibility="{x:Bind local:Bind.Collapsed(ViewModel.CanPlay), Mode=OneWay}">
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <Ellipse Width="8" Height="8" VerticalAlignment="Center"
-                                     Fill="{x:Bind local:Bind.SessionBrush(ViewModel.IsLaunching, ViewModel.IsGameRunning, x:False), Mode=OneWay}" />
+                                     Fill="{x:Bind local:Bind.SessionBrush(ViewModel.IsLaunching, ViewModel.IsGameRunning, x:False, ActualTheme), Mode=OneWay}" />
                             <TextBlock Text="{x:Bind ViewModel.RunningText, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}"
-                                       Foreground="{x:Bind local:Bind.SessionBrush(ViewModel.IsLaunching, ViewModel.IsGameRunning, x:False), Mode=OneWay}" />
+                                       Foreground="{x:Bind local:Bind.SessionBrush(ViewModel.IsLaunching, ViewModel.IsGameRunning, x:False, ActualTheme), Mode=OneWay}" />
                         </StackPanel>
                     </Button>
                 </StackPanel>

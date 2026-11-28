@@ -137,6 +137,33 @@ public class CrashAnalyzerTests
     }
 
     [Fact]
+    public void JvmCrashLog_OfAnOldProcessWithTheSameId_IsNotThisGames()
+    {
+        var dir = Directory.CreateTempSubdirectory("fluorite-crash-").FullName;
+        try
+        {
+            var old = Path.Combine(dir, "hs_err_pid100.log");
+            File.WriteAllText(old, "# A fatal error has been detected");
+            File.SetLastWriteTimeUtc(old, DateTime.UtcNow.AddDays(-90)); // Windows has since given 100 to this game.
+
+            var analysis = CrashAnalyzer.Analyze(new CrashContext
+            {
+                Log = "[10:00:00] [Render thread/INFO]: Stopping!",
+                ExitCode = -1,
+                GameDirectory = dir,
+                Since = DateTimeOffset.UtcNow.AddMinutes(-30),
+                ProcessId = 100,
+            });
+
+            Assert.Null(analysis.JvmCrashFile);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
     public void LogRetention_DeletesLauncherLogsOlderThanTheLimit()
     {
         var dir = Directory.CreateTempSubdirectory("fluorite-logs-").FullName;

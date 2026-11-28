@@ -39,12 +39,12 @@
                         <Run Text="{x:Bind Item.Name, Mode=OneWay}" /> <Run Text="{x:Bind ViewModel.Game.NumberText, Mode=OneWay}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
                     </TextBlock>
                     <Border VerticalAlignment="Center" Margin="0,4,0,0" Padding="8,2,10,3" CornerRadius="10"
-                            Background="{x:Bind local:Bind.SessionBackground(ViewModel.IsLaunching, ViewModel.IsRunning, ViewModel.ShowCrash), Mode=OneWay}">
+                            Background="{x:Bind local:Bind.SessionBackground(ViewModel.IsLaunching, ViewModel.IsRunning, ViewModel.ShowCrash, ActualTheme), Mode=OneWay}">
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <Ellipse Width="8" Height="8" VerticalAlignment="Center"
-                                     Fill="{x:Bind local:Bind.SessionBrush(ViewModel.IsLaunching, ViewModel.IsRunning, ViewModel.ShowCrash), Mode=OneWay}" />
+                                     Fill="{x:Bind local:Bind.SessionBrush(ViewModel.IsLaunching, ViewModel.IsRunning, ViewModel.ShowCrash, ActualTheme), Mode=OneWay}" />
                             <TextBlock Text="{x:Bind ViewModel.StateText, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}"
-                                       Foreground="{x:Bind local:Bind.SessionText(ViewModel.IsLaunching, ViewModel.IsRunning, ViewModel.ShowCrash), Mode=OneWay}" />
+                                       Foreground="{x:Bind local:Bind.SessionText(ViewModel.IsLaunching, ViewModel.IsRunning, ViewModel.ShowCrash, ActualTheme), Mode=OneWay}" />
                         </StackPanel>
                     </Border>
                     <!-- In a window, who plays and since when, on the state's line. -->

@@ -395,11 +395,27 @@ public static partial class CrashAnalyzer
     {
         if (JvmLogPath().Match(context.Log) is { Success: true } m && File.Exists(m.Groups["path"].Value))
             return m.Groups["path"].Value;
-        // Java writes it to its working folder (the game's), named after its process.
+        // Java writes it to its working folder (the game's), named after its process. Windows reuses process ids: one
+        // from before this session is an old game's (Java won't overwrite it; it writes its own to %TEMP% instead).
         if (context is { GameDirectory: { } gameDir, ProcessId: { } pid }
-            && Path.Combine(gameDir, $"hs_err_pid{pid.ToString(CultureInfo.InvariantCulture)}.log") is var own && File.Exists(own))
+            && Path.Combine(gameDir, $"hs_err_pid{pid.ToString(CultureInfo.InvariantCulture)}.log") is var own && WrittenSince(own, context.Since))
             return own;
         return context.SharedDirectory ? null : NewestSince(context.GameDirectory, "hs_err_pid*.log", context.Since);
+    }
+
+    /// <summary>Allowing a few seconds for clocks and file times.</summary>
+    private static DateTime SinceLimit(DateTimeOffset since) => since.UtcDateTime.AddSeconds(-5);
+
+    private static bool WrittenSince(string path, DateTimeOffset? since)
+    {
+        try
+        {
+            return File.Exists(path) && (since is null || File.GetLastWriteTimeUtc(path) >= SinceLimit(since.Value));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     private static string? NewestSince(string? dir, string pattern, DateTimeOffset? since)
@@ -408,7 +424,7 @@ public static partial class CrashAnalyzer
             return null;
         try
         {
-            var limit = since.Value.UtcDateTime.AddSeconds(-5);
+            var limit = SinceLimit(since.Value);
             return new DirectoryInfo(dir).EnumerateFiles(pattern)
                 .Where(f => f.LastWriteTimeUtc >= limit)
                 .OrderByDescending(f => f.LastWriteTimeUtc)

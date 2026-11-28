@@ -44,7 +44,7 @@
             </Grid.RowDefinitions>
             <!-- Launching, running, crashed, or over. -->
             <Ellipse Width="10" Height="10" VerticalAlignment="Top" Margin="0,6,0,0"
-                     Fill="{x:Bind local:Bind.SessionBrush(Game.IsPreparing, Game.IsRunning, Game.CrashedOrFailed), Mode=OneWay}" />
+                     Fill="{x:Bind local:Bind.SessionBrush(Game.IsPreparing, Game.IsRunning, Game.CrashedOrFailed, ActualTheme), Mode=OneWay}" />
             <StackPanel Grid.Column="1">
                 <!-- "Survival #2 · Alex" in Activity; "#2 · Alex" on the instance's page. -->
                 <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap">

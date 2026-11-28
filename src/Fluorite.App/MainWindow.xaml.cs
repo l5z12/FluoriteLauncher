@@ -478,6 +478,11 @@ public sealed partial class MainWindow : Window
         RunningGame? launched = null;
         if (launch)
             launched = another ? _runner.LaunchAnother(instance) : _runner.Launch(instance, quickPlay);
+        if (launched is not null && ContentFrame.Content is SessionPage { Game: var shown } && ReferenceEquals(shown, launched))
+        {
+            BringToFront(); // Its page is up already (Settings › Show the log when the game launches): not under the instance's.
+            return;
+        }
         if (ShownInstancePage(instance.Id) is null)
             NavigateTo("Library");
         // Launched: on its Sessions tab, where the card shows how it goes.
@@ -510,6 +515,11 @@ public sealed partial class MainWindow : Window
 
     private async void OnGameStarted(object? sender, RunningGame game)
     {
+        // Not while another launch is still going (a copy waiting for this one to start, say): closing would end it,
+        // and hiding would leave its questions (mods, sign-in) in a hidden window. The last one to start does it; if
+        // that one fails instead, the launcher stays, showing why.
+        if (_runner.Games.Any(g => g.IsPreparing))
+            return;
         var behavior = _settings.Current.OnGameStart;
         // Offline skins are served by the launcher itself: hide instead of exiting, or they'd vanish in game.
         if (behavior == GameStartBehavior.Close && App.Get<Fluorite.Auth.Yggdrasil.LocalSkinServer>().IsRunning)

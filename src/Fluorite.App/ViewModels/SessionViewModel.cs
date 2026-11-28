@@ -16,7 +16,11 @@ public sealed partial class SessionViewModel : ObservableObject
 {
     private readonly SettingsService _settings = App.Get<SettingsService>();
     private readonly DiagnosticsService _diagnostics = App.Get<DiagnosticsService>();
+    private readonly GameRunner _runner = App.Get<GameRunner>();
     private bool _detached;
+
+    /// <summary>The game it follows (while it's on screen): its changes update it, and its number stays taken.</summary>
+    private RunningGame? _followed;
 
     /// <summary>Whose session it is (Fix mod problems works on it).</summary>
     public GameInstance? Instance { get; private set; }
@@ -25,12 +29,13 @@ public sealed partial class SessionViewModel : ObservableObject
 
     partial void OnGameChanged(RunningGame? oldValue, RunningGame? newValue)
     {
-        if (oldValue is not null)
-            Unfollow(oldValue);
+        Unfollow();
         if (newValue is not null && !_detached)
         {
+            _followed = newValue;
             newValue.PropertyChanged += OnGamePropertyChanged;
             newValue.Log.CollectionChanged += OnLogChanged;
+            _runner.Shown(newValue);
         }
         if (newValue is not null)
             Instance = newValue.Instance;
@@ -41,14 +46,17 @@ public sealed partial class SessionViewModel : ObservableObject
     public void Detach()
     {
         _detached = true;
-        if (Game is { } game)
-            Unfollow(game);
+        Unfollow();
     }
 
-    private void Unfollow(RunningGame game)
+    private void Unfollow()
     {
+        if (_followed is not { } game)
+            return;
+        _followed = null;
         game.PropertyChanged -= OnGamePropertyChanged;
         game.Log.CollectionChanged -= OnLogChanged;
+        _runner.Hidden(game);
     }
 
     private void OnGamePropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -111,7 +119,7 @@ public sealed partial class SessionViewModel : ObservableObject
         { IsPreparing: true } => "Session_StateLaunching",
         { IsRunning: true } => "Instance_RunningBadge/Text",
         { StoppedByUser: true } => "Session_StateStopped",
-        { ExitCode: -1 } => "Session_StateFailed",
+        { LaunchFailed: true } => "Session_StateFailed", // Not exit code -1: Minecraft's crash exit is -1 too.
         { CrashedOrFailed: true } => "Session_StateCrashed",
         { ExitCode: not null } => "Session_StateClosed",
         _ => "Session_StateCancelled",

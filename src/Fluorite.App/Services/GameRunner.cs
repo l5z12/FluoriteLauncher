@@ -88,10 +88,19 @@ public sealed partial class RunningGame : ProgressItem
     [NotifyPropertyChangedFor(nameof(CrashedOrFailed))]
     public partial int? ExitCode { get; set; }
 
+    /// <summary>
+    /// The launch itself failed (no account, a download, the loader…): the game never ran. Its <see cref="ExitCode"/> is
+    /// -1 then, which Minecraft's own crash exit also is, so this tells the two apart. Set before the exit code.
+    /// </summary>
+    public bool LaunchFailed { get; internal set; }
+
     [ObservableProperty] public partial TimeSpan PlayTime { get; set; }
 
     /// <summary>When the JVM started (null while preparing).</summary>
     public DateTimeOffset? StartedAt { get; internal set; }
+
+    /// <summary>When its JVM exited (null until then): the folder's logs written after are a later game's.</summary>
+    public DateTimeOffset? EndedAt { get; internal set; }
 
     public bool IsActive => IsRunning || IsPreparing;
     public bool CrashedOrFailed => ExitCode is not null and not 0 && !StoppedByUser;
@@ -196,8 +205,10 @@ public sealed class GameRunner(
 
     private RunningGame Start(GameInstance instance, QuickPlay? quickPlay, string? accountId)
     {
-        // The lowest number free among the instance's sessions still listed: #1 again once the others are cleared.
-        var taken = SessionsOf(instance).Select(g => g.Number).ToHashSet();
+        // The lowest number free among the instance's sessions still listed, or still on screen off the list (its page,
+        // its window): #1 again once the others are cleared and closed.
+        var taken = SessionsOf(instance).Concat(_shown.Keys.Where(g => g.Instance.Directory == instance.Directory))
+            .Select(g => g.Number).ToHashSet();
         var number = 1;
         while (taken.Contains(number))
             number++;
@@ -205,9 +216,30 @@ public sealed class GameRunner(
         game.PropertyChanged += (_, _) => ActivityChanged?.Invoke(this, EventArgs.Empty);
         Games.Add(game);
         ActivityChanged?.Invoke(this, EventArgs.Empty);
-        Launching?.Invoke(this, game);
-        _ = RunAsync(game, quickPlay, accountId);
+        try
+        {
+            Launching?.Invoke(this, game);
+        }
+        finally
+        {
+            // Even when showing it failed: a launch that never ran would stay "Preparing", and Play would bring it up for good.
+            _ = RunAsync(game, quickPlay, accountId);
+        }
         return game;
+    }
+
+    /// <summary>Sessions on screen (a page, a window), by how many show each: their numbers aren't given out again yet.</summary>
+    private readonly Dictionary<RunningGame, int> _shown = [];
+
+    /// <summary>A page or window shows the session; <see cref="Hidden"/> once it doesn't.</summary>
+    public void Shown(RunningGame game) => _shown[game] = _shown.GetValueOrDefault(game) + 1;
+
+    public void Hidden(RunningGame game)
+    {
+        if (_shown.TryGetValue(game, out var count) && count > 1)
+            _shown[game] = count - 1;
+        else
+            _shown.Remove(game);
     }
 
     public void ClearFinished()
@@ -295,12 +327,13 @@ public sealed class GameRunner(
             foreach (var w in launched.Prepared.Warnings)
                 AppendLocal(game, GameLogLevel.Warn, w);
 
+            // Before the changes that announce the start: a page already open reads it then ("started 14:02").
+            var sessionStart = DateTimeOffset.UtcNow;
+            game.StartedAt = sessionStart;
             game.ClearDownload();
             game.IsPreparing = false;
             game.IsRunning = true;
             game.Status = Loc.Get("Launch_Running");
-            var sessionStart = DateTimeOffset.UtcNow;
-            game.StartedAt = sessionStart;
             started.Start();
             Count(game, sessionStart);
             counted = true;
@@ -309,6 +342,7 @@ public sealed class GameRunner(
             await PumpAsync(game, launched);
             var exitCode = await launched.Process.Exited;
             started.Stop();
+            game.EndedAt = DateTimeOffset.UtcNow;
             var (played, backUpSince) = Uncount(game, DateTimeOffset.UtcNow);
             counted = false;
 
@@ -344,6 +378,7 @@ public sealed class GameRunner(
         {
             var message = ex is AuthException auth ? ViewModels.AccountsViewModel.DescribeFailure(auth) : ex.Message;
             game.Status = Loc.Format("Launch_Failed", message);
+            game.LaunchFailed = true;
             game.ExitCode = -1;
             AppendLocal(game, GameLogLevel.Error, ex.ToString());
         }
@@ -726,17 +761,36 @@ public sealed class GameRunner(
     /// <param name="played">What it adds to the instance's play time: less than <paramref name="session"/> when copies ran side by side.</param>
     private async Task RecordStatsAsync(GameInstance instance, TimeSpan session, TimeSpan played)
     {
-        var stats = instance.Manifest.Stats;
-        stats.LastPlayed = DateTimeOffset.Now;
-        stats.LastSessionSeconds = (long)session.TotalSeconds;
-        stats.TotalPlaySeconds += (long)played.TotalSeconds;
-        stats.LaunchCount++;
+        // One at a time, each adding to what's on disk: copies launched from different places (Library, the palette, a
+        // shortcut) each hold their own snapshot of the instance, and the last to exit would save over the others.
+        await _recordingStats.WaitAsync();
         try
         {
-            await registry.SaveAsync(instance); // Another launcher's instance: recorded in Fluorite's sidecar.
+            var saved = instance;
+            try
+            {
+                saved = await registry.GetAsync(instance.Id) ?? instance;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
+            {
+            }
+            var stats = saved.Manifest.Stats;
+            stats.LastPlayed = DateTimeOffset.Now;
+            stats.LastSessionSeconds = (long)session.TotalSeconds;
+            stats.TotalPlaySeconds += (long)played.TotalSeconds;
+            stats.LaunchCount++;
+            if (!ReferenceEquals(saved, instance))
+                instance.Manifest.Stats = stats; // The one this session was shown with, up to date too.
+            await registry.SaveAsync(saved); // Another launcher's instance: recorded in Fluorite's sidecar.
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
         }
+        finally
+        {
+            _recordingStats.Release();
+        }
     }
+
+    private readonly SemaphoreSlim _recordingStats = new(1, 1);
 }

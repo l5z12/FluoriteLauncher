@@ -54,22 +54,22 @@ public static class Bind
     /// <summary>"  ·  text" after a name, or nothing while there's no text.</summary>
     public static string After(string? text) => string.IsNullOrEmpty(text) ? "" : "  ·  " + text;
 
-    /// <summary>A session's dot: launching, running, crashed (or failed), or over.</summary>
-    public static Brush SessionBrush(bool preparing, bool running, bool crashed) => Resource(
+    /// <summary>A session's dot: launching, running, crashed (or failed), or over. In the theme the element shows.</summary>
+    public static Brush SessionBrush(bool preparing, bool running, bool crashed, ElementTheme theme) => Resource(
         preparing ? "AccentFillColorDefaultBrush"
         : running ? "SystemFillColorSuccessBrush"
         : crashed ? "SystemFillColorCriticalBrush"
-        : "TextFillColorTertiaryBrush");
+        : "TextFillColorTertiaryBrush", theme);
 
     /// <summary>A session's state by its name: the pill behind it, then its word.</summary>
-    public static Brush SessionBackground(bool preparing, bool running, bool crashed) => Resource(
+    public static Brush SessionBackground(bool preparing, bool running, bool crashed, ElementTheme theme) => Resource(
         preparing ? "SystemFillColorAttentionBackgroundBrush"
         : running ? "SystemFillColorSuccessBackgroundBrush"
         : crashed ? "SystemFillColorCriticalBackgroundBrush"
-        : "SystemFillColorNeutralBackgroundBrush");
+        : "SystemFillColorNeutralBackgroundBrush", theme);
 
-    public static Brush SessionText(bool preparing, bool running, bool crashed) =>
-        preparing || running || crashed ? SessionBrush(preparing, running, crashed) : Resource("TextFillColorSecondaryBrush");
+    public static Brush SessionText(bool preparing, bool running, bool crashed, ElementTheme theme) =>
+        preparing || running || crashed ? SessionBrush(preparing, running, crashed, theme) : Resource("TextFillColorSecondaryBrush", theme);
     public static string PinText(bool pinned) => Services.Loc.Get(pinned ? "Content_Unpin" : "Content_Pin");
     public static string Time(DateTimeOffset t) => t.ToLocalTime().ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
     public static string Level(GameLogLevel l) => l == GameLogLevel.Unknown ? "" : l.ToString().ToUpperInvariant();
@@ -83,6 +83,37 @@ public static class Bind
     };
 
     private static Brush Resource(string key) => (Brush)Application.Current.Resources[key];
+
+    private static readonly Dictionary<(string, ElementTheme), Brush> s_themed = [];
+    private static readonly Windows.UI.ViewManagement.AccessibilitySettings s_accessibility = new();
+
+    /// <summary>
+    /// A theme brush as <paramref name="theme"/> has it (an element's <c>ActualTheme</c>). The app's own resources follow
+    /// Windows' theme; Settings › Theme may be the other. In high contrast, Windows' colours whatever the theme.
+    /// </summary>
+    private static Brush Resource(string key, ElementTheme theme)
+    {
+        if (theme == ElementTheme.Default || s_accessibility.HighContrast)
+            return Resource(key);
+        if (!s_themed.TryGetValue((key, theme), out var brush))
+            s_themed[(key, theme)] = brush = Find(Application.Current.Resources, key, theme == ElementTheme.Light ? ["Light"] : ["Dark", "Default"]) as Brush ?? Resource(key);
+        return brush;
+
+        static object? Find(ResourceDictionary dictionary, string key, string[] themes)
+        {
+            foreach (var name in themes)
+            {
+                if (dictionary.ThemeDictionaries.TryGetValue(name, out var t) && t is ResourceDictionary themed && themed.TryGetValue(key, out var value))
+                    return value;
+            }
+            foreach (var merged in dictionary.MergedDictionaries)
+            {
+                if (Find(merged, key, themes) is { } found)
+                    return found;
+            }
+            return null;
+        }
+    }
 
     /// <summary>
     /// The data item behind a templated control: <c>Tag="{x:Bind}"</c> first (ItemsRepeater and flyouts don't reliably

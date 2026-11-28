@@ -26,7 +26,7 @@ public sealed partial class SessionWindow : Window
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
         Root.RequestedTheme = theme;
         View.Show(game, inWindow: true);
-        View.MovedToLauncher += (_, _) => Close();
+        View.MovedToLauncher += (_, _) => CloseWithDialog();
         ShowTitle();
         game.PropertyChanged += Game_PropertyChanged;
         Place();
@@ -36,18 +36,29 @@ public sealed partial class SessionWindow : Window
         close.Invoked += (_, args) =>
         {
             args.Handled = true;
-            Close();
+            CloseWithDialog();
         };
         Root.KeyboardAccelerators.Add(close);
         Root.KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
 
         Activated += (_, args) =>
         {
-            // Upload, save diagnostics, fix mods: their dialogs and pickers open over the window they were asked from.
+            // Upload, save diagnostics, fix mods: their dialogs and pickers open over the window they were asked from,
+            // while it's the one in use; once it's left, over the launcher.
             if (args.WindowActivationState != WindowActivationState.Deactivated)
                 Dialogs.SetOwner(this);
+            else
+                Dialogs.ForgetOwner(this);
         };
+        AppWindow.Closing += (_, _) => Dialogs.CloseOver(this); // Its close button.
         Closed += OnClosed;
+    }
+
+    /// <summary>Closed, and the dialog over it (as cancelled): else it would never finish, and hold up every dialog after it.</summary>
+    private void CloseWithDialog()
+    {
+        Dialogs.CloseOver(this);
+        Close();
     }
 
     /// <summary>The session's window: made, or brought up when it's open already.</summary>
@@ -63,10 +74,13 @@ public sealed partial class SessionWindow : Window
 
     public static bool IsOpen(RunningGame game) => s_open.ContainsKey(game.Id);
 
-    /// <summary>Its game has closed (Settings › Close the log window when the game closes).</summary>
+    /// <summary>
+    /// Its game has closed (Settings › Close the log window when the game closes). Not while a dialog is open over it:
+    /// that may be another launch's question, which closing would cancel.
+    /// </summary>
     public static void CloseFor(RunningGame game)
     {
-        if (s_open.TryGetValue(game.Id, out var window))
+        if (s_open.TryGetValue(game.Id, out var window) && !Dialogs.IsOpenOver(window))
             window.Close();
     }
 
@@ -74,7 +88,7 @@ public sealed partial class SessionWindow : Window
     public static void CloseAll()
     {
         foreach (var window in s_open.Values.ToList())
-            window.Close();
+            window.CloseWithDialog();
     }
 
     /// <summary>Settings › Theme: every window follows.</summary>
@@ -123,7 +137,8 @@ public sealed partial class SessionWindow : Window
         var w = Math.Min((int)(_settings.Current.LogWindowWidth * scale), work.Width);
         var h = Math.Min((int)(_settings.Current.LogWindowHeight * scale), work.Height);
         var step = (int)(32 * scale) * (s_open.Count % 6);
-        var (cx, cy) = main is { IsVisible: true }
+        // A minimized launcher is "visible" far off screen: centred on the screen then.
+        var (cx, cy) = main is { IsVisible: true } && main.Presenter is not OverlappedPresenter { State: OverlappedPresenterState.Minimized }
             ? (main.Position.X + main.Size.Width / 2, main.Position.Y + main.Size.Height / 2)
             : (work.X + work.Width / 2, work.Y + work.Height / 2);
         var x = Math.Clamp(cx - w / 2 + step, work.X, work.X + work.Width - w);
