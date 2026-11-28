@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Fluorite.App.Views.SessionStatusPanel"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Fluorite.App.Views"
+    xmlns:services="using:Fluorite.App.Services">
+
+    <!-- Only while launching (or after a crash); a running game's state shows by its name. -->
+    <StackPanel Spacing="6" Visibility="{x:Bind local:Bind.Visible(ViewModel.ShowLaunchStatus), Mode=OneWay, FallbackValue=Collapsed}">
+        <InfoBar x:Uid="Instance_CrashBar" Severity="Error" IsClosable="True"
+                 IsOpen="{x:Bind ViewModel.ShowCrash, Mode=OneWay, FallbackValue=False}" Message="{x:Bind ViewModel.Game.Status, Mode=OneWay}">
+            <InfoBar.ActionButton>
+                <Button x:Uid="Instance_CopyLogButton" Click="CopyLog_Click" />
+            </InfoBar.ActionButton>
+        </InfoBar>
+        <!-- Why it crashed (what the analyzer recognised), and ways to get help. -->
+        <StackPanel Spacing="8" Visibility="{x:Bind local:Bind.Visible(ViewModel.HasDiagnosis), Mode=OneWay, FallbackValue=Collapsed}">
+            <ScrollViewer MaxHeight="320" VerticalScrollBarVisibility="Auto" Visibility="{x:Bind local:Bind.Collapsed(ViewModel.NoFindings), Mode=OneWay, FallbackValue=Visible}">
+                <ItemsControl ItemsSource="{x:Bind ViewModel.CrashFindings, Mode=OneWay}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="services:CrashFindingItem">
+                            <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,8">
+                                <Grid ColumnSpacing="14">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <FontIcon Glyph="{x:Bind local:Bind.FindingGlyph(IsPossible)}" FontSize="18" VerticalAlignment="Top" Margin="0,2,0,0"
+                                              Foreground="{x:Bind local:Bind.FindingBrush(IsPossible)}" />
+                                    <StackPanel Grid.Column="1" Spacing="4">
+                                        <TextBlock x:Uid="Crash_Possible" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                   Visibility="{x:Bind local:Bind.Visible(IsPossible)}" />
+                                        <TextBlock Text="{x:Bind Title}" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
+                                        <TextBlock Text="{x:Bind Advice}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                                        <TextBlock Text="{x:Bind Details}" FontFamily="Cascadia Mono, Consolas" FontSize="12" TextWrapping="Wrap" IsTextSelectionEnabled="True"
+                                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="0,4,0,0"
+                                                   Visibility="{x:Bind local:Bind.Visible(HasDetails)}" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+            <TextBlock x:Uid="Crash_NoFindings" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                       Visibility="{x:Bind local:Bind.Visible(ViewModel.NoFindings), Mode=OneWay, FallbackValue=Collapsed}" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <!-- When the loader refused the mods: their own details say how, and what can be done. -->
+                <Button Style="{StaticResource AccentButtonStyle}" Command="{x:Bind ViewModel.FixModsCommand, Mode=OneWay}" x:Uid="Crash_FixModsButton"
+                        Visibility="{x:Bind local:Bind.Visible(ViewModel.CrashFromMods), Mode=OneWay, FallbackValue=Collapsed}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon Glyph="&#xE90F;" FontSize="12" />
+                        <TextBlock x:Uid="Crash_FixMods" />
+                    </StackPanel>
+                </Button>
+                <Button Command="{x:Bind ViewModel.UploadLogCommand, Mode=OneWay}" x:Uid="Crash_UploadLogButton">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon Glyph="&#xE898;" FontSize="12" />
+                        <TextBlock x:Uid="Crash_UploadLog" />
+                    </StackPanel>
+                </Button>
+                <Button Command="{x:Bind ViewModel.SaveDiagnosticsCommand, Mode=OneWay}" x:Uid="Crash_SaveDiagnosticsButton">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon Glyph="&#xE74E;" FontSize="12" />
+                        <TextBlock x:Uid="Crash_SaveDiagnostics" />
+                    </StackPanel>
+                </Button>
+                <HyperlinkButton x:Uid="Crash_OpenReport" Command="{x:Bind ViewModel.OpenCrashReportCommand, Mode=OneWay}"
+                                 Visibility="{x:Bind local:Bind.VisibleIfText(ViewModel.CrashReportFile), Mode=OneWay, FallbackValue=Collapsed}" />
+            </StackPanel>
+            <TextBlock Text="{x:Bind ViewModel.FixModsStatus, Mode=OneWay}" TextWrapping="Wrap" Foreground="{ThemeResource SystemFillColorSuccessBrush}"
+                       Visibility="{x:Bind local:Bind.VisibleIfText(ViewModel.FixModsStatus), Mode=OneWay, FallbackValue=Collapsed}" />
+        </StackPanel>
+        <TextBlock Text="{x:Bind ViewModel.Game.Status, Mode=OneWay}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                   Visibility="{x:Bind local:Bind.Collapsed(ViewModel.ShowCrash), Mode=OneWay, FallbackValue=Visible}" TextWrapping="Wrap" />
+        <ProgressBar Value="{x:Bind ViewModel.Game.Progress, Mode=OneWay}" IsIndeterminate="{x:Bind ViewModel.Game.IsIndeterminate, Mode=OneWay}"
+                     Visibility="{x:Bind local:Bind.Visible(ViewModel.Game.IsPreparing), Mode=OneWay, FallbackValue=Collapsed}" />
+        <Grid ColumnSpacing="12" Visibility="{x:Bind local:Bind.VisibleIfText(ViewModel.Game.Transfer), Mode=OneWay, FallbackValue=Collapsed}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="{x:Bind ViewModel.Game.CurrentFile, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                       TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+            <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.Game.Transfer, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+        </Grid>
+    </StackPanel>
+</UserControl>

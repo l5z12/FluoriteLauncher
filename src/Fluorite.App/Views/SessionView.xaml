@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Fluorite.App.Views.SessionView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Fluorite.App.Views">
+
+    <Grid RowSpacing="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- On a page: the instance and the session's number, its state and who plays. In a window, whose title bar names
+             it: the state and who. -->
+        <Grid ColumnSpacing="16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <!-- The instance's icon: its page. -->
+            <Button Click="OpenInstance_Click" Style="{StaticResource SubtleButtonStyle}" Padding="4" Margin="-4,0,0,0" VerticalAlignment="Center"
+                    ToolTipService.ToolTip="{x:Bind OpenInstanceText, Mode=OneWay}" AutomationProperties.Name="{x:Bind OpenInstanceText, Mode=OneWay}"
+                    Visibility="{x:Bind local:Bind.Collapsed(InWindow)}">
+                <Border Width="48" Height="48" CornerRadius="8">
+                    <Grid>
+                        <Border Background="{ThemeResource FluoriteBrandBrush}" Visibility="{x:Bind local:Bind.Collapsed(Item.HasIcon), Mode=OneWay, FallbackValue=Visible}">
+                            <TextBlock Text="{x:Bind Item.Initial, Mode=OneWay}" FontSize="22" FontWeight="SemiBold" Foreground="{ThemeResource FluoriteOnBrandBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <Image Source="{x:Bind Item.Icon, Mode=OneWay}" Stretch="Uniform" />
+                    </Grid>
+                </Border>
+            </Button>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <TextBlock Style="{StaticResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" Visibility="{x:Bind local:Bind.Collapsed(InWindow)}">
+                        <Run Text="{x:Bind Item.Name, Mode=OneWay}" /> <Run Text="{x:Bind ViewModel.Game.NumberText, Mode=OneWay}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                    </TextBlock>
+                    <Border VerticalAlignment="Center" Margin="0,4,0,0" Padding="8,2,10,3" CornerRadius="10"
+                            Background="{x:Bind local:Bind.SessionBackground(ViewModel.IsLaunching, ViewModel.IsRunning, ViewModel.ShowCrash, ActualTheme), Mode=OneWay}">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Ellipse Width="8" Height="8" VerticalAlignment="Center"
+                                     Fill="{x:Bind local:Bind.SessionBrush(ViewModel.IsLaunching, ViewModel.IsRunning, ViewModel.ShowCrash, ActualTheme), Mode=OneWay}" />
+                            <TextBlock Text="{x:Bind ViewModel.StateText, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}"
+                                       Foreground="{x:Bind local:Bind.SessionText(ViewModel.IsLaunching, ViewModel.IsRunning, ViewModel.ShowCrash, ActualTheme), Mode=OneWay}" />
+                        </StackPanel>
+                    </Border>
+                    <!-- In a window, who plays and since when, on the state's line. -->
+                    <TextBlock Text="{x:Bind ViewModel.Details, Mode=OneWay}" VerticalAlignment="Center" Margin="0,4,0,0"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" Visibility="{x:Bind local:Bind.Visible(InWindow)}" />
+                </StackPanel>
+                <TextBlock Text="{x:Bind ViewModel.Details, Mode=OneWay}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                           Visibility="{x:Bind local:Bind.Collapsed(InWindow)}" />
+            </StackPanel>
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <Button Command="{x:Bind ViewModel.StopCommand, Mode=OneWay}" MinWidth="104"
+                        Visibility="{x:Bind local:Bind.Visible(ViewModel.IsActive), Mode=OneWay, FallbackValue=Collapsed}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xE71A;" FontSize="14" />
+                        <TextBlock x:Uid="Common_Stop" />
+                    </StackPanel>
+                </Button>
+                <!-- A page: out into a window of its own. A window: back into the launcher. -->
+                <Button Click="OpenWindow_Click" x:Uid="Session_OpenWindowButton" Visibility="{x:Bind local:Bind.Collapsed(InWindow)}">
+                    <FontIcon Glyph="&#xE8A7;" FontSize="14" />
+                </Button>
+                <Button Click="ShowInLauncher_Click" x:Uid="Session_ShowInLauncherButton" Visibility="{x:Bind local:Bind.Visible(InWindow)}">
+                    <FontIcon Glyph="&#xE73F;" FontSize="14" />
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <local:SessionStatusPanel x:Name="Status" Grid.Row="1" ViewModel="{x:Bind ViewModel, Mode=OneWay}" />
+        <local:SessionLogPanel x:Name="Log" Grid.Row="2" ViewModel="{x:Bind ViewModel, Mode=OneWay}" />
+    </Grid>
+</UserControl>

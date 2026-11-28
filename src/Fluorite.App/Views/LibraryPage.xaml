@@ -29,6 +29,10 @@
             <MenuFlyoutItem x:Uid="Menu_Play" AutomationProperties.AutomationId="Play" Click="Play_Click" KeyboardAcceleratorTextOverride="Ctrl+Enter">
                 <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE768;" /></MenuFlyoutItem.Icon>
             </MenuFlyoutItem>
+            <!-- Shown once a copy runs (LaunchAsMenu.PrepareCardMenuAsync). -->
+            <MenuFlyoutItem x:Uid="Menu_LaunchAnother" AutomationProperties.AutomationId="LaunchAnother" Click="LaunchAnother_Click" Visibility="Collapsed">
+                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE768;" /></MenuFlyoutItem.Icon>
+            </MenuFlyoutItem>
             <!-- Filled with the accounts when the menu opens (LaunchAsMenu). -->
             <MenuFlyoutSubItem x:Uid="Menu_LaunchAs" AutomationProperties.AutomationId="LaunchAs">
                 <MenuFlyoutSubItem.Icon><FontIcon Glyph="&#xE77B;" /></MenuFlyoutSubItem.Icon>

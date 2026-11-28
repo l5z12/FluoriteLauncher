@@ -9,9 +9,43 @@ public static class Dialogs
 {
     private static readonly SemaphoreSlim s_gate = new(1, 1);
 
+    private static Window? s_owner;
+
+    /// <summary>The dialog on screen (one at a time).</summary>
+    private static ContentDialog? s_shown;
+
+    /// <summary>
+    /// The window dialogs and pickers open over: a game's log window while it's the active one (asked from there),
+    /// else the launcher (a launch's own questions, asked from the tray or a shortcut, say).
+    /// </summary>
+    public static Window? Owner => s_owner ?? App.Window;
+
+    public static void SetOwner(Window window) => s_owner = window;
+
+    /// <summary>That window was left or closed: dialogs open over the launcher again.</summary>
+    public static void ForgetOwner(Window window)
+    {
+        if (ReferenceEquals(s_owner, window))
+            s_owner = null;
+    }
+
+    /// <summary>The dialog on screen is over this window.</summary>
+    public static bool IsOpenOver(Window window) =>
+        s_shown is { XamlRoot: { } root } && window.Content is FrameworkElement content && ReferenceEquals(content.XamlRoot, root);
+
+    /// <summary>
+    /// The window is closing: the dialog over it goes too (as cancelled). Left open, it would never finish, and no
+    /// dialog after it could open.
+    /// </summary>
+    public static void CloseOver(Window window)
+    {
+        if (IsOpenOver(window))
+            s_shown?.Hide();
+    }
+
     public static ContentDialog Create(string title, object content, string? primary = null, string? close = null, string? secondary = null)
     {
-        var root = App.Window?.Content as FrameworkElement;
+        var root = Owner?.Content as FrameworkElement;
         var dialog = new ContentDialog
         {
             Title = title,
@@ -34,10 +68,12 @@ public static class Dialogs
         await s_gate.WaitAsync();
         try
         {
+            s_shown = dialog;
             return await dialog.ShowAsync();
         }
         finally
         {
+            s_shown = null;
             s_gate.Release();
         }
     }

@@ -381,9 +381,6 @@ public sealed partial class LibraryPage : Page
             entry.Tag = item;
             switch (Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(entry))
             {
-                case "Play" or "LaunchAs":
-                    entry.IsEnabled = !item.IsRunning;
-                    break;
                 case "Duplicate" or "DeleteSeparator" or "Delete":
                     entry.Visibility = item.IsExternal ? Visibility.Collapsed : Visibility.Visible;
                     break;
@@ -399,7 +396,13 @@ public sealed partial class LibraryPage : Page
                     break;
             }
         }
-        await LaunchAsMenu.FillSubmenuAsync(sender, ViewModel.PlayAs);
+        await LaunchAsMenu.PrepareCardMenuAsync(sender, ViewModel.PlayAs, ViewModel.LaunchAnother);
+    }
+
+    private void LaunchAnother_Click(object sender, RoutedEventArgs e)
+    {
+        if (Bind.ItemOf<InstanceItem>(sender) is { } item)
+            ViewModel.LaunchAnother(item, null);
     }
 
     private void FillGroupMenu(IList<MenuFlyoutItemBase> items, InstanceItem item) => FillGroupMenu(items, [item]);

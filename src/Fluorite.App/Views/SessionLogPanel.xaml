@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Fluorite.App.Views.SessionLogPanel"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Fluorite.App.Views"
+    xmlns:logging="using:Fluorite.Core.Logging">
+
+    <Grid RowSpacing="8">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <!-- Nothing logged yet: say what will appear here instead of an empty box. -->
+        <StackPanel Grid.RowSpan="2" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8" MaxWidth="420"
+                    Visibility="{x:Bind local:Bind.Collapsed(ViewModel.HasLog), Mode=OneWay, FallbackValue=Visible}">
+            <FontIcon Glyph="&#xE756;" FontSize="40" Foreground="{ThemeResource TextFillColorTertiaryBrush}" Margin="0,0,0,4" />
+            <TextBlock x:Uid="Instance_LogEmptyTitle" Style="{StaticResource SubtitleTextBlockStyle}" HorizontalAlignment="Center" />
+            <TextBlock Text="{x:Bind ViewModel.LogEmptyHint, Mode=OneWay}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                       TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" />
+        </StackPanel>
+
+        <StackPanel Orientation="Horizontal" Spacing="8" Visibility="{x:Bind local:Bind.Visible(ViewModel.HasLog), Mode=OneWay, FallbackValue=Collapsed}">
+            <Button Click="CopyLog_Click" x:Uid="Instance_CopyLogA11y">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <FontIcon Glyph="&#xE8C8;" FontSize="12" />
+                    <TextBlock x:Uid="Instance_CopyLog" />
+                </StackPanel>
+            </Button>
+            <Button Command="{x:Bind ViewModel.UploadLogCommand, Mode=OneWay}" x:Uid="Instance_UploadLogA11y">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <FontIcon Glyph="&#xE898;" FontSize="12" />
+                    <TextBlock x:Uid="Instance_UploadLog" />
+                </StackPanel>
+            </Button>
+            <ToggleButton x:Name="AutoScroll" x:Uid="Instance_AutoScroll" IsChecked="True" Click="AutoScroll_Click" />
+        </StackPanel>
+        <Border Grid.Row="1" Style="{StaticResource CardBorderStyle}" Padding="0" Visibility="{x:Bind local:Bind.Visible(ViewModel.HasLog), Mode=OneWay, FallbackValue=Collapsed}">
+            <!-- No add/remove animations (every new line would slide in) and no per-line scrolling: the panel itself
+                 keeps the newest line in view while auto-scroll is on. Lines are selected as rows (drag, Shift/Ctrl+click,
+                 Ctrl+A) and copied with Ctrl+C or the context menu; per-line text selection couldn't span lines. -->
+            <ListView x:Name="LogList" ItemsSource="{x:Bind ViewModel.Game.Log, Mode=OneWay}" SelectionMode="Extended" Padding="8"
+                      Loaded="LogList_Loaded" SelectionChanged="LogList_SelectionChanged" ContextRequested="LogList_ContextRequested"
+                      KeyboardAcceleratorPlacementMode="Hidden">
+                <ListView.KeyboardAccelerators>
+                    <KeyboardAccelerator Key="C" Modifiers="Control" Invoked="CopySelected_Invoked" />
+                </ListView.KeyboardAccelerators>
+                <ListView.ContextFlyout>
+                    <MenuFlyout>
+                        <MenuFlyoutItem x:Name="CopySelectedItem" x:Uid="Instance_LogCopySelected" Click="CopySelected_Click" KeyboardAcceleratorTextOverride="Ctrl+C">
+                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8C8;" /></MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutItem x:Uid="Instance_LogSelectAll" Click="SelectAll_Click" KeyboardAcceleratorTextOverride="Ctrl+A">
+                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8B3;" /></MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutItem x:Uid="Instance_LogCopyAll" Click="CopyLog_Click">
+                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8C8;" /></MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                    </MenuFlyout>
+                </ListView.ContextFlyout>
+                <ListView.ItemContainerTransitions>
+                    <TransitionCollection />
+                </ListView.ItemContainerTransitions>
+                <ListView.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <ItemsStackPanel ItemsUpdatingScrollMode="KeepLastItemInView" />
+                    </ItemsPanelTemplate>
+                </ListView.ItemsPanel>
+                <ListView.ItemContainerStyle>
+                    <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+                        <Setter Property="MinHeight" Value="0" />
+                        <Setter Property="Padding" Value="4,1" />
+                    </Style>
+                </ListView.ItemContainerStyle>
+                <ListView.ItemTemplate>
+                    <DataTemplate x:DataType="logging:GameLogEntry">
+                        <StackPanel>
+                            <TextBlock FontFamily="Cascadia Mono, Consolas" FontSize="12" TextWrapping="Wrap">
+                                <Run Text="{x:Bind local:Bind.Time(Timestamp)}" Foreground="{ThemeResource LogTimestampBrush}" />
+                                <Run Text="{x:Bind local:Bind.Level(Level)}" Foreground="{x:Bind local:Bind.LevelBrush(Level)}" FontWeight="SemiBold" />
+                                <Run Text="{x:Bind Message}" Foreground="{x:Bind local:Bind.LevelBrush(Level)}" />
+                            </TextBlock>
+                            <TextBlock Text="{x:Bind Throwable}" FontFamily="Cascadia Mono, Consolas" FontSize="12" TextWrapping="Wrap"
+                                       Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                                       Visibility="{x:Bind local:Bind.VisibleIfText(Throwable), FallbackValue=Collapsed}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+        </Border>
+    </Grid>
+</UserControl>

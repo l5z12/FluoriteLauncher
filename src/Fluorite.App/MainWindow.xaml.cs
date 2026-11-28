@@ -48,12 +48,19 @@ public sealed partial class MainWindow : Window
 
         _taskbar = new TaskbarProgress(Hwnd);
         _runner.ActivityChanged += OnActivityChanged;
+        _runner.Launching += OnLaunching;
         _runner.GameStarted += OnGameStarted;
         _runner.GameEnded += OnGameEnded;
         _tray.ShowRequested += (_, _) => DispatcherQueue.TryEnqueue(BringToFront);
         _tray.ExitRequested += (_, _) => DispatcherQueue.TryEnqueue(ExitApplication);
-        _notifications.OpenInstanceRequested += (_, id) => DispatcherQueue.TryEnqueue(() => _ = OpenInstanceAsync(id, launch: false));
+        _notifications.OpenInstanceRequested += (_, open) => DispatcherQueue.TryEnqueue(() => _ = OpenInstanceAsync(open.Instance, launch: false, session: open.Session));
         AppWindow.Closing += OnClosing;
+        Activated += (_, args) =>
+        {
+            // Dialogs open over the window they were asked from: this one, or a game's log window.
+            if (args.WindowActivationState != WindowActivationState.Deactivated)
+                Dialogs.SetOwner(this);
+        };
         ContentFrame.Navigated += (_, _) => MemoryTrim.Schedule(); // Free the page that was left.
 
         var openPalette = new Microsoft.UI.Xaml.Input.KeyboardAccelerator { Key = Windows.System.VirtualKey.K, Modifiers = Windows.System.VirtualKeyModifiers.Control };
@@ -103,13 +110,16 @@ public sealed partial class MainWindow : Window
     /// <summary>The theme in use (Settings › Theme, or <c>--theme</c>): the launch window matches it.</summary>
     public ElementTheme Theme => RootGrid.RequestedTheme;
 
-    public void ApplyTheme(string theme) =>
+    public void ApplyTheme(string theme)
+    {
         RootGrid.RequestedTheme = theme switch
         {
             "Light" => ElementTheme.Light,
             "Dark" => ElementTheme.Dark,
             _ => ElementTheme.Default,
         };
+        SessionWindow.ApplyTheme(RootGrid.RequestedTheme); // Games' log windows too.
+    }
 
     // ── Command palette ───────────────────────────────────────────────────
 
@@ -224,24 +234,50 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Opens an instance's page; when it's already the page on screen, stays on it. On its log, or another tab
+    /// Opens an instance's page; when it's already the page on screen, stays on it. On another tab than its first
     /// (<paramref name="tab"/>: the tab's tag, e.g. "Mod"), if asked.
     /// </summary>
-    public void NavigateToInstance(InstanceItem item, bool showLog = false, string? tab = null)
+    public void NavigateToInstance(InstanceItem item, string? tab = null)
     {
         if (ShownInstancePage(item.Instance.Id) is not { } page)
         {
             ContentFrame.Navigate(typeof(InstancePage), item, new SlideNavigationTransitionInfo { Effect = SlideNavigationTransitionEffect.FromRight });
             page = ContentFrame.Content as InstancePage;
         }
-        if (showLog)
-            page?.ShowLog();
-        else if (tab is not null)
+        if (tab is not null)
             page?.ShowTab(tab);
     }
 
     private InstancePage? ShownInstancePage(string instanceId) =>
         ContentFrame.Content is InstancePage { ViewModel.Instance: { } shown } page && shown.Id == instanceId ? page : null;
+
+    /// <summary>
+    /// Shows a session (any: they're all alike) where Settings › Open a game's log says, or <paramref name="inWindow"/>:
+    /// on its own page in the launcher, or in a window of its own.
+    /// </summary>
+    public void OpenSession(RunningGame game, bool? inWindow = null)
+    {
+        if (inWindow ?? _settings.Current.OpenGameLogIn == GameLogPlace.Window)
+        {
+            SessionWindow.Open(game, Theme);
+            return;
+        }
+        if (ContentFrame.Content is not SessionPage page || page.Game != game)
+            ContentFrame.Navigate(typeof(SessionPage), game, new SlideNavigationTransitionInfo { Effect = SlideNavigationTransitionEffect.FromRight });
+        _hiddenForGame = false;
+        BringToFront();
+    }
+
+    /// <summary>A session's page went into a window: back to where it was opened from.</summary>
+    public void LeaveSessionPage(SessionPage page)
+    {
+        if (!ReferenceEquals(ContentFrame.Content, page))
+            return;
+        if (ContentFrame.CanGoBack)
+            ContentFrame.GoBack();
+        else
+            NavigateTo("Activity");
+    }
 
     public void NavigateToProject(ProjectNavigation nav) =>
         ContentFrame.Navigate(typeof(ProjectPage), nav, new SlideNavigationTransitionInfo { Effect = SlideNavigationTransitionEffect.FromRight });
@@ -276,6 +312,7 @@ public sealed partial class MainWindow : Window
     private static string? ParentPage(object? page) => page switch
     {
         InstancePage => "Library",
+        SessionPage => "Activity",
         ProjectPage => "Browse",
         SkinPage => "Accounts",
         PatchNotesPage => "Home",
@@ -425,17 +462,34 @@ public sealed partial class MainWindow : Window
         await App.Get<ModpackInstallService>().InstallFromFileAsync(path);
     }
 
-    public async Task OpenInstanceAsync(string id, bool launch, Core.Launch.QuickPlay? quickPlay = null)
+    /// <param name="another">Launch another session alongside the running one (the palette's "Launch another copy").</param>
+    /// <param name="session">A session of it to show, with its log (from a toast about it): <see cref="RunningGame.Id"/>.</param>
+    public async Task OpenInstanceAsync(string id, bool launch, Core.Launch.QuickPlay? quickPlay = null, bool another = false, string? session = null)
     {
         var instance = await App.Get<InstanceRegistry>().GetAsync(id);
         if (instance is null)
             return;
+        // A toast's session: where Settings › Open a game's log says.
+        if (session is not null && _runner.Games.FirstOrDefault(g => g.Id == session && g.Instance.Id == id) is { } toasted)
+        {
+            OpenSession(toasted);
+            return;
+        }
+        RunningGame? launched = null;
         if (launch)
-            _runner.Launch(instance, quickPlay);
+            launched = another ? _runner.LaunchAnother(instance) : _runner.Launch(instance, quickPlay);
+        if (launched is not null && ContentFrame.Content is SessionPage { Game: var shown } && ReferenceEquals(shown, launched))
+        {
+            BringToFront(); // Its page is up already (Settings › Show the log when the game launches): not under the instance's.
+            return;
+        }
         if (ShownInstancePage(instance.Id) is null)
             NavigateTo("Library");
-        NavigateToInstance(new InstanceItem(instance) { IsRunning = _runner.Find(instance) is not null });
+        // Launched: on its Sessions tab, where the card shows how it goes.
+        NavigateToInstance(new InstanceItem(instance) { IsRunning = _runner.Find(instance) is not null }, launch ? "Sessions" : null);
         BringToFront();
+        if (launched is not null && SessionWindow.IsOpen(launched))
+            SessionWindow.Open(launched, Theme); // Its log window (Settings › Show the log when the game launches) stays on top.
     }
 
     // ── Game lifecycle → window behaviour, tray, taskbar, toasts ──────────
@@ -452,8 +506,20 @@ public sealed partial class MainWindow : Window
             _taskbar.SetValue(value);
     }
 
+    /// <summary>Settings › Show the log when the game launches: where Settings › Open a game's log says.</summary>
+    private void OnLaunching(object? sender, RunningGame game)
+    {
+        if (_settings.Current.ShowLogOnLaunch)
+            OpenSession(game);
+    }
+
     private async void OnGameStarted(object? sender, RunningGame game)
     {
+        // Not while another launch is still going (a copy waiting for this one to start, say): closing would end it,
+        // and hiding would leave its questions (mods, sign-in) in a hidden window. The last one to start does it; if
+        // that one fails instead, the launcher stays, showing why.
+        if (_runner.Games.Any(g => g.IsPreparing))
+            return;
         var behavior = _settings.Current.OnGameStart;
         // Offline skins are served by the launcher itself: hide instead of exiting, or they'd vanish in game.
         if (behavior == GameStartBehavior.Close && App.Get<Fluorite.Auth.Yggdrasil.LocalSkinServer>().IsRunning)
@@ -482,23 +548,28 @@ public sealed partial class MainWindow : Window
         var crashed = game.CrashedOrFailed;
         var wasHidden = _hiddenForGame && _runner.ActiveCount == 0;
 
-        if (wasHidden || (crashed && s.ShowLogOnCrash))
+        if (wasHidden)
         {
             _hiddenForGame = false;
             BringToFront();
         }
+        // Why it crashed: in its log window when one is open, else where Settings › Open a game's log says.
         if (crashed && s.ShowLogOnCrash)
-            NavigateToInstance(new InstanceItem(game.Instance), showLog: true);
+            OpenSession(game, SessionWindow.IsOpen(game) ? true : null);
+        else if (!crashed && s.CloseLogWindowOnExit)
+            SessionWindow.CloseFor(game);
 
+        // Which session: "Survival (#2 · Alex) crashed".
+        var name = Loc.Format("Session_Named", game.Name, game.Label);
         if (crashed && game.ExitCode is { } code)
         {
             var cause = game.Diagnosis?.Findings.FirstOrDefault(f => f.Confidence == Core.Diagnostics.CrashConfidence.Likely) is { } finding
                 ? CrashFindingItem.From(finding).Title
                 : null;
-            _notifications.ShowGameCrashed(game.Instance.Id, game.Name, code, cause);
+            _notifications.ShowGameCrashed(game.Instance.Id, game.Id, name, code, cause);
         }
         else if (!crashed && s.NotifyOnGameExit && game.PlayTime > TimeSpan.Zero && !IsForeground())
-            _notifications.ShowGameClosed(game.Instance.Id, game.Name, game.PlayTime);
+            _notifications.ShowGameClosed(game.Instance.Id, game.Id, name, game.PlayTime);
 
         _ = UpdateTrayAsync();
         _ = UpdateJumpListAsync();
@@ -540,6 +611,7 @@ public sealed partial class MainWindow : Window
             AppWindow.Hide();
             return;
         }
+        SessionWindow.CloseAll(); // Or they'd keep Fluorite running with no launcher to go back to.
         UndoOffer.CommitAll(); // Removals still waiting for Undo are final.
         _tray.Remove();
         _notifications.Unregister();
@@ -549,6 +621,7 @@ public sealed partial class MainWindow : Window
     {
         _exiting = true;
         SavePlacement();
+        SessionWindow.CloseAll();
         UndoOffer.CommitAll();
         _tray.Remove();
         _notifications.Unregister();

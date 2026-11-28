@@ -171,9 +171,25 @@
                 <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE8A0;" /></toolkit:SettingsCard.HeaderIcon>
                 <ToggleSwitch IsOn="{x:Bind ViewModel.CloseToTray, Mode=TwoWay}" />
             </toolkit:SettingsCard>
+            <!-- A game's log: where it opens, when it opens by itself, and its window closing with the game. -->
+            <toolkit:SettingsCard x:Uid="Settings_OpenGameLog">
+                <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE8A7;" /></toolkit:SettingsCard.HeaderIcon>
+                <ComboBox SelectedIndex="{x:Bind ViewModel.OpenGameLogInIndex, Mode=TwoWay}" MinWidth="220">
+                    <ComboBoxItem x:Uid="Settings_OpenGameLogLauncher" />
+                    <ComboBoxItem x:Uid="Settings_OpenGameLogWindow" />
+                </ComboBox>
+            </toolkit:SettingsCard>
+            <toolkit:SettingsCard x:Uid="Settings_ShowLogOnLaunch">
+                <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE756;" /></toolkit:SettingsCard.HeaderIcon>
+                <ToggleSwitch IsOn="{x:Bind ViewModel.ShowLogOnLaunch, Mode=TwoWay}" />
+            </toolkit:SettingsCard>
             <toolkit:SettingsCard x:Uid="Settings_ShowLogOnCrash">
                 <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE7BA;" /></toolkit:SettingsCard.HeaderIcon>
                 <ToggleSwitch IsOn="{x:Bind ViewModel.ShowLogOnCrash, Mode=TwoWay}" />
+            </toolkit:SettingsCard>
+            <toolkit:SettingsCard x:Uid="Settings_CloseLogWindow">
+                <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE89F;" /></toolkit:SettingsCard.HeaderIcon>
+                <ToggleSwitch IsOn="{x:Bind ViewModel.CloseLogWindowOnExit, Mode=TwoWay}" />
             </toolkit:SettingsCard>
             <toolkit:SettingsCard x:Uid="Settings_NotifyExit">
                 <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xEA8F;" /></toolkit:SettingsCard.HeaderIcon>

@@ -67,13 +67,13 @@
   <data name="Instance_LastPlayed" xml:space="preserve"><value>Last played {0}</value></data>
   <data name="Instance_NeverPlayed" xml:space="preserve"><value>Never played</value></data>
   <!-- Instance -->
-  <data name="Instance_TabLog.Text" xml:space="preserve"><value>Log</value></data>
+  <data name="Instance_TabSessions.Text" xml:space="preserve"><value>Sessions</value></data>
   <data name="Instance_TabSettings.Text" xml:space="preserve"><value>Settings</value></data>
   <data name="Instance_CopyLog.Text" xml:space="preserve"><value>Copy log</value></data>
   <data name="Instance_AutoScroll.Content" xml:space="preserve"><value>Auto-scroll</value></data>
   <data name="Instance_RunningBadge.Text" xml:space="preserve"><value>Running</value></data>
   <data name="Instance_LogEmptyTitle.Text" xml:space="preserve"><value>No log yet</value></data>
-  <data name="Instance_LogEmptyHint" xml:space="preserve"><value>Play this instance and the game's output will show up here.</value></data>
+  <data name="Session_LogEmptyEnded" xml:space="preserve"><value>Nothing was logged before it ended.</value></data>
   <data name="Instance_LogEmptyStarting" xml:space="preserve"><value>The game's output will show up here once it starts.</value></data>
   <data name="Instance_OpenLastLog.Content" xml:space="preserve"><value>Open the last session's log</value></data>
   <data name="Instance_SettingsHint.Text" xml:space="preserve"><value>Leave a field empty to use the global setting.</value></data>
@@ -94,6 +94,57 @@
   <data name="Launch_Natives" xml:space="preserve"><value>Extracting native libraries…</value></data>
   <data name="Launch_Starting" xml:space="preserve"><value>Starting the game…</value></data>
   <data name="Launch_Running" xml:space="preserve"><value>Running</value></data>
+  <data name="Launch_WaitingForOther" xml:space="preserve"><value>Waiting for the other copy to start…</value></data>
+  <data name="Launch_SharedFolder" xml:space="preserve"><value>Another game is running in this folder: they share its worlds, settings and mods, and a world opens in only one of them at a time.</value></data>
+  <data name="Launch_SameAccount" xml:space="preserve"><value>{0} is playing in another game too: a server lets in only one of them at a time.</value></data>
+  <data name="Worlds_BackupAfterOthers" xml:space="preserve"><value>Worlds are backed up when the other game in this folder closes.</value></data>
+  <data name="Session_Number" xml:space="preserve"><value>#{0}</value></data>
+  <data name="Session_Named" xml:space="preserve"><value>{0} ({1})</value></data>
+  <data name="Instance_StopAll" xml:space="preserve"><value>Stop all</value></data>
+  <data name="Instance_RunningCount" xml:space="preserve"><value>{0} running</value></data>
+  <data name="Instance_LaunchAnother" xml:space="preserve"><value>Launch another copy</value></data>
+  <data name="Instance_StopSession" xml:space="preserve"><value>Stop {0}</value></data>
+  <data name="Session_Title" xml:space="preserve"><value>{0} — {1}</value></data>
+  <data name="Session_Label" xml:space="preserve"><value>#{0} · {1}</value></data>
+  <data name="Activity_RemoveGame.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Remove from list</value></data>
+  <data name="Activity_RemoveGame.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Remove from list</value></data>
+  <data name="Instance_RunningBadgeButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Show sessions</value></data>
+  <data name="Instance_RunningMenuButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Launch another…</value></data>
+  <data name="Instance_RunningMenuButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Launch another copy, or stop one</value></data>
+  <data name="Menu_LaunchAnother.Text" xml:space="preserve"><value>Launch another copy</value></data>
+  <data name="Menu_LaunchAnotherAs" xml:space="preserve"><value>Launch another as</value></data>
+  <data name="LaunchAs_Playing" xml:space="preserve"><value>in game</value></data>
+  <data name="Palette_LaunchAnother" xml:space="preserve"><value>Launch another copy of {0}</value></data>
+  <data name="Instance_RunningBadgeButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Show this instance's sessions</value></data>
+  <data name="Session_StateLaunching" xml:space="preserve"><value>Launching</value></data>
+  <data name="Session_StateStopped" xml:space="preserve"><value>Stopped</value></data>
+  <data name="Session_StateFailed" xml:space="preserve"><value>Couldn't start</value></data>
+  <data name="Session_StateCrashed" xml:space="preserve"><value>Crashed</value></data>
+  <data name="Session_StateClosed" xml:space="preserve"><value>Closed</value></data>
+  <data name="Session_StateCancelled" xml:space="preserve"><value>Cancelled</value></data>
+  <data name="Session_Started" xml:space="preserve"><value>started {0}</value></data>
+  <data name="Session_Played" xml:space="preserve"><value>played {0}</value></data>
+  <data name="Session_OpenInstance" xml:space="preserve"><value>Open {0}</value></data>
+  <data name="Session_OpenWindowButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Open in window</value></data>
+  <data name="Session_OpenWindowButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Open in a window of its own</value></data>
+  <data name="Session_ShowInLauncherButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Show in launcher</value></data>
+  <data name="Session_ShowInLauncherButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Show in the launcher (closes this window)</value></data>
+  <data name="Instance_SessionsEmptyTitle.Text" xml:space="preserve"><value>No sessions yet</value></data>
+  <data name="Instance_SessionsEmptyHint.Text" xml:space="preserve"><value>Each game you start from this instance shows here with its number, and opens with its own log.</value></data>
+  <data name="Activity_OpenWindow.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Open in window</value></data>
+  <data name="Activity_OpenWindow.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Open in a window of its own</value></data>
+  <data name="Activity_OpenInLauncher.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Open in launcher</value></data>
+  <data name="Activity_OpenInLauncher.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Open on its page in the launcher</value></data>
+  <data name="SessionMenu_OpenWindow.Text" xml:space="preserve"><value>Open in window</value></data>
+  <data name="SessionMenu_OpenLauncher.Text" xml:space="preserve"><value>Open in launcher</value></data>
+  <data name="SessionMenu_Remove.Text" xml:space="preserve"><value>Remove from list</value></data>
+  <data name="Settings_OpenGameLog.Header" xml:space="preserve"><value>Open a session</value></data>
+  <data name="Settings_OpenGameLog.Description" xml:space="preserve"><value>When you click it or its notification, and when it launches or crashes. Ctrl+click or middle-click opens it in the other place.</value></data>
+  <data name="Settings_OpenGameLogLauncher.Content" xml:space="preserve"><value>On its page in the launcher</value></data>
+  <data name="Settings_OpenGameLogWindow.Content" xml:space="preserve"><value>In its own window</value></data>
+  <data name="Settings_ShowLogOnLaunch.Header" xml:space="preserve"><value>Show the log when the game launches</value></data>
+  <data name="Settings_CloseLogWindow.Header" xml:space="preserve"><value>Close the log window when the game closes</value></data>
+  <data name="Settings_CloseLogWindow.Description" xml:space="preserve"><value>Not after a crash: the window shows why.</value></data>
   <data name="Launch_Exited" xml:space="preserve"><value>The game closed.</value></data>
   <data name="Launch_Crashed" xml:space="preserve"><value>The game stopped unexpectedly (exit code {0}).</value></data>
   <data name="Launch_Cancelled" xml:space="preserve"><value>Launch cancelled.</value></data>
@@ -286,7 +337,6 @@
   <data name="Activity_Title.Text" xml:space="preserve"><value>Activity</value></data>
   <data name="Activity_ClearFinished.Content" xml:space="preserve"><value>Clear finished</value></data>
   <data name="Activity_Empty.Text" xml:space="preserve"><value>Nothing is downloading or running.</value></data>
-  <data name="Activity_ViewLog.Content" xml:space="preserve"><value>View log</value></data>
   <data name="Activity_Stop.Content" xml:space="preserve"><value>Stop</value></data>
   <data name="Modpack_ComingSoonTitle" xml:space="preserve"><value>Modpack import is coming soon</value></data>
   <data name="Modpack_ComingSoonBody" xml:space="preserve"><value>Fluorite can't import "{0}" yet. Modpack import arrives in a later update.</value></data>
@@ -419,7 +469,6 @@
   <data name="Library_NewButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>New instance</value></data>
   <data name="Library_RefreshButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Refresh</value></data>
   <data name="Library_OpenFolderButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Open instances folder</value></data>
-  <data name="Common_StopButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Stop</value></data>
   <data name="Instance_CopyLogA11y.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Copy log</value></data>
   <data name="Common_CancelLabel" xml:space="preserve"><value>Cancel</value></data>
   <data name="Common_Close" xml:space="preserve"><value>Close</value></data>

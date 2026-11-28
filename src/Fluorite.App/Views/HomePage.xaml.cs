@@ -45,8 +45,14 @@ public sealed partial class HomePage : Page
         }
     }
 
+    private void LaunchAnother_Click(object sender, RoutedEventArgs e)
+    {
+        if (Bind.ItemOf<InstanceItem>(sender) is { } item)
+            ViewModel.LaunchAnother(item, null);
+    }
+
     private async void InstanceMenu_Opening(object sender, object e) =>
-        await LaunchAsMenu.FillSubmenuAsync(sender, ViewModel.PlayAs);
+        await LaunchAsMenu.PrepareCardMenuAsync(sender, ViewModel.PlayAs, ViewModel.LaunchAnother);
 
     private void PatchNote_Click(object sender, RoutedEventArgs e)
     {

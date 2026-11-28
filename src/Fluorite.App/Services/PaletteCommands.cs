@@ -14,7 +14,7 @@ internal static class PaletteCommands
         "Settings_MemoryAuto", "Settings_Resolution", "Settings_JvmArgs", "Settings_JvmPreset", "Settings_Gpu",
         "Settings_Priority", "Settings_Java", "Settings_OtherLaunchers", "Settings_Source",
         "Settings_Parallel", "Settings_DownloadDetails", "Settings_OnGameStart", "Settings_CloseToTray",
-        "Settings_ShowLogOnCrash", "Settings_NotifyExit", "Settings_DiscordPresence", "Settings_CheckMods",
+        "Settings_OpenGameLog", "Settings_ShowLogOnLaunch", "Settings_ShowLogOnCrash", "Settings_CloseLogWindow", "Settings_NotifyExit", "Settings_DiscordPresence", "Settings_CheckMods",
         "Settings_FixMods", "Settings_LoaderAvailability", "Settings_AutoBackup", "Settings_Language", "Settings_Theme", "Settings_LauncherWindow",
         "Settings_HomeLoading", "Settings_VersionCardClick",
         "Settings_DataRoot", "Settings_LogRetention", "Settings_About",
@@ -54,13 +54,17 @@ internal static class PaletteCommands
         {
             var version = InstanceItem.DescribeVersion(instance.Manifest);
             var id = instance.Id;
-            if (runner.Find(instance) is { } game)
+            if (runner.Active(instance) is { Count: > 0 } games)
             {
+                // Every copy: one of several is stopped from the instance's ▾ menu, or the Activity page.
                 list.Add(new PaletteCommand("", Loc.Format("Palette_Stop", instance.Name), version, () =>
                 {
-                    game.Stop();
+                    foreach (var game in games)
+                        game.Stop();
                     return Task.CompletedTask;
                 }) { Keywords = instance.Name, Suggested = true });
+                list.Add(new PaletteCommand("", Loc.Format("Palette_LaunchAnother", instance.Name), version,
+                    () => window.OpenInstanceAsync(id, launch: true, another: true)) { Keywords = instance.Name });
             }
             else
             {

@@ -1,5 +1,4 @@
 using Fluorite.App.Services;
-using Fluorite.App.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
@@ -55,17 +54,5 @@ public sealed partial class ActivityPage : Page
             Installer.Jobs.Remove(job);
             await retry();
         }
-    }
-
-    private void Stop_Click(object sender, RoutedEventArgs e)
-    {
-        if (Bind.ItemOf<RunningGame>(sender) is { } game)
-            game.Stop();
-    }
-
-    private void ViewLog_Click(object sender, RoutedEventArgs e)
-    {
-        if (Bind.ItemOf<RunningGame>(sender) is { } game)
-            App.Window?.NavigateToInstance(new InstanceItem(game.Instance) { IsRunning = game.IsActive });
     }
 }

@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Fluorite.App.Services;
@@ -13,74 +12,29 @@ public sealed record AccountChoice(string? Id, string Label);
 
 public sealed partial class InstanceViewModel(
     GameRunner runner, InstanceRegistry layout, AccountService accounts, ShortcutService shortcuts,
-    Core.Versions.VersionRepository versions, LoaderPickerViewModel loaderPicker, DiagnosticsService diagnostics,
+    Core.Versions.VersionRepository versions, LoaderPickerViewModel loaderPicker,
     Core.Java.JavaManager java, SettingsService settings) : ObservableObject
 {
-    // ── Crash diagnosis ──────────────────────────────────────────────────
-    public ObservableCollection<CrashFindingItem> CrashFindings { get; } = [];
+    /// <summary>
+    /// Its sessions still listed (in Activity), #1 first: each a card on the Sessions tab, opening its own page or
+    /// window. The page shows none of them itself; they're all alike.
+    /// </summary>
+    public ObservableCollection<RunningGame> Sessions { get; } = [];
 
-    /// <summary>The crash was analyzed: findings (or "not recognised") and the share buttons show.</summary>
-    [ObservableProperty] public partial bool HasDiagnosis { get; set; }
-    [ObservableProperty] public partial bool NoFindings { get; set; }
+    [ObservableProperty] public partial bool HasSessions { get; set; }
 
-    /// <summary>Minecraft's crash report, or Java's crash log, for "Open crash report".</summary>
-    [ObservableProperty] public partial string? CrashReportFile { get; set; }
-
-    private Core.Diagnostics.CrashAnalysis? _shownDiagnosis;
-
-    /// <summary>Findings that say the loader refused the mods: what their own details (and so Fix) can tell.</summary>
-    private static readonly HashSet<string> s_modFindings = ["FabricIncompatibleMods", "MissingDependencies", "DuplicateMods", "LoaderTooOld", "OptiFineIncompatible"];
-
-    /// <summary>The crash was the mods' (the loader refused them) and Fix is on in Settings: Fix mod problems is offered.</summary>
-    [ObservableProperty] public partial bool CrashFromMods { get; set; }
-
-    /// <summary>What Fix mod problems did, by its button.</summary>
-    [ObservableProperty] public partial string? FixModsStatus { get; set; }
+    /// <summary>The game's own <c>logs/latest.log</c> from before (no session listed): the empty Sessions tab opens it.</summary>
+    [ObservableProperty] public partial string? LastLogFile { get; set; }
 
     [RelayCommand]
-    private async Task FixModsAsync()
+    private void OpenLastLog()
     {
-        if (Instance is null)
-            return;
-        FixModsStatus = null;
-        // The problems were likely dismissed ("Launch anyway, don't ask again"), and they're what crashed it.
-        if (await App.Get<ModFixService>().FixAsync(Instance, includeDismissed: true) is { Changed: true } outcome)
-            FixModsStatus = $"{outcome.Summary} {Loc.Get("ModFix_PlayAgain")}";
+        if (LastLogFile is { } path && File.Exists(path))
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true });
     }
 
-    private void UpdateDiagnosis()
-    {
-        var diagnosis = ShowCrash ? Game?.Diagnosis : null;
-        if (!ReferenceEquals(diagnosis, _shownDiagnosis))
-        {
-            _shownDiagnosis = diagnosis;
-            CrashFindings.Clear();
-            foreach (var f in diagnosis?.Findings ?? [])
-                CrashFindings.Add(CrashFindingItem.From(f));
-            FixModsStatus = null;
-        }
-        CrashFromMods = settings.Current.FixModProblems && diagnosis?.Findings.Any(f => s_modFindings.Contains(f.Id)) == true;
-        HasDiagnosis = diagnosis is not null;
-        NoFindings = diagnosis is { Findings.Count: 0 };
-        CrashReportFile = diagnosis?.CrashReportFile ?? diagnosis?.JvmCrashFile;
-    }
-
-    [RelayCommand]
-    private async Task UploadLogAsync()
-    {
-        if (Game is { } game)
-            await diagnostics.UploadLogAsync(game);
-    }
-
-    [RelayCommand]
-    private async Task SaveDiagnosticsAsync()
-    {
-        if (Game is { } game)
-            await diagnostics.SaveBundleAsync(game);
-    }
-
-    [RelayCommand]
-    private void OpenCrashReport() => DiagnosticsService.OpenFile(CrashReportFile);
+    /// <summary>Play, Launch as, Launch another from the header: the page shows the Sessions tab, where it's launching.</summary>
+    public event EventHandler? Launched;
 
     public GameInstance? Instance { get; private set; }
 
@@ -134,7 +88,7 @@ public sealed partial class InstanceViewModel(
             VersionStatus = Loc.Get("Loader_PickVersion");
             return;
         }
-        if (Game?.IsActive == true)
+        if (!CanPlay)
         {
             VersionStatus = Loc.Get("Version_StopFirst");
             return;
@@ -202,9 +156,23 @@ public sealed partial class InstanceViewModel(
     }
 
     [ObservableProperty] public partial InstanceItem? Item { get; set; }
-    [ObservableProperty] public partial RunningGame? Game { get; set; }
+
+    /// <summary>No session is launching or running: Play shows, otherwise Stop.</summary>
     [ObservableProperty] public partial bool CanPlay { get; set; } = true;
-    [ObservableProperty] public partial bool ShowCrash { get; set; }
+
+    /// <summary>Sessions launching or running.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StopText))]
+    public partial int ActiveCount { get; set; }
+
+    /// <summary>"Stop", or "Stop all" with sessions side by side (one alone is stopped from the ▾ menu, its card or its page).</summary>
+    public string StopText => Loc.Get(ActiveCount > 1 ? "Instance_StopAll" : "Common_Stop/Text");
+
+    /// <summary>"Launching", "Running", or "2 running": the badge by the name, which shows the Sessions tab.</summary>
+    [ObservableProperty] public partial string? RunningText { get; set; }
+
+    /// <summary>Sessions launching or running, in the order they started (for the ▾ menu's Stop entries).</summary>
+    public IReadOnlyList<RunningGame> ActiveSessions => Instance is null ? [] : runner.Active(Instance);
 
     // Settings overrides (empty = inherit global).
     /// <summary>Empty (NaN) uses the global setting, which the box shows as its placeholder.</summary>
@@ -323,7 +291,7 @@ public sealed partial class InstanceViewModel(
         _ = LoadJavaChoicesAsync(s.JavaPath);
         Arm64ModeIndex = s.Arm64Mode == Core.Libraries.Arm64Mode.Emulate ? 1 : 0;
         _ = LoadArm64Async();
-        Game = runner.Find(Instance) ?? runner.Latest(Instance);
+        runner.ActivityChanged += OnActivityChanged; // Every session's: Play/Stop, the badge and the list are the instance's.
         UpdateState();
         LoadOrigin();
 
@@ -339,83 +307,85 @@ public sealed partial class InstanceViewModel(
         await LoadMinecraftVersionsAsync();
     }
 
-    partial void OnGameChanged(RunningGame? oldValue, RunningGame? newValue)
-    {
-        if (oldValue is not null)
-        {
-            oldValue.PropertyChanged -= OnGamePropertyChanged;
-            oldValue.Log.CollectionChanged -= OnLogChanged;
-        }
-        if (newValue is not null)
-        {
-            newValue.PropertyChanged += OnGamePropertyChanged;
-            newValue.Log.CollectionChanged += OnLogChanged;
-        }
-        UpdateState();
-    }
+    /// <summary>Any game's status changed (this page's among them): raised on the UI thread.</summary>
+    private void OnActivityChanged(object? sender, EventArgs e) => UpdateState();
 
-    private void OnGamePropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => UpdateState();
+    /// <summary>The page is gone: the games outlive it, and mustn't keep updating it.</summary>
+    public void Detach() => runner.ActivityChanged -= OnActivityChanged;
 
-    private void OnLogChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e) => HasLog = Game is { Log.Count: > 0 };
-
-    /// <summary>Whether this session has log lines; without any, the Log tab shows an empty state instead of a blank list.</summary>
-    [ObservableProperty] public partial bool HasLog { get; set; }
-
-    /// <summary>The game's own <c>logs/latest.log</c> from the last session, when there is one.</summary>
-    [ObservableProperty] public partial string? LastLogFile { get; set; }
-
-    public string LogEmptyHint => Loc.Get(Game?.IsActive == true ? "Instance_LogEmptyStarting" : "Instance_LogEmptyHint");
-
-    /// <summary>The game is running: a badge by the name (the Stop button covers the rest).</summary>
+    /// <summary>A game is running (the badge by the name is green; only launching, it's the accent's).</summary>
     [ObservableProperty] public partial bool IsGameRunning { get; set; }
 
-    /// <summary>Launching (status, progress, download details) or crashed; otherwise the status area takes no space.</summary>
-    [ObservableProperty] public partial bool ShowLaunchStatus { get; set; }
+    [ObservableProperty] public partial bool IsLaunching { get; set; }
+
+    /// <summary>The sessions were listed once already (with the instance loaded).</summary>
+    private bool _sessionsKnown;
 
     private void UpdateState()
     {
-        CanPlay = Game is null || !Game.IsActive;
-        ShowCrash = Game is { IsActive: false, CrashedOrFailed: true };
-        IsGameRunning = Game is { IsRunning: true };
-        ShowLaunchStatus = Game is { IsPreparing: true } || ShowCrash;
-        HasLog = Game is { Log.Count: > 0 };
-        UpdateDiagnosis();
-        OnPropertyChanged(nameof(LogEmptyHint));
-        if (Item is not null)
-            Item.IsRunning = !CanPlay;
-        if (!HasLog && Instance is not null)
+        // The instance: any copy.
+        var active = ActiveSessions;
+        ActiveCount = active.Count;
+        CanPlay = active.Count == 0;
+        var running = active.Count(g => g.IsRunning);
+        IsGameRunning = running > 0;
+        IsLaunching = active.Count > 0 && running == 0;
+        RunningText = running > 1 ? Loc.Format("Instance_RunningCount", running)
+            : Loc.Get(running == 1 ? "Instance_RunningBadge/Text" : "Session_StateLaunching");
+        if (Instance is not null)
+            CollectionSync.Sync(Sessions, runner.SessionsOf(Instance));
+        // The last log is looked for as the list empties (or the page opens), not at every other game's download tick.
+        var hadSessions = _sessionsKnown && HasSessions;
+        HasSessions = Sessions.Count > 0;
+        if (!HasSessions && (hadSessions || !_sessionsKnown) && Instance is not null)
         {
             var path = Path.Combine(Instance.GameDirectory, "logs", "latest.log");
             LastLogFile = File.Exists(path) ? path : null;
         }
+        _sessionsKnown = Instance is not null;
+        if (Item is not null)
+            Item.IsRunning = !CanPlay;
     }
 
     [RelayCommand]
-    private void OpenLastLog()
+    private void Play()
     {
-        if (LastLogFile is { } path && File.Exists(path))
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true });
+        Launch(null);
+        Launched?.Invoke(this, EventArgs.Empty);
     }
-
-    [RelayCommand]
-    private void Play() => Launch(null);
 
     /// <summary>Starts the instance, optionally straight into a world or server (Quick Play).</summary>
     public void Launch(Core.Launch.QuickPlay? quickPlay)
     {
         if (Instance is not null)
-            Game = runner.Launch(Instance, quickPlay);
+            runner.Launch(Instance, quickPlay);
     }
 
     /// <summary>Plays as <paramref name="accountId"/> this once ("Launch as"); the instance's default is unchanged.</summary>
     public void LaunchAs(string accountId)
     {
-        if (Instance is not null)
-            Game = runner.Launch(Instance, accountId: accountId);
+        if (Instance is null)
+            return;
+        runner.Launch(Instance, accountId: accountId);
+        Launched?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>Another session alongside the running one(s), as <paramref name="accountId"/> or the usual account.</summary>
+    public void LaunchAnother(string? accountId = null)
+    {
+        if (Instance is null)
+            return;
+        runner.LaunchAnother(Instance, accountId);
+        Launched?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Stops every copy (the one, usually).</summary>
     [RelayCommand]
-    private void Stop() => Game?.Stop();
+    private void Stop()
+    {
+        foreach (var game in ActiveSessions)
+            game.Stop();
+    }
 
     [RelayCommand]
     private void CreateShortcut()
@@ -444,24 +414,5 @@ public sealed partial class InstanceViewModel(
         s.DefaultAccountId = AccountIndex > 0 && AccountIndex < AccountChoices.Count ? AccountChoices[AccountIndex].Id : null;
         await layout.SaveAsync(Instance);
         SaveStatus = Loc.Get("Settings_Saved");
-    }
-
-    /// <summary>Plain-text log for copy/upload.</summary>
-    public string LogAsText() => FormatLog(Game?.Log ?? []);
-
-    /// <summary>Log lines as text: <c>[time] [thread/LEVEL] message</c>, then any stack trace.</summary>
-    public static string FormatLog(IEnumerable<Core.Logging.GameLogEntry> entries)
-    {
-        var sb = new StringBuilder();
-        foreach (var e in entries)
-        {
-            sb.Append('[').Append(e.Timestamp.ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture)).Append("] ");
-            if (e.Thread is not null)
-                sb.Append('[').Append(e.Thread).Append('/').Append(e.Level.ToString().ToUpperInvariant()).Append("] ");
-            sb.AppendLine(e.Message);
-            if (e.Throwable is not null)
-                sb.AppendLine(e.Throwable);
-        }
-        return sb.ToString();
     }
 }
