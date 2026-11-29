@@ -119,14 +119,14 @@ public sealed partial class ContentItemViewModel : ObservableObject
         if (_iconRequested)
             return;
         _iconRequested = true;
+        var generation = ++_iconGeneration; // A jar's icon still decoding from before isn't shown over this one.
         if (File.Record.IconUrl is { } url && Uri.TryCreate(url, UriKind.Absolute, out var uri))
         {
-            Icon = new BitmapImage(uri) { DecodePixelWidth = 40, DecodePixelType = DecodePixelType.Logical };
+            ShowIcon(new BitmapImage(uri) { DecodePixelWidth = 40, DecodePixelType = DecodePixelType.Logical });
             return;
         }
         if (File.Metadata.IconEntry is not { } entry)
             return;
-        var generation = _iconGeneration;
         var path = File.Path;
         var bytes = await Task.Run(() => ContentMetadataReader.ReadEntry(path, entry));
         if (bytes is null)
@@ -135,11 +135,22 @@ public sealed partial class ContentItemViewModel : ObservableObject
         var image = await ImageLoader.FromBytesAsync(bytes, 40);
         if (generation != _iconGeneration)
         {
-            ImageLoader.Release(image); // Released while it decoded.
+            ImageLoader.Release(image); // Released, or asked for again, while it decoded.
             return;
         }
         if (image is not null)
-            Icon = image;
+            ShowIcon(image);
+    }
+
+    /// <summary>
+    /// In place of the one shown (the jar's own, once the project is identified and has an icon online), which is
+    /// freed: off the Image first.
+    /// </summary>
+    private void ShowIcon(ImageSource icon)
+    {
+        var old = Icon;
+        Icon = icon;
+        ImageLoader.Release(old);
     }
 
     public void ResetIcon() => _iconRequested = false;
@@ -449,6 +460,8 @@ public sealed partial class ContentListViewModel(ContentService content, Content
             return new ContentItemViewModel(f, this);
         }).ToList();
         ApplyFilter(replay);
+        foreach (var gone in previous.Values)
+            gone.ReleaseIcon(); // Deleted, renamed or updated: off the list first, then freed.
         UpdateIssues();
         UpdateCount = _all.Count(i => i.HasUpdate);
     }

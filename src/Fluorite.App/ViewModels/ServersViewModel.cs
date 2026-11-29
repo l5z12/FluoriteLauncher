@@ -58,11 +58,30 @@ public sealed partial class ServerItemViewModel : ObservableObject
         {
             return;
         }
-        if (await ImageLoader.FromBytesAsync(bytes, 0) is { } image)
+        var generation = ++_iconGeneration;
+        if (await ImageLoader.FromBytesAsync(bytes, 0) is not { } image)
+            return;
+        if (generation != _iconGeneration)
         {
-            Icon = image;
-            _shownIcon = base64;
+            ImageLoader.Release(image); // A newer one (the ping's) was asked for, or it was released, while it decoded.
+            return;
         }
+        var old = Icon;
+        Icon = image; // Off the Image first, then freed.
+        _shownIcon = base64;
+        ImageLoader.Release(old);
+    }
+
+    private int _iconGeneration;
+
+    /// <summary>No longer listed: its icon is freed now, not whenever the GC finalizes it.</summary>
+    public void ReleaseIcon()
+    {
+        _iconGeneration++;
+        _shownIcon = null;
+        var icon = Icon;
+        Icon = null;
+        ImageLoader.Release(icon);
     }
 
     public void ShowStatus(ServerStatus s)
@@ -125,10 +144,16 @@ public sealed partial class ServersViewModel(ServerPinger pinger, GameRunner run
         await RefreshAsync();
     }
 
+    /// <summary>The page is gone: nothing more is started (a load still running when it went pings no servers after).</summary>
+    private bool _detached;
+
     public void Detach()
     {
+        _detached = true;
         runner.ActivityChanged -= OnActivityChanged;
         _ping?.Cancel();
+        foreach (var server in Servers)
+            server.ReleaseIcon();
     }
 
     private void OnActivityChanged(object? sender, EventArgs e)
@@ -150,6 +175,10 @@ public sealed partial class ServersViewModel(ServerPinger pinger, GameRunner run
         {
             var dir = Instance.GameDirectory;
             _list = await Task.Run(() => ServerList.Load(dir));
+            if (_detached)
+                return;
+            foreach (var old in Servers)
+                old.ReleaseIcon();
             Servers.Clear();
             foreach (var s in _list.Servers.Where(s => !s.Hidden))
             {
@@ -173,6 +202,8 @@ public sealed partial class ServersViewModel(ServerPinger pinger, GameRunner run
     [RelayCommand]
     private void PingAll()
     {
+        if (_detached)
+            return;
         _ping?.Cancel();
         var cts = _ping = new CancellationTokenSource();
         foreach (var item in Servers.ToList())

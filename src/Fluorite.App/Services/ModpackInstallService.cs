@@ -121,7 +121,9 @@ public sealed class ModpackInstallService(
         var panel = new Views.ModpackConfirmPanel(m, groups);
         var dialog = Dialogs.Create(Loc.Get("Modpack_InstallTitle"), Dialogs.Scroll(panel, 560), Loc.Get("Content_Install"));
         dialog.Opened += (_, _) => panel.FocusName();
-        return await Dialogs.ShowAsync(dialog) == ContentDialogResult.Primary ? new InstallChoice(panel.InstanceName, panel.Group, panel.IncludeOptional) : null;
+        var result = await Dialogs.ShowAsync(dialog);
+        panel.ReleaseIcon();
+        return result == ContentDialogResult.Primary ? new InstallChoice(panel.InstanceName, panel.Group, panel.IncludeOptional) : null;
     }
 
     /// <summary>
