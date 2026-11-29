@@ -96,13 +96,11 @@
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <!-- The brand tile + initial only stands in for a missing icon; icons (Prism's are transparent) show on the card. -->
+                        <!-- The letter tile only stands in for a missing icon; icons (Prism's are transparent) show on the card. -->
                         <Grid>
                             <Border Width="40" Height="40" CornerRadius="8" Opacity="{x:Bind local:Bind.DimIf(IsHidden), Mode=OneWay}">
                                 <Grid>
-                                    <Border Background="{ThemeResource FluoriteBrandBrush}" Visibility="{x:Bind local:Bind.Collapsed(HasIcon)}">
-                                        <TextBlock Text="{x:Bind Initial}" FontSize="18" FontWeight="SemiBold" Foreground="{ThemeResource FluoriteOnBrandBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                    </Border>
+                                    <local:LetterTile Text="{x:Bind Initial}" Color="{x:Bind IconColor, Mode=OneWay}" FontSize="18" Visibility="{x:Bind local:Bind.Collapsed(HasIcon)}" />
                                     <Image Source="{x:Bind Icon}" Stretch="Uniform" />
                                 </Grid>
                             </Border>
@@ -179,9 +177,7 @@
                     <Grid VerticalAlignment="Center">
                         <Border Width="32" Height="32" CornerRadius="6" Opacity="{x:Bind local:Bind.DimIf(IsHidden), Mode=OneWay}">
                             <Grid>
-                                <Border Background="{ThemeResource FluoriteBrandBrush}" Visibility="{x:Bind local:Bind.Collapsed(HasIcon)}">
-                                    <TextBlock Text="{x:Bind Initial}" FontSize="14" FontWeight="SemiBold" Foreground="{ThemeResource FluoriteOnBrandBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                </Border>
+                                <local:LetterTile Text="{x:Bind Initial}" Color="{x:Bind IconColor, Mode=OneWay}" FontSize="14" Visibility="{x:Bind local:Bind.Collapsed(HasIcon)}" />
                                 <Image Source="{x:Bind Icon}" Stretch="Uniform" />
                             </Grid>
                         </Border>

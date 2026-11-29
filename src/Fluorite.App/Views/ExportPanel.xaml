@@ -29,10 +29,7 @@
             </Grid.ColumnDefinitions>
             <Border Width="40" Height="40" CornerRadius="8">
                 <Grid>
-                    <Border x:Name="InitialTile" Background="{ThemeResource FluoriteBrandBrush}">
-                        <TextBlock x:Name="InitialText" FontSize="18" FontWeight="SemiBold" Foreground="{ThemeResource FluoriteOnBrandBrush}"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Border>
+                    <local:LetterTile x:Name="InitialTile" FontSize="18" />
                     <Image x:Name="IconImage" Stretch="Uniform" />
                 </Grid>
             </Border>

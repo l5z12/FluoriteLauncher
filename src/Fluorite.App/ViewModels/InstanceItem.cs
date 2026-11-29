@@ -106,8 +106,11 @@ public sealed partial class InstanceItem(GameInstance instance) : ObservableObje
         : null;
     private Microsoft.UI.Xaml.Media.ImageSource? _icon;
 
-    /// <summary>When false, lists show the brand-coloured tile with <see cref="Initial"/> instead (icons may be transparent).</summary>
+    /// <summary>When false, lists show the letter tile with <see cref="Initial"/> instead (icons may be transparent).</summary>
     public bool HasIcon => Icon is not null;
+
+    /// <summary>The letter tile's own colour (<see cref="InstanceManifest.IconColor"/>); null: Settings' default.</summary>
+    public string? IconColor => Instance.Manifest.IconColor;
 
     /// <summary>
     /// The instance page's tab when it was left for another page (a mod's project page, say), so Back returns to it:
@@ -127,6 +130,7 @@ public sealed partial class InstanceItem(GameInstance instance) : ObservableObje
         _icon = null;
         OnPropertyChanged(nameof(Icon));
         OnPropertyChanged(nameof(HasIcon));
+        OnPropertyChanged(nameof(IconColor));
     }
 
     public static Microsoft.UI.Xaml.Media.ImageSource LoadIcon(Uri uri) => uri.AbsolutePath.EndsWith(".svg", StringComparison.OrdinalIgnoreCase)

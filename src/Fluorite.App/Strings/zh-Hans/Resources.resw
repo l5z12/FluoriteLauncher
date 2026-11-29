@@ -322,6 +322,14 @@
   <data name="Settings_ThemeSystem.Content" xml:space="preserve"><value>跟随系统</value></data>
   <data name="Settings_ThemeLight.Content" xml:space="preserve"><value>浅色</value></data>
   <data name="Settings_ThemeDark.Content" xml:space="preserve"><value>深色</value></data>
+  <data name="Settings_IconColor.Header" xml:space="preserve"><value>图标颜色</value></data>
+  <data name="Settings_IconColor.Description" xml:space="preserve"><value>实例没有图标时，首字母背后方块的颜色。每个实例也可以在“更改图标”中单独设置。</value></data>
+  <data name="Settings_IconColorBrand.Text" xml:space="preserve"><value>Fluorite 绿</value></data>
+  <data name="Settings_IconColorAccent.Text" xml:space="preserve"><value>Windows 主题色</value></data>
+  <data name="Settings_IconColorTransparent.Text" xml:space="preserve"><value>透明</value></data>
+  <data name="Settings_IconColorCustom.Text" xml:space="preserve"><value>自定义</value></data>
+  <data name="Settings_IconColorPick.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>选择颜色</value></data>
+  <data name="Settings_IconColorPick.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>选择颜色</value></data>
   <data name="Settings_LauncherWindow.Header" xml:space="preserve"><value>启动器窗口大小</value></data>
   <data name="Settings_LauncherWindow.Description" xml:space="preserve"><value>Fluorite 打开时的窗口大小。之后仍可随意调整。</value></data>
   <data name="Settings_LauncherWindowRemember.Content" xml:space="preserve"><value>记住上次的大小</value></data>
@@ -391,6 +399,12 @@
   <data name="IconDialog_FluoriteOnly" xml:space="preserve"><value>仅在 Fluorite 中显示，{0} 中的图标不变。</value></data>
   <data name="IconDialog_AlsoSaved" xml:space="preserve"><value>也会保存到 {0}，在那里同样显示。</value></data>
   <data name="IconDialog_Failed" xml:space="preserve"><value>无法更改图标</value></data>
+  <data name="IconDialog_Color" xml:space="preserve"><value>无图标时的颜色</value></data>
+  <data name="IconColor_Default" xml:space="preserve"><value>默认（{0}）</value></data>
+  <data name="IconColor_Brand" xml:space="preserve"><value>Fluorite 绿</value></data>
+  <data name="IconColor_Accent" xml:space="preserve"><value>Windows 主题色</value></data>
+  <data name="IconColor_Transparent" xml:space="preserve"><value>透明</value></data>
+  <data name="IconColor_Custom" xml:space="preserve"><value>自定义（{0}）</value></data>
   <data name="Menu_Duplicate.Text" xml:space="preserve"><value>创建副本</value></data>
   <data name="Menu_Shortcut.Text" xml:space="preserve"><value>创建桌面快捷方式</value></data>
   <data name="Menu_OpenFolder.Text" xml:space="preserve"><value>打开文件夹</value></data>

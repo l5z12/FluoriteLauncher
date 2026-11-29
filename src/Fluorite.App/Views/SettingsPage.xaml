@@ -256,6 +256,50 @@
                     <ComboBoxItem x:Uid="Settings_ThemeDark" />
                 </ComboBox>
             </toolkit:SettingsCard>
+            <!-- Each choice with its swatch; Custom adds a button that opens a colour picker. -->
+            <toolkit:SettingsCard x:Uid="Settings_IconColor">
+                <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xECA5;" /></toolkit:SettingsCard.HeaderIcon>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button x:Uid="Settings_IconColorPick" Padding="6" VerticalAlignment="Center"
+                            Visibility="{x:Bind local:Bind.Visible(ViewModel.IsCustomIconColor), Mode=OneWay}">
+                        <Border Style="{StaticResource IconColorSwatchStyle}" Width="28" Height="20">
+                            <local:LetterTile Color="{x:Bind ViewModel.IconCustomColor, Mode=OneWay}" />
+                        </Border>
+                        <Button.Flyout>
+                            <Flyout Opening="IconColorFlyout_Opening" Closed="IconColorFlyout_Closed">
+                                <ColorPicker x:Name="IconColorPicker" IsAlphaEnabled="False" IsMoreButtonVisible="False" IsColorChannelTextInputVisible="False" IsHexInputVisible="True"
+                                             ColorChanged="IconColorPicker_ColorChanged" />
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
+                    <ComboBox SelectedIndex="{x:Bind ViewModel.IconColorIndex, Mode=TwoWay}" MinWidth="200">
+                        <ComboBoxItem>
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <Border Style="{StaticResource IconColorSwatchStyle}" Width="16" Height="16"><local:LetterTile Color="brand" /></Border>
+                                <TextBlock x:Uid="Settings_IconColorBrand" />
+                            </StackPanel>
+                        </ComboBoxItem>
+                        <ComboBoxItem>
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <Border Style="{StaticResource IconColorSwatchStyle}" Width="16" Height="16"><local:LetterTile Color="accent" /></Border>
+                                <TextBlock x:Uid="Settings_IconColorAccent" />
+                            </StackPanel>
+                        </ComboBoxItem>
+                        <ComboBoxItem>
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <Border Style="{StaticResource IconColorSwatchStyle}" Width="16" Height="16"><local:LetterTile Color="transparent" /></Border>
+                                <TextBlock x:Uid="Settings_IconColorTransparent" />
+                            </StackPanel>
+                        </ComboBoxItem>
+                        <ComboBoxItem>
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <Border Style="{StaticResource IconColorSwatchStyle}" Width="16" Height="16"><local:LetterTile Color="{x:Bind ViewModel.IconCustomColor, Mode=OneWay}" /></Border>
+                                <TextBlock x:Uid="Settings_IconColorCustom" />
+                            </StackPanel>
+                        </ComboBoxItem>
+                    </ComboBox>
+                </StackPanel>
+            </toolkit:SettingsCard>
             <toolkit:SettingsExpander x:Uid="Settings_LauncherWindow" IsExpanded="{x:Bind ViewModel.CustomLauncherSize, Mode=OneWay}">
                 <toolkit:SettingsExpander.HeaderIcon><FontIcon Glyph="&#xE7C4;" /></toolkit:SettingsExpander.HeaderIcon>
                 <StackPanel Orientation="Horizontal" Spacing="8">

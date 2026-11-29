@@ -26,6 +26,9 @@ public sealed class InstanceSidecar
     /// <summary>A built-in icon picked in Fluorite (<see cref="PrismIcons.BuiltIn"/>); wins over <see cref="Icon"/>.</summary>
     public string? IconKey { get; set; }
 
+    /// <summary>The letter tile's colour (<see cref="InstanceManifest.IconColor"/>): Fluorite's alone, so always here.</summary>
+    public string? IconColor { get; set; }
+
     /// <summary>Only the settings that differ from the other launcher's own (null = use theirs).</summary>
     public InstanceSettings Settings { get; set; } = new();
 
@@ -92,6 +95,7 @@ public sealed class InstanceSidecar
             (manifest.Icon, manifest.IconKey) = (null, null);
         else if (Icon is not null && File.Exists(Icon)) // A deleted file leaves the launcher's own icon showing.
             (manifest.Icon, manifest.IconKey) = (Icon, null);
+        manifest.IconColor = IconColor ?? manifest.IconColor;
         InstanceSettingsDiff.Overlay(manifest.Settings, Settings);
 
         var stats = manifest.Stats;
@@ -122,6 +126,7 @@ public sealed class InstanceSidecar
             Hidden = effective.Hidden,
             Icon = sameIcon || effective.IconKey is not null ? null : effective.Icon ?? "",
             IconKey = sameIcon ? null : effective.IconKey,
+            IconColor = effective.IconColor != native.IconColor ? effective.IconColor : null,
             Settings = InstanceSettingsDiff.Diff(effective.Settings, native.Settings),
             ProfileIds = new Dictionary<string, string>(previous.ProfileIds),
         };

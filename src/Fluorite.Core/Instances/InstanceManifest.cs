@@ -76,6 +76,13 @@ public sealed class InstanceManifest
     /// </summary>
     public string? IconKey { get; set; }
 
+    /// <summary>
+    /// The colour of the tile that shows the initial when there's no icon: <see cref="IconColors.Brand"/>,
+    /// <see cref="IconColors.Accent"/>, <see cref="IconColors.Transparent"/> or <c>#RRGGBB</c>. Null: Settings' default.
+    /// Fluorite's own (other launchers have no such thing), so another launcher's instance keeps it in its sidecar.
+    /// </summary>
+    public string? IconColor { get; set; }
+
     public string? Notes { get; set; }
 
     /// <summary>

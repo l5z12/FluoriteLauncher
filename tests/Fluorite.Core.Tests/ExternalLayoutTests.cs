@@ -411,6 +411,58 @@ public class InstanceIconTests
         var reloaded = Assert.Single(await layout.GetInstancesAsync(ct), i => i.Id == instance.Id);
         Assert.Equal(instance.Manifest.Icon, reloaded.Manifest.Icon);
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Prism_IconColorStaysInFluoritesNotes_AndCanGoBackToTheDefault(bool writeBack)
+    {
+        using var tmp = new TempDir();
+        var root = MakePrism(tmp, "default");
+        var cfg = Path.Combine(root, "instances", "Pack A", "instance.cfg");
+        var before = File.ReadAllText(cfg);
+        var registry = Registry(tmp, root, writeBack);
+        var ct = TestContext.Current.CancellationToken;
+
+        await registry.SetIconAsync(await Prism(registry), null, null, "#3a7bd5", ct);
+        Assert.Equal("#3A7BD5", (await Prism(registry)).Manifest.IconColor);
+        await registry.SetIconAsync(await Prism(registry), null, "grass", ct); // Keeps the colour for when there's no icon.
+        Assert.Equal("#3A7BD5", (await Prism(registry)).Manifest.IconColor);
+
+        await registry.SetIconAsync(await Prism(registry), null, null, null, ct);
+        Assert.Null((await Prism(registry)).Manifest.IconColor);
+        if (!writeBack)
+            Assert.Equal(before, File.ReadAllText(cfg));
+        Assert.DoesNotContain("#3A7BD5", File.ReadAllText(cfg), StringComparison.OrdinalIgnoreCase); // Prism has no such thing.
+    }
+
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("  ", null)]
+    [InlineData("Accent", IconColors.Accent)]
+    [InlineData("TRANSPARENT", IconColors.Transparent)]
+    [InlineData("brand", IconColors.Brand)]
+    [InlineData("#a1b2c3", "#A1B2C3")]
+    [InlineData("#12345", null)]
+    [InlineData("#GG0000", null)]
+    [InlineData("red", null)]
+    public void IconColors_Normalize(string? value, string? expected) => Assert.Equal(expected, IconColors.Normalize(value));
+
+    [Fact]
+    public void IconColors_InstanceOwnWins_ThenTheDefault_ThenTheBrand()
+    {
+        Assert.Equal(IconColors.Transparent, IconColors.Effective("transparent", "accent"));
+        Assert.Equal(IconColors.Accent, IconColors.Effective(null, "accent"));
+        Assert.Equal(IconColors.Brand, IconColors.Effective("nonsense", null));
+    }
+
+    [Theory]
+    [InlineData("#FFFF00", true)] // Yellow: dark letters.
+    [InlineData("#FFFFFF", true)]
+    [InlineData("#000080", false)] // Navy: white ones.
+    [InlineData("#1F7F62", false)] // The brand green, as on the website: white letters.
+    [InlineData("#72D3AE", true)] // Its dark-theme shade: black ones.
+    public void IconColors_LetterContrast(string color, bool dark) => Assert.Equal(dark, IconColors.WantsDarkText(IconColors.TryParse(color)!.Value));
 }
 
 public class InstanceUpdateTests

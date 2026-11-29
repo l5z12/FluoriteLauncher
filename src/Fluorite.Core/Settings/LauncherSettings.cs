@@ -222,6 +222,12 @@ public sealed class LauncherSettings
 
     public string Theme { get; set; } = "System";
 
+    /// <summary>
+    /// The letter tiles' colour (instances with no icon) unless an instance picks its own: see
+    /// <see cref="Instances.IconColors"/>. Null: Fluorite's green.
+    /// </summary>
+    public string? IconColor { get; set; }
+
     /// <summary>Saved on every close, whatever <see cref="LauncherWindow"/> is: the other modes use the screen it was on.</summary>
     public WindowPlacement? MainWindow { get; set; }
 
