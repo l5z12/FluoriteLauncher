@@ -26,9 +26,8 @@
                     Visibility="{x:Bind local:Bind.Collapsed(InWindow)}">
                 <Border Width="48" Height="48" CornerRadius="8">
                     <Grid>
-                        <Border Background="{ThemeResource FluoriteBrandBrush}" Visibility="{x:Bind local:Bind.Collapsed(Item.HasIcon), Mode=OneWay, FallbackValue=Visible}">
-                            <TextBlock Text="{x:Bind Item.Initial, Mode=OneWay}" FontSize="22" FontWeight="SemiBold" Foreground="{ThemeResource FluoriteOnBrandBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
+                        <local:LetterTile Text="{x:Bind Item.Initial, Mode=OneWay}" Color="{x:Bind Item.IconColor, Mode=OneWay}" FontSize="22"
+                                          Visibility="{x:Bind local:Bind.Collapsed(Item.HasIcon), Mode=OneWay, FallbackValue=Visible}" />
                         <Image Source="{x:Bind Item.Icon, Mode=OneWay}" Stretch="Uniform" />
                     </Grid>
                 </Border>

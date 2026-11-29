@@ -187,6 +187,24 @@ public sealed partial class SettingsPage : Page
     private void OnThemeChanged(object? sender, int index) =>
         App.Window?.ApplyTheme(index switch { 1 => "Light", 2 => "Dark", _ => "System" });
 
+    // The custom icon color: the swatches follow the picker as it moves; it's saved once the picker closes.
+    private bool _iconColorOpening;
+
+    private void IconColorFlyout_Opening(object? sender, object e)
+    {
+        _iconColorOpening = true;
+        IconColorPicker.Color = IconPicker.ToColor(ViewModel.IconCustomColor);
+        _iconColorOpening = false;
+    }
+
+    private void IconColorPicker_ColorChanged(ColorPicker sender, ColorChangedEventArgs args)
+    {
+        if (!_iconColorOpening)
+            ViewModel.IconCustomColor = Core.Instances.IconColors.ToHex((args.NewColor.R, args.NewColor.G, args.NewColor.B));
+    }
+
+    private void IconColorFlyout_Closed(object? sender, object e) => ViewModel.SaveIconColor();
+
     private async void ChangeDataRoot_Click(object sender, RoutedEventArgs e)
     {
         var picker = new FolderPicker { SuggestedStartLocation = PickerLocationId.ComputerFolder };

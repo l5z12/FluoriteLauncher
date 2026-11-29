@@ -9,19 +9,20 @@
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
             </ResourceDictionary.MergedDictionaries>
 
+            <!-- The brand is the logo's green fluorite: the website's accent and on-accent colours, light and dark. -->
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Light">
-                    <SolidColorBrush x:Key="FluoriteBrandBrush" Color="#6B3FD9" />
+                    <SolidColorBrush x:Key="FluoriteBrandBrush" Color="#1F7F62" />
                     <SolidColorBrush x:Key="FluoriteTealBrush" Color="#00897B" />
                     <SolidColorBrush x:Key="LogTimestampBrush" Color="#7A7A7A" />
                     <SolidColorBrush x:Key="FluoriteOnBrandBrush" Color="#FFFFFF" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
-                    <SolidColorBrush x:Key="FluoriteBrandBrush" Color="#B39DFF" />
+                    <SolidColorBrush x:Key="FluoriteBrandBrush" Color="#72D3AE" />
                     <SolidColorBrush x:Key="FluoriteTealBrush" Color="#1DE9B6" />
                     <SolidColorBrush x:Key="LogTimestampBrush" Color="#8A8A8A" />
-                    <!-- Dark letters: white on the light purple was hard to read. -->
-                    <SolidColorBrush x:Key="FluoriteOnBrandBrush" Color="#1C1236" />
+                    <!-- Dark letters: white on the light green is hard to read. -->
+                    <SolidColorBrush x:Key="FluoriteOnBrandBrush" Color="#000000" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="HighContrast">
                     <SolidColorBrush x:Key="FluoriteBrandBrush" Color="{ThemeResource SystemColorHighlightColor}" />
@@ -37,6 +38,32 @@
                 <Setter Property="BorderThickness" Value="1" />
                 <Setter Property="CornerRadius" Value="8" />
                 <Setter Property="Padding" Value="16" />
+            </Style>
+
+            <!-- LetterTile's named colours (IconColors): setters of ThemeResources, so a tile follows the theme as it changes. -->
+            <Style x:Key="LetterTileBrandStyle" TargetType="Border">
+                <Setter Property="Background" Value="{ThemeResource FluoriteBrandBrush}" />
+            </Style>
+            <Style x:Key="LetterTileBrandTextStyle" TargetType="TextBlock">
+                <Setter Property="Foreground" Value="{ThemeResource FluoriteOnBrandBrush}" />
+            </Style>
+            <Style x:Key="LetterTileAccentStyle" TargetType="Border">
+                <Setter Property="Background" Value="{ThemeResource AccentFillColorDefaultBrush}" />
+            </Style>
+            <Style x:Key="LetterTileAccentTextStyle" TargetType="TextBlock">
+                <Setter Property="Foreground" Value="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
+            </Style>
+            <Style x:Key="LetterTileTransparentStyle" TargetType="Border">
+                <Setter Property="Background" Value="Transparent" />
+            </Style>
+            <Style x:Key="LetterTileTransparentTextStyle" TargetType="TextBlock">
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+            </Style>
+            <!-- A colour choice's swatch: outlined, so the transparent one still shows where it is. -->
+            <Style x:Key="IconColorSwatchStyle" TargetType="Border">
+                <Setter Property="BorderBrush" Value="{ThemeResource ControlStrokeColorDefaultBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="4" />
             </Style>
 
             <!-- WinUI 3 doesn't apply the modern (rounded) dialog style to ContentDialogs by default. -->

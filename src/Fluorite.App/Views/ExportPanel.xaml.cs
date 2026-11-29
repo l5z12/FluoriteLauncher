@@ -54,7 +54,7 @@ public sealed partial class ExportPanel : UserControl
         var item = new InstanceItem(instance);
         InstanceName.Text = instance.Name;
         InstanceVersion.Text = item.VersionText;
-        InitialText.Text = item.Initial;
+        (InitialTile.Text, InitialTile.Color) = (item.Initial, item.IconColor);
         IconImage.Source = item.Icon;
         InitialTile.Visibility = item.HasIcon ? Visibility.Collapsed : Visibility.Visible;
 

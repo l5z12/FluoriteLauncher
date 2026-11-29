@@ -60,9 +60,7 @@
                                 </Grid.ColumnDefinitions>
                                 <Border Width="48" Height="48" CornerRadius="8" VerticalAlignment="Center">
                                     <Grid>
-                                        <Border Background="{ThemeResource FluoriteBrandBrush}" Visibility="{x:Bind local:Bind.Collapsed(HasIcon)}">
-                                            <TextBlock Text="{x:Bind Initial}" FontSize="22" FontWeight="SemiBold" Foreground="{ThemeResource FluoriteOnBrandBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                        </Border>
+                                        <local:LetterTile Text="{x:Bind Initial}" Color="{x:Bind IconColor, Mode=OneWay}" FontSize="22" Visibility="{x:Bind local:Bind.Collapsed(HasIcon)}" />
                                         <Image Source="{x:Bind Icon}" Stretch="Uniform" />
                                     </Grid>
                                 </Border>

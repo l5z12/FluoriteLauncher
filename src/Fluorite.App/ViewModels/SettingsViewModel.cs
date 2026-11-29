@@ -33,6 +33,15 @@ public sealed partial class SettingsViewModel : ObservableObject
         WindowWidth = s.WindowWidth == DefaultWidth ? double.NaN : s.WindowWidth;
         WindowHeight = s.WindowHeight == DefaultHeight ? double.NaN : s.WindowHeight;
         ThemeIndex = s.Theme switch { "Light" => 1, "Dark" => 2, _ => 0 };
+        var iconColor = Core.Instances.IconColors.Normalize(s.IconColor);
+        IconColorIndex = iconColor switch
+        {
+            null or Core.Instances.IconColors.Brand => 0,
+            Core.Instances.IconColors.Accent => 1,
+            Core.Instances.IconColors.Transparent => 2,
+            _ => 3,
+        };
+        IconCustomColor = IconColorIndex == 3 ? iconColor! : DefaultCustomIconColor;
         LanguageIndex = Array.IndexOf(s_languages, s.Language) is var li and >= 0 ? li : 0;
         OnGameStartIndex = (int)s.OnGameStart;
         HomeLoadingIndex = (int)s.HomeLoading;
@@ -382,6 +391,32 @@ public sealed partial class SettingsViewModel : ObservableObject
         Persist(s => s.Theme = value switch { 1 => "Light", 2 => "Dark", _ => "System" });
         ThemeChanged?.Invoke(this, value);
     }
+
+    // ── Icon color ─────────────────────────────────────────────────────────
+
+    /// <summary>Where the custom colour starts before one is picked: Fluorite's green.</summary>
+    private const string DefaultCustomIconColor = "#1F7F62";
+
+    /// <summary>Letter tiles' default: 0 Fluorite's green, 1 the Windows accent, 2 transparent, 3 <see cref="IconCustomColor"/>.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsCustomIconColor))]
+    public partial int IconColorIndex { get; set; }
+
+    /// <summary>The custom colour (<c>#RRGGBB</c>): kept while another choice is made, so switching back finds it.</summary>
+    [ObservableProperty] public partial string IconCustomColor { get; set; } = DefaultCustomIconColor;
+
+    public bool IsCustomIconColor => IconColorIndex == 3;
+
+    partial void OnIconColorIndexChanged(int value) => SaveIconColor();
+
+    /// <summary>Saves the choice; every tile showing repaints. The picker calls it once it closes, not on every move.</summary>
+    public void SaveIconColor() => Persist(s => s.IconColor = IconColorIndex switch
+    {
+        1 => Core.Instances.IconColors.Accent,
+        2 => Core.Instances.IconColors.Transparent,
+        3 => IconCustomColor,
+        _ => null,
+    });
 
     private void Persist(Action<Core.Settings.LauncherSettings> apply, bool restart = false)
     {

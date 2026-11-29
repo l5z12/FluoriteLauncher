@@ -322,6 +322,14 @@
   <data name="Settings_ThemeSystem.Content" xml:space="preserve"><value>Use system setting</value></data>
   <data name="Settings_ThemeLight.Content" xml:space="preserve"><value>Light</value></data>
   <data name="Settings_ThemeDark.Content" xml:space="preserve"><value>Dark</value></data>
+  <data name="Settings_IconColor.Header" xml:space="preserve"><value>Icon color</value></data>
+  <data name="Settings_IconColor.Description" xml:space="preserve"><value>The tile behind an instance's initial when it has no icon. Each instance can pick its own in Change icon.</value></data>
+  <data name="Settings_IconColorBrand.Text" xml:space="preserve"><value>Fluorite green</value></data>
+  <data name="Settings_IconColorAccent.Text" xml:space="preserve"><value>Windows accent color</value></data>
+  <data name="Settings_IconColorTransparent.Text" xml:space="preserve"><value>Transparent</value></data>
+  <data name="Settings_IconColorCustom.Text" xml:space="preserve"><value>Custom</value></data>
+  <data name="Settings_IconColorPick.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Choose the color</value></data>
+  <data name="Settings_IconColorPick.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Choose the color</value></data>
   <data name="Settings_LauncherWindow.Header" xml:space="preserve"><value>Launcher window size</value></data>
   <data name="Settings_LauncherWindow.Description" xml:space="preserve"><value>The size Fluorite opens at. You can still resize it.</value></data>
   <data name="Settings_LauncherWindowRemember.Content" xml:space="preserve"><value>Remember last size</value></data>
@@ -391,6 +399,12 @@
   <data name="IconDialog_FluoriteOnly" xml:space="preserve"><value>Shown in Fluorite only: {0} keeps its own icon.</value></data>
   <data name="IconDialog_AlsoSaved" xml:space="preserve"><value>Also saved to {0}, so it shows there too.</value></data>
   <data name="IconDialog_Failed" xml:space="preserve"><value>Couldn't change the icon</value></data>
+  <data name="IconDialog_Color" xml:space="preserve"><value>Color without an icon</value></data>
+  <data name="IconColor_Default" xml:space="preserve"><value>Default ({0})</value></data>
+  <data name="IconColor_Brand" xml:space="preserve"><value>Fluorite green</value></data>
+  <data name="IconColor_Accent" xml:space="preserve"><value>Windows accent color</value></data>
+  <data name="IconColor_Transparent" xml:space="preserve"><value>Transparent</value></data>
+  <data name="IconColor_Custom" xml:space="preserve"><value>Custom ({0})</value></data>
   <data name="Menu_Duplicate.Text" xml:space="preserve"><value>Duplicate</value></data>
   <data name="Menu_Shortcut.Text" xml:space="preserve"><value>Create desktop shortcut</value></data>
   <data name="Menu_OpenFolder.Text" xml:space="preserve"><value>Open folder</value></data>

@@ -26,9 +26,8 @@
             <Button Click="ChangeIcon_Click" Style="{StaticResource SubtleButtonStyle}" Padding="4" Margin="-4,0,0,0" VerticalAlignment="Center" x:Uid="Instance_IconButton">
                 <Border Width="48" Height="48" CornerRadius="8">
                     <Grid>
-                        <Border Background="{ThemeResource FluoriteBrandBrush}" Visibility="{x:Bind local:Bind.Collapsed(ViewModel.Item.HasIcon), Mode=OneWay, FallbackValue=Visible}">
-                            <TextBlock Text="{x:Bind ViewModel.Item.Initial, Mode=OneWay}" FontSize="22" FontWeight="SemiBold" Foreground="{ThemeResource FluoriteOnBrandBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
+                        <local:LetterTile Text="{x:Bind ViewModel.Item.Initial, Mode=OneWay}" Color="{x:Bind ViewModel.Item.IconColor, Mode=OneWay}" FontSize="22"
+                                          Visibility="{x:Bind local:Bind.Collapsed(ViewModel.Item.HasIcon), Mode=OneWay, FallbackValue=Visible}" />
                         <Image Source="{x:Bind ViewModel.Item.Icon, Mode=OneWay}" Stretch="Uniform" />
                     </Grid>
                 </Border>

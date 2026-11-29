@@ -17,9 +17,10 @@ public static class HtmlContent
 
     public static string Page(string bodyHtml, bool dark)
     {
+        // Links in the brand green's text shades (the website's --accent-text).
         var (fg, muted, link, code, border) = dark
-            ? ("#FFFFFF", "#C5C5C5", "#B39DFF", "#2D2D2D", "#3D3D3D")
-            : ("#1B1B1B", "#5C5C5C", "#6B3FD9", "#F0F0F0", "#E0E0E0");
+            ? ("#FFFFFF", "#C5C5C5", "#86DDBB", "#2D2D2D", "#3D3D3D")
+            : ("#1B1B1B", "#5C5C5C", "#1A6E55", "#F0F0F0", "#E0E0E0");
         return $$"""
             <!doctype html><html><head><meta charset="utf-8">
             <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: data:; style-src 'unsafe-inline'">

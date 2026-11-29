@@ -9,30 +9,24 @@ namespace Fluorite.App.Views;
 
 /// <summary>
 /// "Change icon": an image of the user's (picked, or dropped on the dialog), one of the built-in icons, or none, which
-/// shows the letter tile. Double-clicking a built-in icon saves it straight away.
+/// shows the letter tile, in the colour picked here. Double-clicking a built-in icon saves it straight away.
 /// </summary>
 public static class IconPicker
 {
+    /// <summary>Where the custom colour starts when none was picked before: Fluorite's green.</summary>
+    private const string FirstCustomColor = "#1F7F62";
+
     /// <summary>Shows the picker and applies what's chosen. True when the icon changed.</summary>
     public static async Task<bool> ChangeAsync(InstanceItem item)
     {
         var registry = App.Get<InstanceRegistry>();
         var instance = item.Instance;
-        var (currentIcon, currentKey) = (instance.Manifest.Icon, instance.Manifest.IconKey);
-        string? image = null, key = null;
+        var (currentIcon, currentKey, currentColor) = (instance.Manifest.Icon, instance.Manifest.IconKey, IconColors.Normalize(instance.Manifest.IconColor));
+        string? image = null, key = null, color = currentColor;
         bool chosen = false, broken = false, quiet = false;
 
         // The preview: the icon as chosen so far, or the letter tile the lists show without one.
-        var letter = new Border
-        {
-            Background = (Brush)Application.Current.Resources["FluoriteBrandBrush"],
-            Child = new TextBlock
-            {
-                Text = item.Initial, FontSize = 28, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-                Foreground = (Brush)Application.Current.Resources["FluoriteOnBrandBrush"],
-                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-            },
-        };
+        var letter = new LetterTile { Text = item.Initial, Color = currentColor, FontSize = 28 };
         var picture = new Image { Stretch = Stretch.Uniform };
         var previewGrid = new Grid();
         previewGrid.Children.Add(letter);
@@ -70,9 +64,54 @@ public static class IconPicker
             grid.Items.Add(cell);
         }
 
+        // The letter tile's colours, each swatch the tile as it would look. The custom one opens a colour picker, and
+        // starts from the colour last used (this instance's, else Settings').
+        var custom = IconColors.TryParse(currentColor) is not null ? currentColor!
+            : IconColors.TryParse(LetterTile.DefaultColor) is not null ? LetterTile.DefaultColor!
+            : FirstCustomColor;
+        var swatchStyle = (Style)Application.Current.Resources["IconColorSwatchStyle"];
+        var colors = new GridView { SelectionMode = ListViewSelectionMode.Single, IsItemClickEnabled = true, VerticalAlignment = VerticalAlignment.Center };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(colors, Loc.Get("IconDialog_Color"));
+        static void Name(GridViewItem cell, string? value)
+        {
+            var name = LetterTile.Describe(value);
+            ToolTipService.SetToolTip(cell, name);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(cell, name);
+        }
+        GridViewItem Swatch(string? value, LetterTile tile)
+        {
+            var cell = new GridViewItem { Tag = value, Content = new Border { Width = 32, Height = 32, Style = swatchStyle, Child = tile } };
+            Name(cell, value);
+            colors.Items.Add(cell);
+            return cell;
+        }
+        foreach (var value in new[] { null, IconColors.Brand, IconColors.Accent, IconColors.Transparent })
+            Swatch(value, new LetterTile { Text = item.Initial, Color = value, FontSize = 14 });
+        var customTile = new LetterTile
+        {
+            Text = "", // A palette.
+            Color = custom, FontSize = 14, FontFamily = (FontFamily)Application.Current.Resources["SymbolThemeFontFamily"],
+        };
+        var customCell = Swatch(custom, customTile);
+        var colorName = Dialogs.Text(LetterTile.Describe(currentColor), secondary: true);
+        colorName.VerticalAlignment = VerticalAlignment.Center;
+        colorName.Margin = new Thickness(0, 0, 0, 4); // Level with the swatches, above their cells' bottom margin.
+        var colorRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        colorRow.Children.Add(colors);
+        colorRow.Children.Add(colorName);
+
+        var colorPicker = new ColorPicker
+        {
+            IsAlphaEnabled = false, IsMoreButtonVisible = false, IsColorChannelTextInputVisible = false, IsHexInputVisible = true,
+            Color = ToColor(custom),
+        };
+        var colorFlyout = new Flyout { Content = colorPicker };
+
         var panel = new StackPanel { Spacing = 12, Width = 480, Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent), AllowDrop = true };
         panel.Children.Add(top);
         panel.Children.Add(error);
+        panel.Children.Add(Dialogs.Header(Loc.Get("IconDialog_Color")));
+        panel.Children.Add(colorRow);
         panel.Children.Add(Dialogs.Header(Loc.Get("IconDialog_BuiltIn")));
         panel.Children.Add(grid);
         // Another launcher's instance: say whether that launcher sees the change.
@@ -93,7 +132,8 @@ public static class IconPicker
             letter.Visibility = source is null ? Visibility.Visible : Visibility.Collapsed;
             error.Text = message ?? "";
             error.Visibility = message is null ? Visibility.Collapsed : Visibility.Visible;
-            dialog.IsPrimaryButtonEnabled = chosen && !broken && (image is not null || key != currentKey || (key is null && currentIcon is not null));
+            dialog.IsPrimaryButtonEnabled = chosen && !broken
+                && (image is not null || key != currentKey || (key is null && currentIcon is not null) || color != currentColor);
         }
 
         void Choose(string? newImage, string? newKey)
@@ -106,6 +146,15 @@ public static class IconPicker
             Show(newImage is not null ? InstanceItem.LoadIcon(new Uri(newImage))
                 : newKey is not null ? InstanceItem.LoadIcon(InstanceItem.BuiltInIcon(newKey)!)
                 : null);
+        }
+
+        // A colour is the letter tile's, so picking one picks the tile (in place of an icon) to show it on.
+        void ChooseColor(string? newColor)
+        {
+            color = newColor;
+            letter.Color = newColor;
+            colorName.Text = LetterTile.Describe(newColor);
+            Choose(null, null);
         }
 
         // A file that can't be used is only mentioned: what was chosen before stays chosen.
@@ -144,6 +193,26 @@ public static class IconPicker
         {
             if (!quiet && grid.SelectedItem is GridViewItem { Tag: string k })
                 Choose(null, k);
+        };
+        colors.SelectionChanged += (_, _) =>
+        {
+            if (!quiet && colors.SelectedItem is GridViewItem cell)
+                ChooseColor(cell == customCell ? custom : (string?)cell.Tag);
+        };
+        // Clicking the custom swatch, chosen or not, opens the picker; the tile follows it as it moves.
+        colors.ItemClick += (_, e) =>
+        {
+            if (ReferenceEquals(e.ClickedItem, customCell) || ReferenceEquals(e.ClickedItem, customCell.Content))
+                colorFlyout.ShowAt(customCell);
+        };
+        colorPicker.ColorChanged += (_, e) =>
+        {
+            custom = IconColors.ToHex((e.NewColor.R, e.NewColor.G, e.NewColor.B));
+            customTile.Color = custom;
+            customCell.Tag = custom;
+            Name(customCell, custom);
+            if (ReferenceEquals(colors.SelectedItem, customCell))
+                ChooseColor(custom);
         };
         none.Click += (_, _) => Choose(null, null);
         browse.Click += async (_, _) =>
@@ -188,6 +257,8 @@ public static class IconPicker
         // Opens on the icon it has now, its built-in one selected.
         quiet = true;
         grid.SelectedItem = grid.Items.OfType<GridViewItem>().FirstOrDefault(c => currentIcon is null && (string)c.Tag == currentKey);
+        colors.SelectedItem = IconColors.TryParse(currentColor) is not null ? customCell
+            : colors.Items.OfType<GridViewItem>().First(c => (string?)c.Tag == currentColor);
         quiet = false;
         Show(item.Icon);
         dialog.Opened += (_, _) =>
@@ -200,7 +271,7 @@ public static class IconPicker
             return false;
         try
         {
-            await registry.SetIconAsync(instance, image, key);
+            await registry.SetIconAsync(instance, image, key, color);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
@@ -210,4 +281,7 @@ public static class IconPicker
         item.RefreshIcon();
         return true;
     }
+
+    public static Windows.UI.Color ToColor(string hex) =>
+        IconColors.TryParse(hex) is { } c ? Windows.UI.Color.FromArgb(255, c.R, c.G, c.B) : Microsoft.UI.Colors.Transparent;
 }

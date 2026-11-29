@@ -139,6 +139,7 @@ public static class InstanceImporter
             Notes = source.Manifest.Notes,
             Group = source.Manifest.Group,
             IconKey = source.Manifest.IconKey,
+            IconColor = source.Manifest.IconColor,
             Components = source.Manifest.Components.Select(c => new ComponentRef { Uid = c.Uid, Version = c.Version, ProfileId = null }).ToList(),
         };
         InstanceSettingsDiff.Overlay(manifest.Settings, source.Manifest.Settings);

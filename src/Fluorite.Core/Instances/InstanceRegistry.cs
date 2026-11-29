@@ -158,10 +158,15 @@ public sealed class InstanceRegistry(FluoriteLayout fluorite, Func<IReadOnlyList
     /// or (both null) none, which shows its letter tile. Another launcher's instance keeps the copy in Fluorite's notes
     /// beside it, and with write-back Prism gets it too. The icon it replaces is deleted if Fluorite made it.
     /// </summary>
-    public async Task SetIconAsync(GameInstance instance, string? imagePath, string? builtInKey, CancellationToken ct = default)
+    public Task SetIconAsync(GameInstance instance, string? imagePath, string? builtInKey, CancellationToken ct = default) =>
+        SetIconAsync(instance, imagePath, builtInKey, instance.Manifest.IconColor, ct);
+
+    /// <summary>As above, also giving the letter tile <paramref name="iconColor"/> (<see cref="IconColors"/>; null: the default).</summary>
+    public async Task SetIconAsync(GameInstance instance, string? imagePath, string? builtInKey, string? iconColor, CancellationToken ct = default)
     {
         var dir = instance.IsExternal ? instance.MetadataDirectory : instance.Directory;
         var old = instance.Manifest.Icon;
+        instance.Manifest.IconColor = IconColors.Normalize(iconColor);
         string? copy = null;
         if (imagePath is not null)
         {

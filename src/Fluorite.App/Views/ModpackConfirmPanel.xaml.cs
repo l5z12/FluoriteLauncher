@@ -21,7 +21,7 @@ public sealed partial class ModpackConfirmPanel : UserControl
         _packName = m.Name;
 
         PackName.Text = m.Name;
-        InitialText.Text = string.IsNullOrEmpty(m.Name) ? "?" : m.Name[..1].ToUpperInvariant();
+        InitialTile.Text = string.IsNullOrEmpty(m.Name) ? "?" : m.Name[..1].ToUpperInvariant();
         Byline.Text = string.Join(" · ", new[] { m.Version, string.IsNullOrWhiteSpace(m.Author) ? null : Loc.Format("Browse_ByAuthor", m.Author) }
             .Where(s => !string.IsNullOrWhiteSpace(s)));
         Byline.Visibility = Byline.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
