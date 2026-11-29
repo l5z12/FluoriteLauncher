@@ -25,7 +25,8 @@ public sealed partial class PatchNotesPage : Page
         try
         {
             var content = await App.Get<MojangNewsClient>().GetPatchNoteAsync(entry);
-            await HtmlContent.ShowAsync(Viewer, content?.Body ?? entry.ShortText ?? "");
+            if (!_closed)
+                await HtmlContent.ShowAsync(Viewer, content?.Body ?? entry.ShortText ?? "");
         }
         catch (Exception ex) when (ex is HttpRequestException or System.Runtime.InteropServices.COMException)
         {
@@ -36,5 +37,17 @@ public sealed partial class PatchNotesPage : Page
         {
             LoadingRing.IsActive = false;
         }
+    }
+
+    private bool _closed;
+
+    /// <summary>
+    /// Its WebView2 (and the browser process behind it) closed now, not when the GC finalizes a page made per visit;
+    /// notes still downloading then aren't shown in it.
+    /// </summary>
+    protected override void OnNavigatedFrom(NavigationEventArgs e)
+    {
+        _closed = true;
+        Viewer.Close();
     }
 }

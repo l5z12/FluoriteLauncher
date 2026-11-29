@@ -115,6 +115,12 @@ public sealed partial class InstanceItem(GameInstance instance) : ObservableObje
     /// </summary>
     public string? ReturnTab { get; set; }
 
+    /// <summary>
+    /// The tab a page navigated to opens on ("Mod" from an updates badge), read once as it opens: none of the first
+    /// tab's work is done for it.
+    /// </summary>
+    public string? StartTab { get; set; }
+
     /// <summary>After the icon changed (Change icon…).</summary>
     public void RefreshIcon()
     {

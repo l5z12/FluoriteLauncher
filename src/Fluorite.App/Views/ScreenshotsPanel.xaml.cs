@@ -142,6 +142,7 @@ public sealed partial class ScreenshotsPanel : UserControl
 
         var dialog = Dialogs.Create(start.FileName, panel, close: Loc.Get("Common_Close"));
         dialog.Resources["ContentDialogMaxWidth"] = 1100d;
+        var closed = false;
 
         async Task ShowAsync(ScreenshotItemViewModel item)
         {
@@ -152,9 +153,9 @@ public sealed partial class ScreenshotsPanel : UserControl
             prev.IsEnabled = index > 0;
             next.IsEnabled = index >= 0 && index < vm.Items.Count - 1;
             var loaded = await ImageLoader.LoadAsync(item.Shot.Path, 1000);
-            if (current != item)
+            if (current != item || closed)
             {
-                ImageLoader.Release(loaded); // Moved on while it decoded.
+                ImageLoader.Release(loaded); // Moved on, or closed (Esc right after Next), while it decoded.
                 return;
             }
             var previous = image.Source;
@@ -182,6 +183,7 @@ public sealed partial class ScreenshotsPanel : UserControl
         };
         await ShowAsync(start);
         await Dialogs.ShowAsync(dialog);
+        closed = true;
         var shown = image.Source;
         image.Source = null;
         ImageLoader.Release(shown);

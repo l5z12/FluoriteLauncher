@@ -87,6 +87,11 @@ public sealed partial class ModpackConfirmPanel : UserControl
             var bytes = await Task.Run(() => ContentMetadataReader.ReadEntry(archive, entry));
             if (bytes is not null && await ImageLoader.FromBytesAsync(bytes, IconSize) is { } decoded)
             {
+                if (_released)
+                {
+                    ImageLoader.Release(decoded); // The dialog closed while it decoded.
+                    return;
+                }
                 IconImage.Source = decoded;
                 InitialTile.Visibility = Visibility.Collapsed;
             }
@@ -100,4 +105,15 @@ public sealed partial class ModpackConfirmPanel : UserControl
     }
 
     private void IconImage_ImageOpened(object sender, RoutedEventArgs e) => InitialTile.Visibility = Visibility.Collapsed;
+
+    private bool _released;
+
+    /// <summary>The dialog closed: the icon (one decoded from the archive) is freed now, not whenever the GC gets to it.</summary>
+    public void ReleaseIcon()
+    {
+        _released = true;
+        var icon = IconImage.Source;
+        IconImage.Source = null;
+        ImageLoader.Release(icon);
+    }
 }

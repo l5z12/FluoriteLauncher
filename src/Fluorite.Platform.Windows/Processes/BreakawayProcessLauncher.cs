@@ -266,6 +266,8 @@ public sealed class BreakawayProcessLauncher : IGameProcessLauncher
 
         public void Kill()
         {
+            if (_process.IsClosed)
+                return; // Exited, and let go of.
             if (_job is not null && !_job.IsClosed && TerminateJobObject(_job, 1))
                 return;
             TerminateProcess(_process, 1);

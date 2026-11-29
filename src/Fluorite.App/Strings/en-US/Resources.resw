@@ -68,6 +68,32 @@
   <data name="Instance_NeverPlayed" xml:space="preserve"><value>Never played</value></data>
   <!-- Instance -->
   <data name="Instance_TabSessions.Text" xml:space="preserve"><value>Sessions</value></data>
+  <data name="Instance_TabOverview.Text" xml:space="preserve"><value>Overview</value></data>
+  <data name="Overview_LastPlayed.Text" xml:space="preserve"><value>Last played</value></data>
+  <data name="Overview_PlayTime.Text" xml:space="preserve"><value>Time played</value></data>
+  <data name="Overview_Launches.Text" xml:space="preserve"><value>Launches</value></data>
+  <data name="Overview_LastSession.Text" xml:space="preserve"><value>Last session</value></data>
+  <data name="Overview_PlayingNow" xml:space="preserve"><value>Playing now</value></data>
+  <data name="Overview_Never" xml:space="preserve"><value>Never</value></data>
+  <data name="Overview_AveragePerSession" xml:space="preserve"><value>About {0} a session</value></data>
+  <data name="Overview_LaunchesFromFluorite" xml:space="preserve"><value>Launches from Fluorite only: Prism and MultiMC don't count them</value></data>
+  <data name="Overview_Disabled" xml:space="preserve"><value>{0} disabled</value></data>
+  <data name="Overview_AllSessions.Content" xml:space="preserve"><value>All sessions</value></data>
+  <data name="Overview_RecentWorlds.Text" xml:space="preserve"><value>Recent worlds</value></data>
+  <data name="Overview_AllWorlds.Content" xml:space="preserve"><value>All worlds</value></data>
+  <data name="Overview_LatestScreenshots.Text" xml:space="preserve"><value>Latest screenshots</value></data>
+  <data name="Overview_AllScreenshots.Content" xml:space="preserve"><value>All screenshots</value></data>
+  <data name="Overview_Notes.Text" xml:space="preserve"><value>Notes</value></data>
+  <data name="Overview_NotesBox.PlaceholderText" xml:space="preserve"><value>What it's for, a seed, what to remember…</value></data>
+  <data name="Overview_NotesBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Notes</value></data>
+  <data name="Overview_NotesNotSaved" xml:space="preserve"><value>Not saved: {0}</value></data>
+  <data name="Overview_Details.Text" xml:space="preserve"><value>Details</value></data>
+  <data name="Overview_Folder.Text" xml:space="preserve"><value>Folder</value></data>
+  <data name="Overview_Size.Text" xml:space="preserve"><value>Size</value></data>
+  <data name="Overview_Created.Text" xml:space="preserve"><value>Created</value></data>
+  <data name="Overview_Measuring" xml:space="preserve"><value>Measuring…</value></data>
+  <data name="Overview_CopyFolderButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Copy path</value></data>
+  <data name="Overview_CopyFolderButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Copy path</value></data>
   <data name="Instance_TabSettings.Text" xml:space="preserve"><value>Settings</value></data>
   <data name="Instance_CopyLog.Text" xml:space="preserve"><value>Copy log</value></data>
   <data name="Instance_AutoScroll.Content" xml:space="preserve"><value>Auto-scroll</value></data>

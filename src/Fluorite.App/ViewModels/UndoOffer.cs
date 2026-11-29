@@ -30,10 +30,17 @@ public sealed partial class UndoOffer
         _timer = DispatcherQueue.GetForCurrentThread().CreateTimer();
         _timer.Interval = Window;
         _timer.IsRepeating = false;
-        _timer.Tick += (_, _) => _ = CommitAsync();
+        _tick = (_, _) => _ = CommitAsync();
+        _timer.Tick += _tick;
         _timer.Start();
         s_open.Add(this);
     }
+
+    /// <summary>
+    /// Taken off the timer when finished: the timer (outside .NET) holds it, and it holds the timer, a loop the GC
+    /// can't see through, which would keep the offer and all it captured (a tab's view model) for good.
+    /// </summary>
+    private readonly Windows.Foundation.TypedEventHandler<DispatcherQueueTimer, object> _tick;
 
     public string Message { get; }
 
@@ -59,10 +66,10 @@ public sealed partial class UndoOffer
 
     public void Pause() => _timer.Stop();
 
-    /// <summary>A few seconds more after the pointer leaves the bar.</summary>
+    /// <summary>A few seconds more after the pointer leaves the bar (or the bar leaves the window), if it was paused.</summary>
     public void Resume()
     {
-        if (!_done)
+        if (!_done && !_timer.IsRunning)
         {
             _timer.Interval = TimeSpan.FromSeconds(4);
             _timer.Start();
@@ -85,6 +92,7 @@ public sealed partial class UndoOffer
             return false;
         _done = true;
         _timer.Stop();
+        _timer.Tick -= _tick;
         s_open.Remove(this);
         Finished?.Invoke(this, EventArgs.Empty);
         return true;

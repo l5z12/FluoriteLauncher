@@ -116,7 +116,8 @@
         <!-- Scrolls sideways when the window is too narrow for every tab. -->
         <ScrollViewer Grid.Row="2" HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Hidden" VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled">
             <SelectorBar x:Name="Tabs" SelectionChanged="Tabs_SelectionChanged">
-                <SelectorBarItem x:Uid="Instance_TabSessions" Tag="Sessions" IsSelected="True" />
+                <SelectorBarItem x:Uid="Instance_TabOverview" Tag="Overview" IsSelected="True" />
+                <SelectorBarItem x:Uid="Instance_TabSessions" Tag="Sessions" />
                 <SelectorBarItem x:Uid="Instance_TabMods" Tag="Mod" />
                 <SelectorBarItem x:Uid="Instance_TabResourcePacks" Tag="ResourcePack" />
                 <SelectorBarItem x:Uid="Instance_TabShaders" Tag="ShaderPack" />
@@ -130,8 +131,11 @@
             </SelectorBar>
         </ScrollViewer>
 
+        <!-- Overview: the instance at a glance (its view model is made once the page knows the instance). -->
+        <local:OverviewPanel x:Name="OverviewTab" Grid.Row="3" Visibility="Collapsed" />
+
         <!-- Sessions: each game started from it, #1, #2…, alike: its state here, its log on its own page or in its window. -->
-        <Grid x:Name="SessionsPanel" Grid.Row="3">
+        <Grid x:Name="SessionsPanel" Grid.Row="3" Visibility="Collapsed">
             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8" MaxWidth="420"
                         Visibility="{x:Bind local:Bind.Collapsed(ViewModel.HasSessions), Mode=OneWay}">
                 <FontIcon Glyph="&#xE7FC;" FontSize="40" Foreground="{ThemeResource TextFillColorTertiaryBrush}" Margin="0,0,0,4" />

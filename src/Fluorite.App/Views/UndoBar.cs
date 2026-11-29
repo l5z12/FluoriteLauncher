@@ -38,6 +38,9 @@ public sealed partial class UndoBar : UserControl
         };
         _bar.PointerEntered += (_, _) => Offer?.Pause();
         _bar.PointerExited += (_, _) => Offer?.Resume();
+        // Gone with its page (Alt+Left, the mouse's Back button) while the pointer rested on it: no PointerExited
+        // comes, and the offer would wait for good.
+        Unloaded += (_, _) => Offer?.Resume();
         Content = _bar;
     }
 

@@ -23,9 +23,20 @@ public sealed partial class InstancePage : Page
         if (e.Parameter is InstanceItem item)
         {
             var initializing = ViewModel.InitializeAsync(item); // Knows the instance at once; the tabs need it.
-            // Back (or Forward) to this instance: on the tab it was left on, not the first one.
-            if (e.NavigationMode is NavigationMode.Back or NavigationMode.Forward && item.ReturnTab is { } tab)
+            // Back (or Forward) to this instance: on the tab it was left on, not the first one. Or on the tab asked for.
+            var start = e.NavigationMode is NavigationMode.Back or NavigationMode.Forward ? item.ReturnTab : item.StartTab;
+            item.StartTab = null;
+            if (start is { } tab and not "Overview")
+            {
+                _openingTab = tab;
                 ShowTab(tab);
+            }
+            else
+            {
+                // The first tab, selected before the instance was known.
+                _shownTag = "Overview";
+                ShowGameData(_shownTag);
+            }
             await initializing;
         }
     }
@@ -36,8 +47,14 @@ public sealed partial class InstancePage : Page
         if (ViewModel.Instance is not { } shown || !string.Equals(shown.GameDirectory, instance.GameDirectory, StringComparison.OrdinalIgnoreCase))
             return;
         ViewModel.Item?.Refresh();
+        _ = OverviewTab.ViewModel?.RefreshAsync();
         await ViewModel.ReloadVersionAsync();
     }
+
+    /// <summary>Typed on the Overview and not saved yet: <see cref="SaveNotesAsync"/> before the app closes.</summary>
+    public bool HasUnsavedNotes => OverviewTab.HasUnsavedNotes;
+
+    public Task SaveNotesAsync() => OverviewTab.SaveNotesAsync();
 
     /// <summary>
     /// A page is made per visit, but the running game (and its log) outlives it. Let go of the shared log so a page
@@ -52,15 +69,32 @@ public sealed partial class InstancePage : Page
         Bindings.StopTracking();
         ViewModel.Detach();
         SessionsList.ItemsSource = null; // The cards let go of their games.
+        OverviewTab.Release();
+        if (OverviewTab.ViewModel is { } overview)
+        {
+            overview.Detach();
+            overview.Launch = null;
+        }
+        OverviewTab.ViewModel = null;
         // Drop the tabs' lists and images now: the page's controls otherwise stay alive until the GC finalizes them.
         foreach (var panel in ContentPanels)
         {
             panel.ViewModel?.Release();
             panel.ViewModel = null;
         }
-        WorldsTab.ViewModel?.Detach();
+        // And their ways back to this page: an Undo still offered (a world just deleted) keeps its tab's view model
+        // for a few seconds more, and through these it would keep the whole page.
+        if (WorldsTab.ViewModel is { } worlds)
+        {
+            worlds.Detach();
+            (worlds.Launch, worlds.ShowDataPacks) = (null, null);
+        }
         WorldsTab.ViewModel = null;
-        ServersTab.ViewModel?.Detach();
+        if (ServersTab.ViewModel is { } servers)
+        {
+            servers.Detach();
+            servers.Launch = null;
+        }
         ServersTab.ViewModel = null;
         ScreenshotsTab.ViewModel?.ReleaseThumbnails();
         ScreenshotsTab.ViewModel = null;
@@ -77,9 +111,12 @@ public sealed partial class InstancePage : Page
         ContentPanels.FirstOrDefault(p => p.Visibility == Visibility.Visible) is { } panel ? panel.FocusFilter()
         : WorldsTab.Visibility == Visibility.Visible && WorldsTab.FocusFilter();
 
-    /// <summary>Worlds, servers, screenshots and snapshots get their view model (and first scan) when first shown.</summary>
+    /// <summary>
+    /// The overview, worlds, servers, screenshots and snapshots get their view model (and first scan) when first shown.
+    /// </summary>
     private void ShowGameData(string? tag)
     {
+        OverviewTab.Visibility = tag == "Overview" ? Visibility.Visible : Visibility.Collapsed;
         WorldsTab.Visibility = tag == "Worlds" ? Visibility.Visible : Visibility.Collapsed;
         ServersTab.Visibility = tag == "Servers" ? Visibility.Visible : Visibility.Collapsed;
         ScreenshotsTab.Visibility = tag == "Screenshots" ? Visibility.Visible : Visibility.Collapsed;
@@ -88,6 +125,18 @@ public sealed partial class InstancePage : Page
             return;
         switch (tag)
         {
+            case "Overview" when OverviewTab.ViewModel is null:
+            {
+                var vm = App.Get<OverviewViewModel>();
+                vm.Launch = ViewModel.Launch;
+                OverviewTab.ShowTab = ShowTab;
+                OverviewTab.ViewModel = vm;
+                _ = vm.InitializeAsync(instance);
+                break;
+            }
+            case "Overview":
+                _ = OverviewTab.ViewModel.RefreshAsync(); // Mods added, worlds made since.
+                break;
             case "Worlds" when WorldsTab.ViewModel is null:
             {
                 var vm = App.Get<WorldsViewModel>();
@@ -137,9 +186,10 @@ public sealed partial class InstancePage : Page
         await ViewModel.ReloadVersionAsync();
         foreach (var panel in ContentPanels)
             _ = panel.ViewModel?.RefreshAsync();
+        _ = OverviewTab.ViewModel?.RefreshAsync();
     }
 
-    /// <summary>Switches to the tab with this tag ("Sessions", "Mod", "Worlds"…), if there is one.</summary>
+    /// <summary>Switches to the tab with this tag ("Overview", "Sessions", "Mod", "Worlds"…), if there is one.</summary>
     public void ShowTab(string tag)
     {
         if (!Tabs.IsLoaded)
@@ -153,8 +203,11 @@ public sealed partial class InstancePage : Page
             Tabs.Loaded += OnLoaded;
             return;
         }
-        if (Tabs.Items.FirstOrDefault(i => (string)i.Tag == tag) is { } item)
+        _openingTab = null; // The tab shown now is the one it opens on.
+        if (Tabs.Items.FirstOrDefault(i => (string)i.Tag == tag) is { } item && !ReferenceEquals(Tabs.SelectedItem, item))
             Tabs.SelectedItem = item;
+        else
+            ShowSelectedTab(); // Selected already, or no such tab (no Snapshots, say): the one selected, if not shown yet.
     }
 
     /// <summary>"Data packs" on a world: switch to that tab with the world picked.</summary>
@@ -193,9 +246,24 @@ public sealed partial class InstancePage : Page
         }
     }
 
+    /// <summary>The tab last shown: one selected again (the first one, as the page loads) isn't shown twice.</summary>
+    private string? _shownTag;
+
+    /// <summary>The tab the page opens on, until it's shown: the first tab, selected as the bar loads, isn't shown first.</summary>
+    private string? _openingTab;
+
     private void Tabs_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
     {
-        var tag = sender.SelectedItem?.Tag as string;
+        if (_openingTab is null)
+            ShowSelectedTab();
+    }
+
+    private void ShowSelectedTab()
+    {
+        var tag = Tabs.SelectedItem?.Tag as string;
+        if (tag == _shownTag && ViewModel.Instance is not null)
+            return;
+        _shownTag = tag;
         SessionsPanel.Visibility = tag == "Sessions" ? Visibility.Visible : Visibility.Collapsed;
         VersionPanel.Visibility = tag == "Version" ? Visibility.Visible : Visibility.Collapsed;
         SettingsPanel.Visibility = tag == "Settings" ? Visibility.Visible : Visibility.Collapsed;
@@ -224,6 +292,7 @@ public sealed partial class InstancePage : Page
             ViewModel.Item?.Refresh();
             foreach (var panel in ContentPanels)
                 _ = panel.ViewModel?.RefreshAsync();
+            _ = OverviewTab.ViewModel?.RefreshAsync(); // Its counts, on screen while it updated.
         }
     }
 
@@ -274,8 +343,17 @@ public sealed partial class InstancePage : Page
         await LaunchAsMenu.FillAsync(anotherAs.Items, instance, id => ViewModel.LaunchAnother(id), LaunchAsMenu.PlayingAs(active));
     }
 
-    /// <summary>Played from the header: on the Sessions tab, where its card shows how the launch goes.</summary>
-    private void ViewModel_Launched(object? sender, EventArgs e) => ShowTab("Sessions");
+    private void ViewModel_Launched(object? sender, EventArgs e) => FollowLaunch();
+
+    /// <summary>
+    /// Launched (from the header, the palette, the tray, a shortcut): on the Sessions tab, where its card shows how the
+    /// launch goes; the Overview shows the cards too, so it stays there.
+    /// </summary>
+    public void FollowLaunch()
+    {
+        if ((_openingTab ?? Tabs.SelectedItem?.Tag as string ?? _shownTag) != "Overview")
+            ShowTab("Sessions");
+    }
 
     private void RunningBadge_Click(object sender, RoutedEventArgs e) => ShowTab("Sessions");
 }

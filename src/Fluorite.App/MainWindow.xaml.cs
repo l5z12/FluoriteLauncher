@@ -61,7 +61,15 @@ public sealed partial class MainWindow : Window
             if (args.WindowActivationState != WindowActivationState.Deactivated)
                 Dialogs.SetOwner(this);
         };
-        ContentFrame.Navigated += (_, _) => MemoryTrim.Schedule(); // Free the page that was left.
+        ContentFrame.Navigated += (_, _) =>
+        {
+            // Each entry keeps what its page was opened with (an instance, a session and its log): a long run's
+            // history stops at a length no one goes back through.
+            while (ContentFrame.BackStack.Count > MaxHistory)
+                ContentFrame.BackStack.RemoveAt(0);
+            MemoryTrim.Schedule(); // Free the page that was left.
+        };
+        _runner.Games.CollectionChanged += (_, _) => ForgetClearedSessions();
 
         var openPalette = new Microsoft.UI.Xaml.Input.KeyboardAccelerator { Key = Windows.System.VirtualKey.K, Modifiers = Windows.System.VirtualKeyModifiers.Control };
         openPalette.Invoked += OpenPalette_Invoked;
@@ -235,17 +243,19 @@ public sealed partial class MainWindow : Window
 
     /// <summary>
     /// Opens an instance's page; when it's already the page on screen, stays on it. On another tab than its first
-    /// (<paramref name="tab"/>: the tab's tag, e.g. "Mod"), if asked.
+    /// (<paramref name="tab"/>: the tab's tag, e.g. "Mod"), if asked. Returns the page.
     /// </summary>
-    public void NavigateToInstance(InstanceItem item, string? tab = null)
+    public InstancePage? NavigateToInstance(InstanceItem item, string? tab = null)
     {
-        if (ShownInstancePage(item.Instance.Id) is not { } page)
+        if (ShownInstancePage(item.Instance.Id) is { } page)
         {
-            ContentFrame.Navigate(typeof(InstancePage), item, new SlideNavigationTransitionInfo { Effect = SlideNavigationTransitionEffect.FromRight });
-            page = ContentFrame.Content as InstancePage;
+            if (tab is not null)
+                page.ShowTab(tab);
+            return page;
         }
-        if (tab is not null)
-            page?.ShowTab(tab);
+        item.StartTab = tab; // Opened on it, without first setting up the Overview.
+        ContentFrame.Navigate(typeof(InstancePage), item, new SlideNavigationTransitionInfo { Effect = SlideNavigationTransitionEffect.FromRight });
+        return ContentFrame.Content as InstancePage;
     }
 
     private InstancePage? ShownInstancePage(string instanceId) =>
@@ -307,6 +317,25 @@ public sealed partial class MainWindow : Window
     }
 
     private bool CanGoBack => ContentFrame.CanGoBack || ParentPage(ContentFrame.Content) is not null;
+
+    private const int MaxHistory = 30;
+
+    /// <summary>
+    /// A session taken off the list (Clear finished): Back and Forward no longer go to its page, whose entry would
+    /// otherwise keep the whole session (its log, up to tens of MB) for the rest of the run.
+    /// </summary>
+    private void ForgetClearedSessions()
+    {
+        foreach (var stack in new[] { ContentFrame.BackStack, ContentFrame.ForwardStack })
+        {
+            for (var i = stack.Count - 1; i >= 0; i--)
+            {
+                if (stack[i].Parameter is RunningGame game && !_runner.Games.Contains(game))
+                    stack.RemoveAt(i);
+            }
+        }
+        BackButton.IsEnabled = CanGoBack;
+    }
 
     /// <summary>Where a sub-page goes back to when it was opened directly (a shortcut, a link, a notification).</summary>
     private static string? ParentPage(object? page) => page switch
@@ -485,8 +514,10 @@ public sealed partial class MainWindow : Window
         }
         if (ShownInstancePage(instance.Id) is null)
             NavigateTo("Library");
-        // Launched: on its Sessions tab, where the card shows how it goes.
-        NavigateToInstance(new InstanceItem(instance) { IsRunning = _runner.Find(instance) is not null }, launch ? "Sessions" : null);
+        // Launched: where its card shows how it goes (the Overview, or the Sessions tab), as Play on the page does.
+        var page = NavigateToInstance(new InstanceItem(instance) { IsRunning = _runner.Find(instance) is not null });
+        if (launch)
+            page?.FollowLaunch();
         BringToFront();
         if (launched is not null && SessionWindow.IsOpen(launched))
             SessionWindow.Open(launched, Theme); // Its log window (Settings › Show the log when the game launches) stays on top.
@@ -611,16 +642,24 @@ public sealed partial class MainWindow : Window
             AppWindow.Hide();
             return;
         }
+        if (!_exiting && ContentFrame.Content is InstancePage { HasUnsavedNotes: true })
+        {
+            // Notes typed a moment ago: saved first, then closed.
+            args.Cancel = true;
+            ExitApplication();
+            return;
+        }
         SessionWindow.CloseAll(); // Or they'd keep Fluorite running with no launcher to go back to.
         UndoOffer.CommitAll(); // Removals still waiting for Undo are final.
         _tray.Remove();
         _notifications.Unregister();
     }
 
-    public void ExitApplication()
+    public async void ExitApplication()
     {
         _exiting = true;
         SavePlacement();
+        await SaveUnsavedAsync();
         SessionWindow.CloseAll();
         UndoOffer.CommitAll();
         _tray.Remove();
@@ -656,6 +695,7 @@ public sealed partial class MainWindow : Window
 
         _exiting = true;
         SavePlacement();
+        await SaveUnsavedAsync();
         UndoOffer.CommitAll();
         _tray.Remove();
         _notifications.Unregister();
@@ -665,6 +705,16 @@ public sealed partial class MainWindow : Window
         _notifications.Register();
         _ = UpdateTrayAsync();
         await Dialogs.ShowMessageAsync(Loc.Get("Restart_FailedTitle"), Loc.Get("Restart_Failed"));
+    }
+
+    /// <summary>
+    /// Notes typed on an instance's Overview a moment ago (saved after a pause), before the app goes; a disk that
+    /// doesn't answer holds it up a few seconds at most.
+    /// </summary>
+    private async Task SaveUnsavedAsync()
+    {
+        if (ContentFrame.Content is InstancePage { HasUnsavedNotes: true } page)
+            await Task.WhenAny(page.SaveNotesAsync(), Task.Delay(TimeSpan.FromSeconds(3)));
     }
 
     public void BringToFront()

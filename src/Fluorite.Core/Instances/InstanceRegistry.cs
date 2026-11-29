@@ -111,6 +111,45 @@ public sealed class InstanceRegistry(FluoriteLayout fluorite, Func<IReadOnlyList
 
     private readonly Dictionary<string, SemaphoreSlim> _saving = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// Changes the instance as it is on disk, not as <paramref name="instance"/> was read: copies of it are held by
+    /// several places (a page, the palette, each game launched), and saving one would undo what another saved since
+    /// (a session's play time, notes). One change of an instance at a time, each on top of the last. Returns what was
+    /// saved: <paramref name="instance"/> itself when it couldn't be read again.
+    /// </summary>
+    public async Task<GameInstance> UpdateAsync(GameInstance instance, Action<InstanceManifest> change, CancellationToken ct = default)
+    {
+        SemaphoreSlim? gate;
+        lock (_lock)
+        {
+            if (!_updating.TryGetValue(instance.Id, out gate))
+                _updating[instance.Id] = gate = new SemaphoreSlim(1, 1);
+        }
+        await gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var saved = instance;
+            try
+            {
+                saved = await GetAsync(instance.Id, ct).ConfigureAwait(false) ?? instance;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
+            {
+                // Unreadable (a broken file is mended by saving): the copy given.
+            }
+            change(saved.Manifest);
+            await SaveAsync(saved, ct).ConfigureAwait(false);
+            return saved;
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    /// <summary>Apart from <see cref="_saving"/>: an update saves while it holds its turn.</summary>
+    private readonly Dictionary<string, SemaphoreSlim> _updating = new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>Whether a change to <paramref name="instance"/> also reaches its own launcher (always, for Fluorite's).</summary>
     public bool WritesBack(GameInstance instance) => instance.RootId is not { } rootId || LayoutFor(rootId) is { WritesBack: true };
 

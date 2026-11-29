@@ -44,14 +44,22 @@ public static class ShiftDelete
             {
                 state.Timer = item.DispatcherQueue.CreateTimer();
                 state.Timer.Interval = TimeSpan.FromMilliseconds(50);
-                state.Timer.Tick += (_, _) => Update(item, state, force: false);
+                state.Tick = (_, _) => Update(item, state, force: false);
+                state.Timer.Tick += state.Tick;
             }
             state.Timer.Start();
         };
         item.Unloaded += (_, _) =>
         {
-            if (s_states.TryGetValue(item, out var state))
-                state.Timer?.Stop();
+            // Let go of while the menu is closed: the timer (outside .NET) holds the item through its handler, and the
+            // item's state holds the timer, a loop the GC can't see through, which would keep the menu (and the
+            // control it belongs to) for good.
+            if (s_states.TryGetValue(item, out var state) && state is { Timer: { } timer, Tick: { } tick })
+            {
+                timer.Stop();
+                timer.Tick -= tick;
+                (state.Timer, state.Tick) = (null, null);
+            }
         };
     }
 
@@ -70,5 +78,6 @@ public static class ShiftDelete
         public string? Text;
         public bool ForGood;
         public DispatcherQueueTimer? Timer;
+        public Windows.Foundation.TypedEventHandler<DispatcherQueueTimer, object>? Tick;
     }
 }

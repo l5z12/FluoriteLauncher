@@ -63,10 +63,32 @@ public sealed partial class WorldItemViewModel(WorldInfo info) : ObservableObjec
         if (_iconRequested || Info.IconPath is not { } path)
             return;
         _iconRequested = true;
-        Icon = await ImageLoader.LoadAsync(path, 96);
+        var generation = ++_iconGeneration;
+        var icon = await ImageLoader.LoadAsync(path, 96);
+        if (generation != _iconGeneration)
+        {
+            ImageLoader.Release(icon); // Asked for again, or released, while it decoded.
+            return;
+        }
+        var old = Icon;
+        Icon = icon; // Off the Image first, then freed.
+        ImageLoader.Release(old);
     }
 
+    private int _iconGeneration;
+
+    /// <summary>Read again when next asked for: its icon.png changes as it's played.</summary>
     public void ResetIcon() => _iconRequested = false;
+
+    /// <summary>No longer shown: its icon is freed now, not whenever the GC finalizes it.</summary>
+    public void ReleaseIcon()
+    {
+        _iconGeneration++;
+        _iconRequested = false;
+        var icon = Icon;
+        Icon = null;
+        ImageLoader.Release(icon);
+    }
 
     public override string ToString() => Name;
 }
@@ -131,10 +153,16 @@ public sealed partial class WorldsViewModel(GameRunner runner, ShortcutService s
         CanOpenWorlds = await quickPlay.CanOpenWorldsAsync(instance);
     }
 
+    /// <summary>The page is gone: nothing more is started (a scan still running when it went counts no sizes after).</summary>
+    private bool _detached;
+
     public void Detach()
     {
+        _detached = true;
         runner.ActivityChanged -= OnActivityChanged;
         _sizes?.Cancel();
+        foreach (var w in _all)
+            w.ReleaseIcon();
     }
 
     private void OnActivityChanged(object? sender, EventArgs e) => IsGameRunning = Instance is not null && runner.Find(Instance) is not null;
@@ -183,10 +211,13 @@ public sealed partial class WorldsViewModel(GameRunner runner, ShortcutService s
             {
                 if (!previous.TryGetValue(i.FolderName, out var existing))
                     return new WorldItemViewModel(i);
+                previous.Remove(i.FolderName);
                 existing.Info = i;
                 existing.ResetIcon();
                 return existing;
             }).ToList();
+            foreach (var gone in previous.Values)
+                gone.ReleaseIcon(); // Deleted, renamed or moved out.
             foreach (var w in _all)
                 w.CanPlay = CanOpenWorlds && !w.HasError;
             ApplyFilter();
@@ -207,6 +238,8 @@ public sealed partial class WorldsViewModel(GameRunner runner, ShortcutService s
 
     private async Task ComputeSizesAsync()
     {
+        if (_detached)
+            return;
         _sizes?.Cancel();
         var cts = _sizes = new CancellationTokenSource();
         foreach (var w in _all.ToList())
