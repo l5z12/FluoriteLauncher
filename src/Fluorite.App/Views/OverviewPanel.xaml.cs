@@ -2,7 +2,6 @@ using Fluorite.App.Services;
 using Fluorite.App.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
 using Windows.ApplicationModel.DataTransfer;
 
 namespace Fluorite.App.Views;
@@ -31,8 +30,10 @@ public sealed partial class OverviewPanel : UserControl
     /// <summary>The page is going: the cards let go of their games.</summary>
     public void Release() => SessionsList.ItemsSource = null;
 
-    public static Brush DetailBrush(bool highlighted) =>
-        (Brush)Application.Current.Resources[highlighted ? "AccentTextFillColorPrimaryBrush" : "TextFillColorTertiaryBrush"];
+    /// <summary>Typed and not saved yet: <see cref="SaveNotesAsync"/> before the app closes.</summary>
+    public bool HasUnsavedNotes => ViewModel?.HasUnsavedNotes == true;
+
+    public Task SaveNotesAsync() => ViewModel?.SaveNotesAsync() ?? Task.CompletedTask;
 
     /// <summary>"Play New World", for Narrator.</summary>
     public static string PlayWorldName(string name) => Loc.Format("Palette_Play", name);

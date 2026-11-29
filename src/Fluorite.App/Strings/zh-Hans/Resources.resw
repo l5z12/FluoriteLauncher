@@ -76,6 +76,7 @@
   <data name="Overview_PlayingNow" xml:space="preserve"><value>正在游玩</value></data>
   <data name="Overview_Never" xml:space="preserve"><value>从未</value></data>
   <data name="Overview_AveragePerSession" xml:space="preserve"><value>平均每次约 {0}</value></data>
+  <data name="Overview_LaunchesFromFluorite" xml:space="preserve"><value>仅统计从 Fluorite 启动的次数：Prism 和 MultiMC 不记录启动次数</value></data>
   <data name="Overview_Disabled" xml:space="preserve"><value>{0} 个已禁用</value></data>
   <data name="Overview_AllSessions.Content" xml:space="preserve"><value>全部会话</value></data>
   <data name="Overview_RecentWorlds.Text" xml:space="preserve"><value>最近的世界</value></data>

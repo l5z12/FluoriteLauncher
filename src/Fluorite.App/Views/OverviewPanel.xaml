@@ -43,7 +43,7 @@
                         <TextBlock Text="{x:Bind ViewModel.PlayTime, Mode=OneWay}" Style="{StaticResource StatValueStyle}" />
                     </StackPanel>
                 </Border>
-                <Border Grid.Column="2" Style="{StaticResource CardBorderStyle}">
+                <Border Grid.Column="2" Style="{StaticResource CardBorderStyle}" ToolTipService.ToolTip="{x:Bind ViewModel.LaunchesTip, Mode=OneWay}">
                     <StackPanel Spacing="2">
                         <TextBlock x:Uid="Overview_Launches" Style="{StaticResource StatLabelStyle}" />
                         <TextBlock Text="{x:Bind ViewModel.Launches, Mode=OneWay}" Style="{StaticResource StatValueStyle}" />
@@ -95,9 +95,14 @@
                                     <TextBlock Text="{x:Bind Title}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                                TextTrimming="CharacterEllipsis" />
                                     <TextBlock Text="{x:Bind Count, Mode=OneWay}" Style="{StaticResource SubtitleTextBlockStyle}" />
-                                    <!-- Kept when empty, so every tile's title and count line up. -->
-                                    <TextBlock Text="{x:Bind Detail, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" TextTrimming="CharacterEllipsis"
-                                               Foreground="{x:Bind local:OverviewPanel.DetailBrush(IsHighlighted), Mode=OneWay}" />
+                                    <!-- Kept when empty, so every tile's title and count line up. News (updates) in the
+                                         accent colour: two, so each colour follows Fluorite's theme, not Windows'. -->
+                                    <Grid>
+                                        <TextBlock Text="{x:Bind Detail, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" TextTrimming="CharacterEllipsis"
+                                                   Foreground="{ThemeResource TextFillColorTertiaryBrush}" Visibility="{x:Bind local:Bind.Collapsed(IsHighlighted), Mode=OneWay}" />
+                                        <TextBlock Text="{x:Bind Detail, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" TextTrimming="CharacterEllipsis"
+                                                   Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" Visibility="{x:Bind local:Bind.Visible(IsHighlighted), Mode=OneWay}" />
+                                    </Grid>
                                 </StackPanel>
                             </Grid>
                         </Button>

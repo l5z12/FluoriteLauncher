@@ -342,6 +342,8 @@ public sealed class GameRunner(
             await PumpAsync(game, launched);
             var exitCode = await launched.Process.Exited;
             started.Stop();
+            // Its process and job handles closed now, not whenever the GC finalizes them: the session stays listed.
+            launched.Process.Dispose();
             game.EndedAt = DateTimeOffset.UtcNow;
             var (played, backUpSince) = Uncount(game, DateTimeOffset.UtcNow);
             counted = false;
@@ -761,36 +763,24 @@ public sealed class GameRunner(
     /// <param name="played">What it adds to the instance's play time: less than <paramref name="session"/> when copies ran side by side.</param>
     private async Task RecordStatsAsync(GameInstance instance, TimeSpan session, TimeSpan played)
     {
-        // One at a time, each adding to what's on disk: copies launched from different places (Library, the palette, a
-        // shortcut) each hold their own snapshot of the instance, and the last to exit would save over the others.
-        await _recordingStats.WaitAsync();
+        // Added to what's on disk, one change at a time: copies launched from different places (Library, the palette, a
+        // shortcut) each hold their own snapshot of the instance, and the last to exit would save over the others; so
+        // would notes saved from its page meanwhile. Another launcher's instance: recorded in Fluorite's sidecar.
         try
         {
-            var saved = instance;
-            try
+            var saved = await registry.UpdateAsync(instance, m =>
             {
-                saved = await registry.GetAsync(instance.Id) ?? instance;
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
-            {
-            }
-            var stats = saved.Manifest.Stats;
-            stats.LastPlayed = DateTimeOffset.Now;
-            stats.LastSessionSeconds = (long)session.TotalSeconds;
-            stats.TotalPlaySeconds += (long)played.TotalSeconds;
-            stats.LaunchCount++;
+                var stats = m.Stats;
+                stats.LastPlayed = DateTimeOffset.Now;
+                stats.LastSessionSeconds = (long)session.TotalSeconds;
+                stats.TotalPlaySeconds += (long)played.TotalSeconds;
+                stats.LaunchCount++;
+            });
             if (!ReferenceEquals(saved, instance))
-                instance.Manifest.Stats = stats; // The one this session was shown with, up to date too.
-            await registry.SaveAsync(saved); // Another launcher's instance: recorded in Fluorite's sidecar.
+                instance.Manifest.Stats = saved.Manifest.Stats; // The one this session was shown with, up to date too.
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
         }
-        finally
-        {
-            _recordingStats.Release();
-        }
     }
-
-    private readonly SemaphoreSlim _recordingStats = new(1, 1);
 }

@@ -76,6 +76,7 @@
   <data name="Overview_PlayingNow" xml:space="preserve"><value>Playing now</value></data>
   <data name="Overview_Never" xml:space="preserve"><value>Never</value></data>
   <data name="Overview_AveragePerSession" xml:space="preserve"><value>About {0} a session</value></data>
+  <data name="Overview_LaunchesFromFluorite" xml:space="preserve"><value>Launches from Fluorite only: Prism and MultiMC don't count them</value></data>
   <data name="Overview_Disabled" xml:space="preserve"><value>{0} disabled</value></data>
   <data name="Overview_AllSessions.Content" xml:space="preserve"><value>All sessions</value></data>
   <data name="Overview_RecentWorlds.Text" xml:space="preserve"><value>Recent worlds</value></data>

@@ -44,11 +44,17 @@ public sealed partial class OverviewViewModel(GameRunner runner, InstanceRegistr
 {
     private const int RecentWorldCount = 3;
     private const int RecentScreenshotCount = 8;
+    private static readonly ContentKind[] s_counted = [ContentKind.Mod, ContentKind.ResourcePack, ContentKind.ShaderPack];
 
     private CancellationTokenSource? _refresh;
     private CancellationTokenSource? _measure;
     private CancellationTokenSource? _notesSave;
-    private bool _canOpenWorlds = true;
+    private readonly SemaphoreSlim _savingNotes = new(1, 1);
+
+    /// <summary>Until it's known, no Play on worlds: before 23w14a Quick Play opens the title screen, not the world.</summary>
+    private bool _canOpenWorlds;
+
+    private bool _detached;
 
     public GameInstance? Instance { get; private set; }
 
@@ -61,6 +67,7 @@ public sealed partial class OverviewViewModel(GameRunner runner, InstanceRegistr
     [ObservableProperty] public partial string PlayTime { get; set; } = "";
     [ObservableProperty] public partial string? PlayTimeTip { get; set; }
     [ObservableProperty] public partial string Launches { get; set; } = "";
+    [ObservableProperty] public partial string? LaunchesTip { get; set; }
     [ObservableProperty] public partial string LastSession { get; set; } = "";
 
     // ── Sessions ─────────────────────────────────────────────────────────
@@ -73,11 +80,11 @@ public sealed partial class OverviewViewModel(GameRunner runner, InstanceRegistr
     [ObservableProperty] public partial bool IsGameRunning { get; set; }
 
     // ── What's in it ─────────────────────────────────────────────────────
-    public OverviewTile Mods { get; } = new(nameof(ContentKind.Mod), "", Loc.Get("Instance_TabMods/Text"));
-    public OverviewTile ResourcePacks { get; } = new(nameof(ContentKind.ResourcePack), "", Loc.Get("Instance_TabResourcePacks/Text"));
-    public OverviewTile Shaders { get; } = new(nameof(ContentKind.ShaderPack), "", Loc.Get("Instance_TabShaders/Text"));
-    public OverviewTile Worlds { get; } = new("Worlds", "", Loc.Get("Instance_TabWorlds/Text"));
-    public OverviewTile Screenshots { get; } = new("Screenshots", "", Loc.Get("Instance_TabScreenshots/Text"));
+    public OverviewTile Mods { get; } = new(nameof(ContentKind.Mod), "\uEA86", Loc.Get("Instance_TabMods/Text"));
+    public OverviewTile ResourcePacks { get; } = new(nameof(ContentKind.ResourcePack), "\uE790", Loc.Get("Instance_TabResourcePacks/Text"));
+    public OverviewTile Shaders { get; } = new(nameof(ContentKind.ShaderPack), "\uE706", Loc.Get("Instance_TabShaders/Text"));
+    public OverviewTile Worlds { get; } = new("Worlds", "\uE909", Loc.Get("Instance_TabWorlds/Text"));
+    public OverviewTile Screenshots { get; } = new("Screenshots", "\uE91B", Loc.Get("Instance_TabScreenshots/Text"));
 
     /// <summary>A plain list: a collection expression's read-only type isn't one WinUI can show (E_INVALIDARG).</summary>
     public List<OverviewTile> Tiles => field ??= [Mods, ResourcePacks, Shaders, Worlds, Screenshots];
@@ -123,32 +130,50 @@ public sealed partial class OverviewViewModel(GameRunner runner, InstanceRegistr
         await SaveNotesAsync();
     }
 
-    /// <summary>Now, not after the pause (the box lost focus, or the page is going).</summary>
+    /// <summary>
+    /// Notes as they're kept: Prism's line breaks ("\n"; the box gives Windows' "\r"), no blank lines at the end. Just
+    /// clicking into the box then never counts as a change, so notes read from Prism aren't rewritten.
+    /// </summary>
+    private static string Kept(string? notes) => (notes ?? "").ReplaceLineEndings("\n").TrimEnd();
+
+    /// <summary>Typed and not saved yet (or a save failed): saved when the page goes, or before the app closes.</summary>
+    public bool HasUnsavedNotes => Instance is { } instance && Kept(Notes) != Kept(instance.Manifest.Notes);
+
+    /// <summary>Now, not after the pause (the box lost focus, the page is going, the app closing).</summary>
     public async Task SaveNotesAsync()
     {
         _notesSave?.Cancel();
         _notesSave = null;
-        if (Instance is not { } instance)
-            return;
-        var notes = string.IsNullOrWhiteSpace(Notes) ? null : Notes.TrimEnd();
-        if (notes == instance.Manifest.Notes)
-            return;
-        instance.Manifest.Notes = notes;
+        // One save at a time (the pause's and the box's losing focus), each of what the box holds by its turn.
+        await _savingNotes.WaitAsync();
         try
         {
-            // Into what's on disk, not this page's copy of it: a game launched from elsewhere may have added its play
-            // time since, which this copy would save over.
-            var saved = await layout.GetAsync(instance.Id) ?? instance;
-            saved.Manifest.Notes = notes;
-            await layout.SaveAsync(saved);
-            if (!ReferenceEquals(saved, instance))
-                instance.Manifest.Stats = saved.Manifest.Stats;
-            UpdateStats();
-            NotesStatus = Loc.Get("Settings_Saved");
+            if (Instance is not { } instance || !HasUnsavedNotes)
+                return;
+            var text = Kept(Notes);
+            // None: null for Fluorite's own; "" for another launcher's, where null means "its own", bringing them back.
+            var notes = text.Length > 0 ? text : instance.IsExternal ? "" : null;
+            var before = instance.Manifest.Notes;
+            try
+            {
+                // Into what's on disk, not this page's copy of it, and not while a session's play time is recorded.
+                var saved = await layout.UpdateAsync(instance, m => m.Notes = notes);
+                instance.Manifest.Notes = notes;
+                if (!ReferenceEquals(saved, instance))
+                    instance.Manifest.Stats = saved.Manifest.Stats; // Played elsewhere since: shown too.
+                UpdateStats();
+                NotesStatus = Loc.Get("Settings_Saved");
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or InvalidOperationException
+                or System.Text.Json.JsonException)
+            {
+                instance.Manifest.Notes = before; // Still unsaved: tried again next time.
+                NotesStatus = Loc.Format("Overview_NotesNotSaved", ex.Message);
+            }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
+        finally
         {
-            NotesStatus = Loc.Format("Overview_NotesNotSaved", ex.Message);
+            _savingNotes.Release();
         }
     }
 
@@ -174,7 +199,12 @@ public sealed partial class OverviewViewModel(GameRunner runner, InstanceRegistr
         runner.GameEnded += OnGameEnded;
         badges.Changed += OnBadgeChanged;
         UpdateActivity();
+        _ = LearnCanOpenWorldsAsync(instance); // Beside the counting (it may look up the version list).
         await RefreshAsync(measure: true);
+    }
+
+    private async Task LearnCanOpenWorldsAsync(GameInstance instance)
+    {
         _canOpenWorlds = await quickPlay.CanOpenWorldsAsync(instance);
         UpdateWorldPlay();
     }
@@ -186,19 +216,24 @@ public sealed partial class OverviewViewModel(GameRunner runner, InstanceRegistr
             w.CanPlay = _canOpenWorlds && !w.HasError && !IsGameRunning;
     }
 
-    /// <summary>The page is gone: the games outlive it, and its thumbnails are let go.</summary>
+    /// <summary>The page is gone: the games outlive it; its images are freed now, not whenever the GC gets to them.</summary>
     public void Detach()
     {
+        _detached = true;
         runner.ActivityChanged -= OnActivityChanged;
         runner.GameEnded -= OnGameEnded;
         badges.Changed -= OnBadgeChanged;
         _refresh?.Cancel();
         _measure?.Cancel();
-        if (_notesSave is not null)
+        if (HasUnsavedNotes)
             _ = SaveNotesAsync(); // Typed just before leaving.
         foreach (var shot in RecentScreenshots)
             shot.ReleaseThumbnail();
         RecentScreenshots.Clear();
+        foreach (var world in RecentWorlds)
+            world.ReleaseIcon();
+        RecentWorlds.Clear();
+        Sessions.Clear();
     }
 
     private void OnBadgeChanged(object? sender, string instanceId)
@@ -217,7 +252,8 @@ public sealed partial class OverviewViewModel(GameRunner runner, InstanceRegistr
     {
         if (Instance is not { } instance || !string.Equals(game.Instance.Directory, instance.Directory, StringComparison.OrdinalIgnoreCase))
             return;
-        if (!ReferenceEquals(game.Instance, instance))
+        // Only a game that ran was recorded: a launch that failed or was cancelled holds the stats it was read with.
+        if (game.EndedAt is not null && !ReferenceEquals(game.Instance, instance))
             instance.Manifest.Stats = game.Instance.Manifest.Stats;
         _ = RefreshAsync(measure: true);
     }
@@ -245,11 +281,14 @@ public sealed partial class OverviewViewModel(GameRunner runner, InstanceRegistr
         LastPlayedTip = stats.LastPlayed is { } when ? Formats.When(when) : null;
         var total = TimeSpan.FromSeconds(stats.TotalPlaySeconds);
         PlayTime = Formats.Duration(total) is { Length: > 0 } d ? d : "—";
-        // Other launchers keep the time but not always the count.
-        PlayTimeTip = stats.LaunchCount > 1 && Formats.Duration(total / stats.LaunchCount) is { Length: > 0 } average
+        // Prism and MultiMC keep the time played but not how often: their count is Fluorite's launches alone, and an
+        // average of all the time over those few would be far off.
+        var countsAll = !(instance.RootId is { } root && layout.LayoutFor(root) is MultiMCLayout);
+        PlayTimeTip = countsAll && stats.LaunchCount > 1 && Formats.Duration(total / stats.LaunchCount) is { Length: > 0 } average
             ? Loc.Format("Overview_AveragePerSession", average)
             : null;
         Launches = stats.LaunchCount > 0 ? stats.LaunchCount.ToString("N0", CultureInfo.CurrentCulture) : "—";
+        LaunchesTip = countsAll ? null : Loc.Get("Overview_LaunchesFromFluorite");
         LastSession = Formats.Duration(TimeSpan.FromSeconds(stats.LastSessionSeconds)) is { Length: > 0 } last ? last : "—";
     }
 
@@ -264,12 +303,12 @@ public sealed partial class OverviewViewModel(GameRunner runner, InstanceRegistr
             : "";
     }
 
-    /// <summary>Counts, recent worlds and screenshots again (the tab is shown again; a session ended).</summary>
+    /// <summary>Counts, recent worlds and screenshots again (the tab is shown again, a pack updated, a session ended).</summary>
     public Task RefreshAsync() => RefreshAsync(measure: false);
 
     private async Task RefreshAsync(bool measure)
     {
-        if (Instance is not { } instance)
+        if (Instance is not { } instance || _detached)
             return;
         _refresh?.Cancel();
         var cts = _refresh = new CancellationTokenSource();
@@ -284,46 +323,81 @@ public sealed partial class OverviewViewModel(GameRunner runner, InstanceRegistr
         }
         try
         {
-            var counts = await Task.Run(() => new[] { ContentKind.Mod, ContentKind.ResourcePack, ContentKind.ShaderPack }
-                .Select(k => ContentManager.Count(dir, new ContentLocation(k))).ToArray(), ct);
-            var worlds = await Task.Run(() => new WorldStore(dir).GetWorlds(), ct);
-            var shots = await Task.Run(() => ScreenshotLibrary.List(dir), ct);
+            // Each folder on its own: one that can't be read leaves "—" on its tile (its tab says why), not a blank Overview.
+            var counts = await Task.Run(() => s_counted.Select(k => TryCount(() => ContentManager.Count(dir, new ContentLocation(k)))).ToArray(), ct);
+            var worlds = await Task.Run(() => TryRead(() => new WorldStore(dir).GetWorlds()), ct);
+            var shots = await Task.Run(() => TryRead(() => ScreenshotLibrary.List(dir)), ct);
             if (ct.IsCancellationRequested)
                 return;
 
-            _disabledMods = counts[0].Disabled;
-            Mods.Count = Formats.Count(counts[0].Total);
+            _disabledMods = counts[0]?.Disabled ?? 0;
+            Mods.Count = Counted(counts[0]?.Total);
             UpdateModsDetail();
-            ResourcePacks.Count = Formats.Count(counts[1].Total);
-            ResourcePacks.Detail = counts[1].Disabled > 0 ? Loc.Format("Overview_Disabled", counts[1].Disabled) : "";
-            Shaders.Count = Formats.Count(counts[2].Total);
-            Worlds.Count = Formats.Count(worlds.Count);
-            Screenshots.Count = Formats.Count(shots.Count);
-            Screenshots.Detail = shots.Count > 0 ? Formats.Size(shots.Sum(s => s.Size)) : "";
+            ResourcePacks.Count = Counted(counts[1]?.Total);
+            ResourcePacks.Detail = counts[1] is { Disabled: > 0 and var packsOff } ? Loc.Format("Overview_Disabled", packsOff) : "";
+            Shaders.Count = Counted(counts[2]?.Total);
+            Worlds.Count = Counted(worlds?.Count);
+            Screenshots.Count = Counted(shots?.Count);
+            Screenshots.Detail = shots is { Count: > 0 } ? Formats.Size(shots.Sum(s => s.Size)) : "";
 
-            ShowWorlds(worlds);
-            await ShowScreenshotsAsync(shots, ct);
+            ShowWorlds(worlds ?? []);
+            await ShowScreenshotsAsync(shots ?? [], ct);
         }
         catch (OperationCanceledException)
         {
         }
+    }
+
+    /// <summary>What a folder holds, or null when it can't be read (a broken junction, no access).</summary>
+    private static T? TryRead<T>(Func<T> read) where T : class
+    {
+        try
+        {
+            return read();
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // A folder it can't read: its count stays empty; the tab says why.
+            return null;
         }
     }
+
+    private static (int Total, int Disabled)? TryCount(Func<(int Total, int Disabled)> read)
+    {
+        try
+        {
+            return read();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    private static string Counted(int? n) => n is { } count ? Formats.Count(count) : "—";
 
     private void ShowWorlds(IReadOnlyList<WorldInfo> worlds)
     {
         var recent = worlds.Where(w => w.Error is null).Take(RecentWorldCount).ToList();
         if (recent.Select(w => w.FolderName).SequenceEqual(RecentWorlds.Select(w => w.Info.FolderName), StringComparer.OrdinalIgnoreCase))
         {
-            // The same ones, in the same order: what they say is updated, their icons stay.
+            // The same ones, in the same order: what they say is updated, and their icons kept unless one was played
+            // since (the game saves a new icon.png) or has one now.
             for (var i = 0; i < recent.Count; i++)
-                RecentWorlds[i].Info = recent[i];
+            {
+                var world = RecentWorlds[i];
+                var played = world.Info.LastPlayed != recent[i].LastPlayed || world.Info.IconPath != recent[i].IconPath;
+                world.Info = recent[i];
+                if (played || world.Icon is null)
+                {
+                    world.ResetIcon();
+                    _ = world.LoadIconAsync();
+                }
+            }
         }
         else
         {
+            foreach (var old in RecentWorlds)
+                old.ReleaseIcon();
             RecentWorlds.Clear();
             foreach (var info in recent)
             {
@@ -339,15 +413,17 @@ public sealed partial class OverviewViewModel(GameRunner runner, InstanceRegistr
     private async Task ShowScreenshotsAsync(IReadOnlyList<Screenshot> shots, CancellationToken ct)
     {
         var newest = shots.Take(RecentScreenshotCount).ToList();
-        // The same ones as before: their thumbnails stay.
-        if (newest.Select(s => s.Path).SequenceEqual(RecentScreenshots.Select(s => s.Shot.Path), StringComparer.OrdinalIgnoreCase))
-            return;
-        foreach (var old in RecentScreenshots)
-            old.ReleaseThumbnail();
-        RecentScreenshots.Clear();
-        foreach (var shot in newest)
-            RecentScreenshots.Add(new ScreenshotItemViewModel(shot));
-        HasRecentScreenshots = RecentScreenshots.Count > 0;
+        // The same ones as before keep their thumbnails; new ones replace them all.
+        if (!newest.Select(s => s.Path).SequenceEqual(RecentScreenshots.Select(s => s.Shot.Path), StringComparer.OrdinalIgnoreCase))
+        {
+            foreach (var old in RecentScreenshots)
+                old.ReleaseThumbnail();
+            RecentScreenshots.Clear();
+            foreach (var shot in newest)
+                RecentScreenshots.Add(new ScreenshotItemViewModel(shot));
+            HasRecentScreenshots = RecentScreenshots.Count > 0;
+        }
+        // One at a time, and those a refresh cut short too (loading one that's there is a no-op).
         foreach (var item in RecentScreenshots.ToList())
         {
             if (ct.IsCancellationRequested)

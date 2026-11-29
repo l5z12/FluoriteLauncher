@@ -412,3 +412,46 @@ public class InstanceIconTests
         Assert.Equal(instance.Manifest.Icon, reloaded.Manifest.Icon);
     }
 }
+
+public class InstanceUpdateTests
+{
+    [Fact]
+    public async Task Update_ChangesWhatsOnDisk_NotTheStaleCopy_OneAtATime()
+    {
+        using var tmp = new TempDir();
+        var layout = new FluoriteLayout(Path.Combine(tmp.Path, "fluorite"));
+        var registry = new InstanceRegistry(layout, () => []);
+        var ct = TestContext.Current.CancellationToken;
+        var created = await layout.CreateAsync(new InstanceManifest { Name = "Mine", Components = [new ComponentRef { Uid = ComponentUids.Minecraft, Version = "1.21.1" }] }, ct);
+        var page = (await registry.GetAsync(created.Id, ct))!; // Copies read before any of the changes.
+        var games = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => registry.GetAsync(created.Id, ct)));
+
+        await Task.WhenAll(games.Select(g => registry.UpdateAsync(g!, m => m.Stats.LaunchCount++, ct))
+            .Append(registry.UpdateAsync(page, m => m.Notes = "seed 12345", ct)));
+
+        var saved = (await registry.GetAsync(created.Id, ct))!.Manifest;
+        Assert.Equal(8, saved.Stats.LaunchCount); // None saved over another.
+        Assert.Equal("seed 12345", saved.Notes);
+    }
+
+    [Fact]
+    public async Task Prism_ReadOnly_NotesClearedStayCleared()
+    {
+        using var tmp = new TempDir();
+        var root = Path.Combine(tmp.Path, "prism");
+        var inst = Path.Combine(root, "instances", "Pack A");
+        Directory.CreateDirectory(Path.Combine(inst, "minecraft"));
+        File.WriteAllText(Path.Combine(root, "prismlauncher.cfg"), "[General]\nInstanceDir=instances\n");
+        File.WriteAllText(Path.Combine(inst, "instance.cfg"), "[General]\nInstanceType=OneSix\nname=Pack A\nnotes=old seed\n");
+        File.WriteAllText(Path.Combine(inst, "mmc-pack.json"), """{"components":[{"uid":"net.minecraft","version":"1.21.1"}],"formatVersion":1}""");
+        var registry = new InstanceRegistry(new FluoriteLayout(Path.Combine(tmp.Path, "fluorite")),
+            () => [new ExternalRoot { Id = "prism", Path = root, Kind = LayoutKind.MultiMC, Launcher = OtherLauncher.PrismLauncher }]);
+        var ct = TestContext.Current.CancellationToken;
+
+        // "", not null: null in the sidecar means "Prism's own", which would bring them back.
+        await registry.UpdateAsync((await registry.GetAsync("prism:Pack A", ct))!, m => m.Notes = "", ct);
+
+        Assert.Equal("", (await registry.GetAsync("prism:Pack A", ct))!.Manifest.Notes);
+        Assert.Contains("notes=old seed", File.ReadAllText(Path.Combine(inst, "instance.cfg"))); // Prism's untouched.
+    }
+}

@@ -132,7 +132,7 @@
         </ScrollViewer>
 
         <!-- Overview: the instance at a glance (its view model is made once the page knows the instance). -->
-        <local:OverviewPanel x:Name="OverviewTab" Grid.Row="3" />
+        <local:OverviewPanel x:Name="OverviewTab" Grid.Row="3" Visibility="Collapsed" />
 
         <!-- Sessions: each game started from it, #1, #2…, alike: its state here, its log on its own page or in its window. -->
         <Grid x:Name="SessionsPanel" Grid.Row="3" Visibility="Collapsed">
