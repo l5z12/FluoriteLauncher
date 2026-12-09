@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "Fluorite.App (Package)": {
+      "commandName": "MsixPackage"
+    },
+    "Fluorite.App (Unpackaged)": {
+      "commandName": "Project"
+    }
+  }
+}
