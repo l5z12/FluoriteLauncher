@@ -310,6 +310,43 @@ public sealed partial class SettingsViewModel : ObservableObject
     public string DataRoot => AppPaths.DataRoot;
     public string Version => FluoriteInfo.Version;
 
+    // ── About ────────────────────────────────────────────────────────────
+
+    public static string CloneCommand => $"git clone {FluoriteInfo.ProjectUrl}";
+    public static Uri IssuesUri { get; } = new($"{FluoriteInfo.ProjectUrl}/issues/new/choose");
+    public static Uri SourceUri { get; } = new(FluoriteInfo.ProjectUrl);
+    public static Uri LicenseUri { get; } = new($"{FluoriteInfo.ProjectUrl}/blob/main/LICENSE");
+    public static Uri NoticesUri { get; } = new($"{FluoriteInfo.ProjectUrl}/blob/main/THIRD-PARTY-NOTICES.md");
+    public static Uri TermsUri { get; } = new($"{FluoriteInfo.WebsiteUrl}/terms/");
+    public static Uri PrivacyUri { get; } = new($"{FluoriteInfo.WebsiteUrl}/privacy/");
+
+    private static readonly Uri s_websiteEnUri = new($"{FluoriteInfo.WebsiteUrl}/");
+    private static readonly Uri s_websiteZhUri = new($"{FluoriteInfo.WebsiteUrl}/zh-hans/");
+
+    public static Uri WebsiteUri =>
+        System.Globalization.CultureInfo.CurrentUICulture.Name.StartsWith("zh", StringComparison.OrdinalIgnoreCase)
+            ? s_websiteZhUri
+            : s_websiteEnUri;
+
+    public static string DotNetRuntimeDetails => System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription;
+
+    public static string WinAppSdkRuntimeDetails { get; } = FormatWinAppSdkRuntimeDetails(
+        Microsoft.WindowsAppSDK.Release.Major,
+        Microsoft.WindowsAppSDK.Release.Minor,
+        Microsoft.WindowsAppSDK.Release.Channel,
+        Microsoft.WindowsAppSDK.Release.VersionTag,
+        Microsoft.WindowsAppSDK.Runtime.Version.DotQuadString);
+
+    internal static string FormatWinAppSdkRuntimeDetails(ushort major, ushort minor, string channel, string versionTag, string runtimeDotQuad)
+    {
+        var release = $"Windows App SDK {major}.{minor}";
+        if (!string.IsNullOrEmpty(versionTag))
+            release += $" ({versionTag})";
+        else if (!string.IsNullOrEmpty(channel) && !string.Equals(channel, "stable", StringComparison.OrdinalIgnoreCase))
+            release += $" ({channel})";
+        return $"{release}, Windows App Runtime {runtimeDotQuad}";
+    }
+
     /// <summary>"Automatic", the runtimes found on this PC, a custom path, "Browse…".</summary>
     public ObservableCollection<JavaChoice> JavaChoices { get; } = [];
 

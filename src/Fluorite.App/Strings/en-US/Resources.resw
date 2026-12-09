@@ -352,6 +352,23 @@
   <data name="Settings_OpenLogs.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Open logs folder</value></data>
   <data name="Settings_GroupAbout.Text" xml:space="preserve"><value>About</value></data>
   <data name="Settings_About.Header" xml:space="preserve"><value>Fluorite Launcher</value></data>
+  <data name="Settings_About.Description" xml:space="preserve"><value>© FluoriteLauncher contributors</value></data>
+  <data name="Settings_AboutClone.Header" xml:space="preserve"><value>To clone this repository</value></data>
+  <data name="Settings_AboutClone.ActionIconToolTip" xml:space="preserve"><value>Copy</value></data>
+  <data name="Settings_AboutIssue.Header" xml:space="preserve"><value>File a bug or request a feature</value></data>
+  <data name="Settings_AboutIssue.ActionIconToolTip" xml:space="preserve"><value>Open in browser</value></data>
+  <data name="Settings_AboutDependencies.Header" xml:space="preserve"><value>Dependencies &amp; references</value></data>
+  <data name="Settings_AboutPrismIcons.Content" xml:space="preserve"><value>Prism Launcher (instance icons)</value></data>
+  <data name="Settings_AboutLegal.Header" xml:space="preserve"><value>Fluorite Launcher is free software under the GNU General Public License v3.0, provided as is without warranty of any kind.</value></data>
+  <data name="Settings_AboutWebsite.Content" xml:space="preserve"><value>Website</value></data>
+  <data name="Settings_AboutSource.Content" xml:space="preserve"><value>Source code</value></data>
+  <data name="Settings_AboutLicense.Content" xml:space="preserve"><value>License (GPL-3.0)</value></data>
+  <data name="Settings_AboutNotices.Content" xml:space="preserve"><value>Third-party notices</value></data>
+  <data name="Settings_AboutTerms.Content" xml:space="preserve"><value>Terms of Use</value></data>
+  <data name="Settings_AboutPrivacy.Content" xml:space="preserve"><value>Privacy Policy</value></data>
+  <data name="Settings_AboutCopyFailedTitle" xml:space="preserve"><value>Couldn't copy to clipboard</value></data>
+  <data name="Settings_AboutOpenLinkFailedTitle" xml:space="preserve"><value>Couldn't open link</value></data>
+  <data name="Settings_AboutOpenLinkFailed" xml:space="preserve"><value>Windows couldn't open {0} in a browser.</value></data>
   <!-- Browse -->
   <data name="Browse_Title.Text" xml:space="preserve"><value>Browse</value></data>
   <data name="Browse_ComingSoon.Text" xml:space="preserve"><value>Mods, modpacks, resource packs, shaders and data packs from Modrinth and CurseForge will appear here.</value></data>

@@ -214,4 +214,33 @@ public sealed partial class SettingsPage : Page
         if (folder is not null)
             ViewModel.ChangeDataRoot(folder.Path);
     }
+
+    private async void CloneRepo_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var dp = new Windows.ApplicationModel.DataTransfer.DataPackage();
+            dp.SetText(SettingsViewModel.CloneCommand);
+            Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(dp);
+            CopiedFeedback.Show(sender);
+        }
+        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or UnauthorizedAccessException)
+        {
+            await Dialogs.ShowMessageAsync(Loc.Get("Settings_AboutCopyFailedTitle"), ex.Message);
+        }
+    }
+
+    private async void ReportIssue_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (!await Windows.System.Launcher.LaunchUriAsync(SettingsViewModel.IssuesUri))
+                await Dialogs.ShowMessageAsync(Loc.Get("Settings_AboutOpenLinkFailedTitle"),
+                    Loc.Format("Settings_AboutOpenLinkFailed", SettingsViewModel.IssuesUri.AbsoluteUri));
+        }
+        catch (System.Runtime.InteropServices.COMException ex)
+        {
+            await Dialogs.ShowMessageAsync(Loc.Get("Settings_AboutOpenLinkFailedTitle"), ex.Message);
+        }
+    }
 }
