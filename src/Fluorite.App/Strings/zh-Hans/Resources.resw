@@ -366,6 +366,9 @@
   <data name="Settings_AboutNotices.Content" xml:space="preserve"><value>第三方声明</value></data>
   <data name="Settings_AboutTerms.Content" xml:space="preserve"><value>使用条款（英文）</value></data>
   <data name="Settings_AboutPrivacy.Content" xml:space="preserve"><value>隐私政策（英文）</value></data>
+  <data name="Settings_AboutCopyFailedTitle" xml:space="preserve"><value>无法复制到剪贴板</value></data>
+  <data name="Settings_AboutOpenLinkFailedTitle" xml:space="preserve"><value>无法打开链接</value></data>
+  <data name="Settings_AboutOpenLinkFailed" xml:space="preserve"><value>Windows 无法在浏览器中打开 {0}。</value></data>
   <!-- 浏览 -->
   <data name="Browse_Title.Text" xml:space="preserve"><value>浏览</value></data>
   <data name="Browse_ComingSoon.Text" xml:space="preserve"><value>来自 Modrinth 和 CurseForge 的模组、整合包、资源包、光影包和数据包将显示在这里。</value></data>

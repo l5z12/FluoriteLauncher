@@ -366,6 +366,9 @@
   <data name="Settings_AboutNotices.Content" xml:space="preserve"><value>Third-party notices</value></data>
   <data name="Settings_AboutTerms.Content" xml:space="preserve"><value>Terms of Use</value></data>
   <data name="Settings_AboutPrivacy.Content" xml:space="preserve"><value>Privacy Policy</value></data>
+  <data name="Settings_AboutCopyFailedTitle" xml:space="preserve"><value>Couldn't copy to clipboard</value></data>
+  <data name="Settings_AboutOpenLinkFailedTitle" xml:space="preserve"><value>Couldn't open link</value></data>
+  <data name="Settings_AboutOpenLinkFailed" xml:space="preserve"><value>Windows couldn't open {0} in a browser.</value></data>
   <!-- Browse -->
   <data name="Browse_Title.Text" xml:space="preserve"><value>Browse</value></data>
   <data name="Browse_ComingSoon.Text" xml:space="preserve"><value>Mods, modpacks, resource packs, shaders and data packs from Modrinth and CurseForge will appear here.</value></data>
