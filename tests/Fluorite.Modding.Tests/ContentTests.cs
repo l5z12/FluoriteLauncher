@@ -11,6 +11,8 @@ namespace Fluorite.Modding.Tests;
 
 internal static class Jar
 {
+    private static readonly DateTimeOffset FixedEntryTime = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
     /// <summary>Builds a zip with the given text entries (and nested binary entries).</summary>
     public static byte[] Build(params (string Name, object Content)[] entries)
     {
@@ -20,6 +22,8 @@ internal static class Jar
             foreach (var (name, content) in entries)
             {
                 var e = zip.CreateEntry(name);
+                // Fixed timestamp so rebuilding the same archive across a 2-second DOS boundary yields identical bytes/SHA-1.
+                e.LastWriteTime = FixedEntryTime;
                 using var s = e.Open();
                 var bytes = content switch
                 {
