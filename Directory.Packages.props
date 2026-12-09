@@ -20,8 +20,8 @@
     <PackageVersion Include="Serilog.Sinks.File" Version="8.0.0" />
 
     <!-- Auth / data -->
-    <PackageVersion Include="Microsoft.Identity.Client" Version="4.92.0" />
-    <PackageVersion Include="Microsoft.Identity.Client.Broker" Version="4.92.0" />
+    <PackageVersion Include="Microsoft.Identity.Client" Version="4.93.0" />
+    <PackageVersion Include="Microsoft.Identity.Client.Broker" Version="4.93.0" />
     <PackageVersion Include="Tomlyn" Version="2.11.1" />
     <PackageVersion Include="Markdig" Version="1.6.0" />
     <PackageVersion Include="fNbt" Version="2.1.0" />
