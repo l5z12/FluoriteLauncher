@@ -214,4 +214,17 @@ public sealed partial class SettingsPage : Page
         if (folder is not null)
             ViewModel.ChangeDataRoot(folder.Path);
     }
+
+    private void CloneRepo_Click(object sender, RoutedEventArgs e)
+    {
+        var dp = new Windows.ApplicationModel.DataTransfer.DataPackage();
+        dp.SetText(SettingsViewModel.CloneCommand);
+        Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(dp);
+        CopiedFeedback.Show(sender);
+    }
+
+    private async void ReportIssue_Click(object sender, RoutedEventArgs e)
+    {
+        _ = await Windows.System.Launcher.LaunchUriAsync(SettingsViewModel.IssuesUri);
+    }
 }

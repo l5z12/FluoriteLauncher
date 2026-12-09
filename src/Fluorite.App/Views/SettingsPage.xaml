@@ -363,15 +363,56 @@
             </toolkit:SettingsCard>
 
             <TextBlock x:Uid="Settings_GroupAbout" AutomationProperties.HeadingLevel="Level2" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,16,0,4" />
-            <toolkit:SettingsCard x:Uid="Settings_About" Description="{x:Bind ViewModel.Version}">
-                <toolkit:SettingsCard.HeaderIcon>
+            <toolkit:SettingsExpander x:Uid="Settings_About" IsExpanded="False">
+                <toolkit:SettingsExpander.HeaderIcon>
                     <ImageIcon>
                         <ImageIcon.Source>
                             <BitmapImage UriSource="ms-appx:///Assets/LogoIcon.png" DecodePixelWidth="20" DecodePixelHeight="20" DecodePixelType="Logical" />
                         </ImageIcon.Source>
                     </ImageIcon>
-                </toolkit:SettingsCard.HeaderIcon>
-            </toolkit:SettingsCard>            <TextBlock x:Uid="Home_Disclaimer" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" TextWrapping="Wrap" Margin="0,8,0,0" />
+                </toolkit:SettingsExpander.HeaderIcon>
+                <TextBlock Text="{x:Bind ViewModel.Version}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                           IsTextSelectionEnabled="True" VerticalAlignment="Center" />
+                <toolkit:SettingsExpander.Items>
+                    <toolkit:SettingsCard x:Uid="Settings_AboutClone" IsClickEnabled="True" Click="CloneRepo_Click">
+                        <TextBlock Text="{x:Bind vm:SettingsViewModel.CloneCommand}" FontFamily="Cascadia Mono, Consolas"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" IsTextSelectionEnabled="True" />
+                        <toolkit:SettingsCard.ActionIcon>
+                            <FontIcon Glyph="&#xE8C8;" />
+                        </toolkit:SettingsCard.ActionIcon>
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard x:Uid="Settings_AboutIssue" IsClickEnabled="True" Click="ReportIssue_Click">
+                        <toolkit:SettingsCard.ActionIcon>
+                            <FontIcon Glyph="&#xE8A7;" />
+                        </toolkit:SettingsCard.ActionIcon>
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard x:Uid="Settings_AboutDependencies" ContentAlignment="Vertical" HorizontalContentAlignment="Stretch">
+                        <local:ToolbarPanel Margin="-12,0,0,0" Spacing="4" LineSpacing="0">
+                            <HyperlinkButton Content="{x:Bind vm:SettingsViewModel.WinAppSdkRuntimeDetails}" NavigateUri="https://aka.ms/windowsappsdk" />
+                            <HyperlinkButton Content="{x:Bind vm:SettingsViewModel.DotNetRuntimeDetails}" NavigateUri="https://dotnet.microsoft.com/" />
+                            <HyperlinkButton Content="WinUI 3" NavigateUri="https://aka.ms/winui" />
+                            <HyperlinkButton Content="Windows Community Toolkit" NavigateUri="https://aka.ms/toolkit/windows" />
+                            <HyperlinkButton Content="H.NotifyIcon" NavigateUri="https://github.com/HavenDV/H.NotifyIcon" />
+                            <HyperlinkButton Content="MSAL.NET" NavigateUri="https://github.com/AzureAD/microsoft-authentication-library-for-dotnet" />
+                            <HyperlinkButton Content="Serilog" NavigateUri="https://serilog.net/" />
+                            <HyperlinkButton Content="Markdig" NavigateUri="https://github.com/xoofx/markdig" />
+                            <HyperlinkButton Content="Tomlyn" NavigateUri="https://github.com/xoofx/Tomlyn" />
+                            <HyperlinkButton x:Uid="Settings_AboutPrismIcons" NavigateUri="https://github.com/PrismLauncher/PrismLauncher" />
+                        </local:ToolbarPanel>
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard x:Uid="Settings_AboutLegal" ContentAlignment="Vertical" HorizontalContentAlignment="Stretch">
+                        <local:ToolbarPanel Margin="-12,0,0,0" Spacing="4" LineSpacing="0">
+                            <HyperlinkButton x:Uid="Settings_AboutWebsite" NavigateUri="{x:Bind vm:SettingsViewModel.WebsiteUri}" />
+                            <HyperlinkButton x:Uid="Settings_AboutSource" NavigateUri="{x:Bind vm:SettingsViewModel.SourceUri}" />
+                            <HyperlinkButton x:Uid="Settings_AboutLicense" NavigateUri="{x:Bind vm:SettingsViewModel.LicenseUri}" />
+                            <HyperlinkButton x:Uid="Settings_AboutNotices" NavigateUri="{x:Bind vm:SettingsViewModel.NoticesUri}" />
+                            <HyperlinkButton x:Uid="Settings_AboutTerms" NavigateUri="{x:Bind vm:SettingsViewModel.TermsUri}" />
+                            <HyperlinkButton x:Uid="Settings_AboutPrivacy" NavigateUri="{x:Bind vm:SettingsViewModel.PrivacyUri}" />
+                        </local:ToolbarPanel>
+                    </toolkit:SettingsCard>
+                </toolkit:SettingsExpander.Items>
+            </toolkit:SettingsExpander>
+            <TextBlock x:Uid="Home_Disclaimer" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" TextWrapping="Wrap" Margin="0,8,0,0" />
         </StackPanel>
     </ScrollViewer>
 </Page>

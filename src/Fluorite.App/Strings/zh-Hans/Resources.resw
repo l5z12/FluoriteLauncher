@@ -352,6 +352,20 @@
   <data name="Settings_OpenLogs.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>打开日志文件夹</value></data>
   <data name="Settings_GroupAbout.Text" xml:space="preserve"><value>关于</value></data>
   <data name="Settings_About.Header" xml:space="preserve"><value>Fluorite Launcher</value></data>
+  <data name="Settings_About.Description" xml:space="preserve"><value>© FluoriteLauncher 贡献者</value></data>
+  <data name="Settings_AboutClone.Header" xml:space="preserve"><value>克隆此仓库</value></data>
+  <data name="Settings_AboutClone.ActionIconToolTip" xml:space="preserve"><value>复制</value></data>
+  <data name="Settings_AboutIssue.Header" xml:space="preserve"><value>反馈问题或提出建议</value></data>
+  <data name="Settings_AboutIssue.ActionIconToolTip" xml:space="preserve"><value>在浏览器中打开</value></data>
+  <data name="Settings_AboutDependencies.Header" xml:space="preserve"><value>依赖项与参考</value></data>
+  <data name="Settings_AboutPrismIcons.Content" xml:space="preserve"><value>Prism Launcher（实例图标）</value></data>
+  <data name="Settings_AboutLegal.Header" xml:space="preserve"><value>Fluorite Launcher 是基于 GNU 通用公共许可证第 3 版（GPL-3.0）发布的自由软件，按原样提供，不附带任何担保。</value></data>
+  <data name="Settings_AboutWebsite.Content" xml:space="preserve"><value>网站</value></data>
+  <data name="Settings_AboutSource.Content" xml:space="preserve"><value>源代码</value></data>
+  <data name="Settings_AboutLicense.Content" xml:space="preserve"><value>许可证（GPL-3.0）</value></data>
+  <data name="Settings_AboutNotices.Content" xml:space="preserve"><value>第三方声明</value></data>
+  <data name="Settings_AboutTerms.Content" xml:space="preserve"><value>使用条款（英文）</value></data>
+  <data name="Settings_AboutPrivacy.Content" xml:space="preserve"><value>隐私政策（英文）</value></data>
   <!-- 浏览 -->
   <data name="Browse_Title.Text" xml:space="preserve"><value>浏览</value></data>
   <data name="Browse_ComingSoon.Text" xml:space="preserve"><value>来自 Modrinth 和 CurseForge 的模组、整合包、资源包、光影包和数据包将显示在这里。</value></data>
