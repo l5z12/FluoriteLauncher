@@ -110,10 +110,10 @@ public sealed partial class ScreenshotsViewModel : ObservableObject
         Summary = Items.Count == 0 ? "" : Loc.Format(Items.Count == 1 ? "Screenshots_SummaryOne" : "Screenshots_Summary", Items.Count, Formats.Size(Items.Sum(i => i.Shot.Size)));
     }
 
-    public async Task CopyAsync(IReadOnlyList<ScreenshotItemViewModel> items)
+    public async Task<bool> CopyAsync(IReadOnlyList<ScreenshotItemViewModel> items, bool showStatus = true)
     {
         if (items.Count == 0)
-            return;
+            return false;
         try
         {
             var files = await FilesAsync(items);
@@ -123,11 +123,14 @@ public sealed partial class ScreenshotsViewModel : ObservableObject
                 dp.SetBitmap(Windows.Storage.Streams.RandomAccessStreamReference.CreateFromFile((StorageFile)files[0]));
             Clipboard.SetContent(dp);
             Clipboard.Flush();
-            Status = Loc.Format(items.Count == 1 ? "Screenshots_CopiedOne" : "Screenshots_Copied", items.Count);
+            if (showStatus)
+                Status = Loc.Format(items.Count == 1 ? "Screenshots_CopiedOne" : "Screenshots_Copied", items.Count);
+            return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
         {
             Error = ex.Message;
+            return false;
         }
     }
 

@@ -1,3 +1,4 @@
+using CommunityToolkit.WinUI.Controls;
 using Fluorite.App.Services;
 using Fluorite.App.ViewModels;
 using Microsoft.UI.Xaml;
@@ -222,7 +223,7 @@ public sealed partial class SettingsPage : Page
             var dp = new Windows.ApplicationModel.DataTransfer.DataPackage();
             dp.SetText(SettingsViewModel.CloneCommand);
             Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(dp);
-            CopiedFeedback.Show(sender);
+            CopiedFeedback.Show(sender as SettingsCard);
         }
         catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or UnauthorizedAccessException)
         {

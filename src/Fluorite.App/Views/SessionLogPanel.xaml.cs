@@ -72,7 +72,7 @@ public sealed partial class SessionLogPanel : UserControl
         var dp = new DataPackage();
         dp.SetText(vm.LogAsText());
         Clipboard.SetContent(dp);
-        CopiedFeedback.Show(sender);
+        CopiedFeedback.Show(CopyLogButton, CopyLogIcon);
     }
 
     private void LogList_Loaded(object sender, RoutedEventArgs e)
@@ -195,6 +195,7 @@ public sealed partial class SessionLogPanel : UserControl
         var dp = new DataPackage();
         dp.SetText(SessionViewModel.FormatLog(lines));
         Clipboard.SetContent(dp);
+        CopiedFeedback.Announce(LogList);
     }
 
     private void AutoScroll_Click(object sender, RoutedEventArgs e)

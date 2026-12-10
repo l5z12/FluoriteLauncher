@@ -66,6 +66,8 @@ public sealed partial class HomePage : Page
 
     private Button CardOf(object sender) => (sender as FrameworkElement)?.Tag as string == "snapshot" ? SnapshotCard : ReleaseCard;
 
+    private CopyIcon ActionIconOf(object sender) => (sender as FrameworkElement)?.Tag as string == "snapshot" ? SnapshotActionIcon : ReleaseActionIcon;
+
     /// <summary>A click on a latest-version card: what Settings › Clicking a version card says.</summary>
     private void VersionCard_Click(object sender, RoutedEventArgs e)
     {
@@ -114,7 +116,7 @@ public sealed partial class HomePage : Page
 
     private void VersionCopy_Click(object sender, RoutedEventArgs e) => CopyVersion(sender);
 
-    /// <summary>The card's version number to the clipboard, with "Copied" under the card.</summary>
+    /// <summary>The card's version number to the clipboard, flashing its copy icon when the card shows one.</summary>
     private void CopyVersion(object sender)
     {
         if (VersionOf(sender) is not { } version)
@@ -122,8 +124,8 @@ public sealed partial class HomePage : Page
         var dp = new Windows.ApplicationModel.DataTransfer.DataPackage();
         dp.SetText(version);
         Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(dp);
-        // Under the card, also when it came from the menu (which has closed).
-        CopiedFeedback.Show(CardOf(sender));
+        // On the card, also when it came from the menu (which has closed); non-copy action glyphs stay untouched.
+        CopiedFeedback.Show(CardOf(sender), ActionIconOf(sender));
     }
 
     /// <summary>A news card's click, and Open in browser on any article card: its minecraft.net article.</summary>
@@ -173,18 +175,18 @@ public sealed partial class HomePage : Page
         }
     }
 
-    /// <summary>An address to the clipboard (as text and as a link), with "Copied" under the card it's from.</summary>
+    /// <summary>An address to the clipboard (as text and as a link).</summary>
     private void CopyLink(NewsCard card, Uri link)
     {
         var dp = new Windows.ApplicationModel.DataTransfer.DataPackage();
         dp.SetText(link.AbsoluteUri);
         dp.SetWebLink(link);
         Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(dp);
-        // Under the card, also when it came from the menu (which has closed); not when F5 has replaced it meanwhile.
+        // Narrator announces "Copied" on the card (no copy icon); skip if F5 replaced it meanwhile.
         var element = ViewModel.PatchNotes.IndexOf(card) is >= 0 and var note ? PatchNotesRepeater.TryGetElement(note)
             : ViewModel.News.IndexOf(card) is >= 0 and var news ? NewsRepeater.TryGetElement(news)
             : null;
-        CopiedFeedback.Show(element);
+        CopiedFeedback.Announce(element as FrameworkElement);
     }
 
     private void GoAccounts_Click(object sender, RoutedEventArgs e) => App.Window?.NavigateTo("Accounts");

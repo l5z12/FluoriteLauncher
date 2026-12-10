@@ -34,6 +34,6 @@ public sealed partial class SessionStatusPanel : UserControl
         var dp = new DataPackage();
         dp.SetText(vm.LogAsText());
         Clipboard.SetContent(dp);
-        CopiedFeedback.Show(sender);
+        CopiedFeedback.Show(sender as FrameworkElement, CopyLogIcon);
     }
 }

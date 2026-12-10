@@ -124,8 +124,9 @@
                                 <ProgressRing x:Uid="Home_LoadingVersions" IsActive="{x:Bind ViewModel.IsLoadingVersions, Mode=OneWay}" Width="20" Height="20" HorizontalAlignment="Left" />
                             </Grid>
                         </StackPanel>
-                        <FontIcon Grid.Column="1" Glyph="{x:Bind ViewModel.CardActionGlyph, Mode=OneWay}" FontSize="16" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                  Visibility="{x:Bind local:Bind.Visible(ViewModel.HasLatestRelease), Mode=OneWay}" />
+                        <local:CopyIcon x:Name="ReleaseActionIcon" Grid.Column="1" Glyph="{x:Bind ViewModel.CardActionGlyph, Mode=OneWay}" FontSize="16" VerticalAlignment="Center"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        Visibility="{x:Bind local:Bind.Visible(ViewModel.HasLatestRelease), Mode=OneWay}" />
                     </Grid>
                 </Button>
                 <Button x:Name="SnapshotCard" Grid.Column="1" Tag="snapshot" Click="VersionCard_Click" IsEnabled="{x:Bind ViewModel.HasLatestSnapshot, Mode=OneWay}"
@@ -156,8 +157,9 @@
                                 <ProgressRing x:Uid="Home_LoadingVersions" IsActive="{x:Bind ViewModel.IsLoadingVersions, Mode=OneWay}" Width="20" Height="20" HorizontalAlignment="Left" />
                             </Grid>
                         </StackPanel>
-                        <FontIcon Grid.Column="1" Glyph="{x:Bind ViewModel.CardActionGlyph, Mode=OneWay}" FontSize="16" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                  Visibility="{x:Bind local:Bind.Visible(ViewModel.HasLatestSnapshot), Mode=OneWay}" />
+                        <local:CopyIcon x:Name="SnapshotActionIcon" Grid.Column="1" Glyph="{x:Bind ViewModel.CardActionGlyph, Mode=OneWay}" FontSize="16" VerticalAlignment="Center"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        Visibility="{x:Bind local:Bind.Visible(ViewModel.HasLatestSnapshot), Mode=OneWay}" />
                     </Grid>
                 </Button>
             </Grid>

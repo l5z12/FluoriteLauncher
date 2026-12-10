@@ -11,7 +11,12 @@
         <InfoBar x:Uid="Instance_CrashBar" Severity="Error" IsClosable="True"
                  IsOpen="{x:Bind ViewModel.ShowCrash, Mode=OneWay, FallbackValue=False}" Message="{x:Bind ViewModel.Game.Status, Mode=OneWay}">
             <InfoBar.ActionButton>
-                <Button x:Uid="Instance_CopyLogButton" Click="CopyLog_Click" />
+                <Button Click="CopyLog_Click" x:Uid="Instance_CopyLogA11y">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <local:CopyIcon x:Name="CopyLogIcon" FontSize="12" />
+                        <TextBlock x:Uid="Instance_CopyLog" />
+                    </StackPanel>
+                </Button>
             </InfoBar.ActionButton>
         </InfoBar>
         <!-- Why it crashed (what the analyzer recognised), and ways to get help. -->

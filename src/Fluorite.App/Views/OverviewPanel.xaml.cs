@@ -75,6 +75,6 @@ public sealed partial class OverviewPanel : UserControl
         var dp = new DataPackage();
         dp.SetText(folder);
         Clipboard.SetContent(dp);
-        CopiedFeedback.Show(sender);
+        CopiedFeedback.Show(sender as FrameworkElement, CopyFolderIcon);
     }
 }

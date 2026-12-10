@@ -21,9 +21,9 @@
         </StackPanel>
 
         <StackPanel Orientation="Horizontal" Spacing="8" Visibility="{x:Bind local:Bind.Visible(ViewModel.HasLog), Mode=OneWay, FallbackValue=Collapsed}">
-            <Button Click="CopyLog_Click" x:Uid="Instance_CopyLogA11y">
+            <Button x:Name="CopyLogButton" Click="CopyLog_Click" x:Uid="Instance_CopyLogA11y">
                 <StackPanel Orientation="Horizontal" Spacing="6">
-                    <FontIcon Glyph="&#xE8C8;" FontSize="12" />
+                    <local:CopyIcon x:Name="CopyLogIcon" FontSize="12" />
                     <TextBlock x:Uid="Instance_CopyLog" />
                 </StackPanel>
             </Button>

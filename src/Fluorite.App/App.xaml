@@ -66,6 +66,11 @@
                 <Setter Property="CornerRadius" Value="4" />
             </Style>
 
+            <!-- Copy confirmation checkmark: a ThemeResource setter so it follows Light, Dark and High Contrast live. -->
+            <Style x:Key="CopySuccessIconStyle" TargetType="FontIcon">
+                <Setter Property="Foreground" Value="{ThemeResource SystemFillColorSuccessBrush}" />
+            </Style>
+
             <!-- WinUI 3 doesn't apply the modern (rounded) dialog style to ContentDialogs by default. -->
             <Style TargetType="ContentDialog" BasedOn="{StaticResource DefaultContentDialogStyle}" />
 

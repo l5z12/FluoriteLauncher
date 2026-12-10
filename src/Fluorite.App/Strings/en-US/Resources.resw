@@ -443,7 +443,6 @@
   <data name="Shortcut_Created" xml:space="preserve"><value>Created a desktop shortcut for "{0}".</value></data>
   <!-- Instance -->
   <data name="Instance_CrashBar.Title" xml:space="preserve"><value>The game stopped unexpectedly</value></data>
-  <data name="Instance_CopyLogButton.Content" xml:space="preserve"><value>Copy log</value></data>
   <data name="Instance_Account.Header" xml:space="preserve"><value>Account</value></data>
   <data name="Instance_CreateShortcut.Content" xml:space="preserve"><value>Create desktop shortcut</value></data>
   <data name="Account_UseSelected" xml:space="preserve"><value>Use the selected account</value></data>
