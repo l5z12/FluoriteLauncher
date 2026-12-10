@@ -63,8 +63,11 @@ public static class FileLogTailer
         }
     }
 
-    /// <summary>Reads all lines from a completed output file (shared read, UTF-8).</summary>
-    public static IReadOnlyList<string> ReadAllLines(string path)
+    /// <summary>
+    /// Reads all lines from a completed output file (shared read, UTF-8). If the file exceeds <paramref name="maxBytes"/>,
+    /// keeps the trailing slice (starting after the first newline so no partial line is emitted).
+    /// </summary>
+    public static IReadOnlyList<string> ReadAllLines(string path, long maxBytes = 32 * 1024 * 1024)
     {
         var lines = new List<string>();
         if (!File.Exists(path))
@@ -72,12 +75,28 @@ public static class FileLogTailer
         try
         {
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, ReadBufferSize, FileOptions.SequentialScan);
+            var skipFirstPartial = false;
+            if (maxBytes > 0 && stream.Length > maxBytes)
+            {
+                stream.Seek(-maxBytes, SeekOrigin.End);
+                skipFirstPartial = true;
+            }
             var buffer = new byte[ReadBufferSize];
             using var pending = new MemoryStream();
             int read;
             while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
-                ProcessChunk(buffer.AsSpan(0, read), pending, lines.Add);
-            if (pending.Length > 0)
+            {
+                ProcessChunk(buffer.AsSpan(0, read), pending, line =>
+                {
+                    if (skipFirstPartial)
+                    {
+                        skipFirstPartial = false;
+                        return;
+                    }
+                    lines.Add(line);
+                });
+            }
+            if (pending.Length > 0 && !skipFirstPartial)
                 EmitPending(pending, lines.Add);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

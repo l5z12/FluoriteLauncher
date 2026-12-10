@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
-using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Fluorite.App.Services;
@@ -206,18 +205,5 @@ public sealed partial class SessionViewModel : ObservableObject
     }
 
     /// <summary>Log lines as text: <c>[time] [thread/LEVEL] message</c>, then any stack trace.</summary>
-    public static string FormatLog(IEnumerable<Core.Logging.GameLogEntry> entries)
-    {
-        var sb = new StringBuilder();
-        foreach (var e in entries)
-        {
-            sb.Append('[').Append(e.Timestamp.ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture)).Append("] ");
-            if (e.Thread is not null)
-                sb.Append('[').Append(e.Thread).Append('/').Append(e.Level.ToString().ToUpperInvariant()).Append("] ");
-            sb.AppendLine(e.Message);
-            if (e.Throwable is not null)
-                sb.AppendLine(e.Throwable);
-        }
-        return sb.ToString();
-    }
+    public static string FormatLog(IEnumerable<Core.Logging.GameLogEntry> entries) => Core.Logging.GameLogFormatter.Format(entries);
 }

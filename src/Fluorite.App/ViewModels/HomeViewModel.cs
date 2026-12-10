@@ -39,6 +39,14 @@ public sealed partial class HomeViewModel(
     InstanceRegistry layout, VersionRepository versions, AccountService accounts, GameRunner runner, MojangNewsClient news, SettingsService settings,
     ILogger<HomeViewModel> logger) : ObservableObject
 {
+    private bool _sessionsHooked;
+
+    private void OnSessionsRestored(object? sender, EventArgs e)
+    {
+        foreach (var item in Recent)
+            item.IsRunning = runner.Find(item.Instance) is not null;
+    }
+
     public ObservableCollection<InstanceItem> Recent { get; } = [];
     public ObservableCollection<NewsCard> PatchNotes { get; } = [];
     public ObservableCollection<NewsCard> News { get; } = [];
@@ -220,6 +228,11 @@ public sealed partial class HomeViewModel(
             Recent.Clear();
             foreach (var item in recent)
                 Recent.Add(item);
+            if (!_sessionsHooked)
+            {
+                runner.SessionsRestored += OnSessionsRestored;
+                _sessionsHooked = true;
+            }
             HasRecent = Recent.Count > 0;
             ShowNoInstances = !HasRecent;
         }

@@ -265,7 +265,12 @@ public sealed partial class SettingsViewModel : ObservableObject
     partial void OnOpenGameLogInIndexChanged(int value) => Persist(s => s.OpenGameLogIn = (Core.Settings.GameLogPlace)Math.Clamp(value, 0, 1));
     partial void OnShowLogOnLaunchChanged(bool value) => Persist(s => s.ShowLogOnLaunch = value);
     partial void OnCloseLogWindowOnExitChanged(bool value) => Persist(s => s.CloseLogWindowOnExit = value);
-    partial void OnRememberSessionsChanged(bool value) => Persist(s => s.RememberSessions = value);
+    partial void OnRememberSessionsChanged(bool value)
+    {
+        Persist(s => s.RememberSessions = value);
+        if (!_loading && !value)
+            App.Get<GameRunner>().CleanupOnOptOut();
+    }
     partial void OnReattachRunningGamesChanged(bool value) => Persist(s => s.ReattachRunningGames = value);
     partial void OnRememberFinishedSessionsChanged(bool value) => Persist(s => s.RememberFinishedSessions = value);
     partial void OnRestoreSessionWindowsChanged(bool value) => Persist(s => s.RestoreSessionWindows = value);

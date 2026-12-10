@@ -85,10 +85,11 @@ public partial class App : Application
         var current = AppInstance.GetCurrent();
         current.Activated += OnRedirectedActivation;
 
-        await runner.RestoreAsync();
-
+        // Show the main window before restoring sessions so a slow external/network root never stalls startup.
         var activation = current.GetActivatedEventArgs();
         await ShowMainWindowAsync(Window, plainLaunch: activation.Kind == ExtendedActivationKind.Launch);
+        await runner.RestoreAsync();
+
         if (activation.Kind == ExtendedActivationKind.AppNotification && activation.Data is AppNotificationActivatedEventArgs toast)
             notifications.HandleArguments(toast.Arguments);
         else if (activation.Kind == ExtendedActivationKind.Launch)

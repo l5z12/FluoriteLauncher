@@ -44,6 +44,9 @@ public interface IGameProcessLauncher
     /// exited, cannot be opened, or its creation time does not match (PID reused).
     /// </summary>
     IGameProcess? TryAttach(int pid, long expectedCreationTimeUtcTicks, string? stdOutPath, string? stdErrPath) => null;
+
+    /// <summary>Checks whether a previously launched process is still alive with the same creation timestamp.</summary>
+    bool IsProcessRunning(int pid, long expectedCreationTimeUtcTicks) => false;
 }
 
 /// <summary>

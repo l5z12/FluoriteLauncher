@@ -740,7 +740,12 @@ public sealed partial class MainWindow : Window
     private void SaveOpenSessions()
     {
         var s = _settings.Current;
-        if (!s.RememberSessions || !s.RestoreSessionWindows)
+        if (!s.RememberSessions)
+        {
+            _runner.CleanupOnOptOut();
+            return;
+        }
+        if (!s.RestoreSessionWindows)
         {
             _runner.Sessions.ClearUiState();
             return;
@@ -764,13 +769,17 @@ public sealed partial class MainWindow : Window
     /// <summary>Reopens session windows and/or the session page from the previous run when configured.</summary>
     public void RestoreOpenSessions(bool restorePage)
     {
-        var state = _runner.Sessions.LoadUiState();
-        _runner.Sessions.ClearUiState();
         var s = _settings.Current;
-        if (state is null || !s.RememberSessions || !s.RestoreSessionWindows)
+        if (!s.RememberSessions || !s.RestoreSessionWindows)
+        {
+            _runner.Sessions.ClearUiState();
+            return;
+        }
+        var state = _runner.Sessions.LoadUiState();
+        if (state is null)
             return;
 
-        foreach (var id in state.OpenWindowSessionIds)
+        foreach (var id in state.OpenWindowSessionIds ?? [])
         {
             if (_runner.Games.FirstOrDefault(g => g.Id == id) is not { } game)
                 continue;
@@ -787,6 +796,9 @@ public sealed partial class MainWindow : Window
             ContentFrame.BackStack.Clear();
             BackButton.IsEnabled = CanGoBack;
         }
+
+        // Clear only after all windows and the active page have been restored.
+        _runner.Sessions.ClearUiState();
     }
 
     /// <summary>

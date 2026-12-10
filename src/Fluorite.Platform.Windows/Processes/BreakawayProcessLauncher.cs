@@ -137,6 +137,18 @@ public sealed class BreakawayProcessLauncher : IGameProcessLauncher
         return new FileBackedGameProcess(pid, expectedCreationTimeUtcTicks, handle, job: null, stdOutPath, stdErrPath);
     }
 
+    public bool IsProcessRunning(int pid, long expectedCreationTimeUtcTicks)
+    {
+        if (pid <= 0)
+            return false;
+        using var handle = OpenProcess(SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+        if (handle.IsInvalid)
+            return false;
+        return WaitForSingleObject(handle, 0) == WAIT_TIMEOUT
+            && GetProcessTimes(handle, out var creation, out _, out _, out _)
+            && creation.ToTicks() == expectedCreationTimeUtcTicks;
+    }
+
     private static SafeFileHandle OpenInheritableOutputFile(string path)
     {
         if (Path.GetDirectoryName(path) is { Length: > 0 } dir)

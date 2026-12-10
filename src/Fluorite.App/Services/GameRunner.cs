@@ -71,6 +71,12 @@ public sealed partial class RunningGame : ProgressItem
     /// <summary>Launched with file-backed output and persisted so a restarted launcher can pick it back up.</summary>
     internal bool CanReattach { get; set; }
 
+    /// <summary>Removed from the list by the user (Clear finished / Remove): pending persistence must not recreate it.</summary>
+    internal volatile bool IsRemoved;
+
+    /// <summary>Whether this session's play time and launch count were successfully recorded to instance stats.</summary>
+    internal bool StatsRecorded { get; set; }
+
     /// <summary>Java @argfile path to clean up once the process exits (even after a reattach).</summary>
     internal string? ArgumentFile { get; set; }
 
@@ -204,7 +210,7 @@ internal sealed class LogArchive
     public string ToText()
     {
         lock (_lock)
-            return ViewModels.SessionViewModel.FormatLog(_entries);
+            return GameLogFormatter.Format(_entries);
     }
 }
 
@@ -316,6 +322,7 @@ public sealed class GameRunner(
     {
         foreach (var g in Games.Where(g => !g.IsActive).ToList())
         {
+            g.IsRemoved = true;
             Games.Remove(g);
             sessions.DeleteSession(g.Id);
         }
@@ -326,16 +333,46 @@ public sealed class GameRunner(
     /// <summary>Takes one finished session off the list (Clear finished, for just it); a running one stays.</summary>
     public void Remove(RunningGame game)
     {
-        if (!game.IsActive && Games.Remove(game))
+        if (!game.IsActive)
         {
-            sessions.DeleteSession(game.Id);
-            ActivityChanged?.Invoke(this, EventArgs.Empty);
+            game.IsRemoved = true;
+            if (Games.Remove(game))
+            {
+                sessions.DeleteSession(game.Id);
+                ActivityChanged?.Invoke(this, EventArgs.Empty);
+            }
         }
     }
 
     /// <summary>
+    /// Cleans up UI state and any finished or already-exited session files when the user disables session remembering
+    /// (live processes are left untouched so their open handles aren't disturbed).
+    /// </summary>
+    public void CleanupOnOptOut()
+    {
+        sessions.ClearUiState();
+        _ = Task.Run(() =>
+        {
+            sessions.ClearFinished();
+            foreach (var record in sessions.LoadAllRecords())
+            {
+                if (record.IsRunning && !IsRecordAlive(record))
+                {
+                    CleanupArgFile(record.ArgumentFile);
+                    sessions.DeleteSession(record.Id);
+                }
+            }
+        });
+    }
+
+    private bool IsRecordAlive(SessionRecord record) =>
+        record.ProcessId is { } pid
+        && record.ProcessCreationTimeTicks is { } creationTicks
+        && processLauncher.IsProcessRunning(pid, creationTicks);
+
+    /// <summary>
     /// Restores persisted running games (reattaching to live JVM processes) and finished session history according to
-    /// the user's session settings. Safe to call once at startup on the UI thread.
+    /// the user's session settings. Safe to call once at startup on the UI thread; storage errors never escape.
     /// </summary>
     public async Task RestoreAsync()
     {
@@ -343,118 +380,192 @@ public sealed class GameRunner(
             return;
         _restored = true;
 
-        var s = settings.Current;
-        if (!s.RememberSessions)
-        {
-            sessions.ClearUiState();
-            return;
-        }
-
-        await Task.Run(() => sessions.Prune(s.SessionHistoryLimit, s.SessionRetentionDays, DateTimeOffset.UtcNow));
-
-        var records = await Task.Run(sessions.LoadAllRecords);
-        if (records.Count == 0)
-            return;
-
-        IReadOnlyList<GameInstance> instances;
         try
         {
-            instances = await registry.GetInstancesAsync();
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return;
-        }
-
-        IReadOnlyList<Account> accountList = [];
-        try
-        {
-            accountList = await accounts.GetAccountsAsync();
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException)
-        {
-        }
-
-        var byDir = new Dictionary<string, GameInstance>(StringComparer.OrdinalIgnoreCase);
-        var byId = new Dictionary<string, GameInstance>(StringComparer.OrdinalIgnoreCase);
-        foreach (var inst in instances)
-        {
-            byDir[FolderKey(inst.Directory)] = inst;
-            byId[inst.Id] = inst;
-        }
-
-        var anyRestored = false;
-        var anyFinalized = false;
-
-        foreach (var record in records)
-        {
-            if (!byDir.TryGetValue(FolderKey(record.InstanceDirectory), out var instance)
-                && !byId.TryGetValue(record.InstanceId, out instance))
+            var s = settings.Current;
+            if (!s.RememberSessions)
             {
-                CleanupArgFile(record.ArgumentFile);
-                if (!record.IsRunning)
-                    sessions.DeleteSession(record.Id);
-                continue;
+                CleanupOnOptOut();
+                return;
             }
 
-            if (record.IsRunning)
-            {
-                IGameProcess? attached = null;
-                if (s.ReattachRunningGames && record.ProcessId is { } pid && record.ProcessCreationTimeTicks is { } creationTicks)
-                    attached = processLauncher.TryAttach(pid, creationTicks, sessions.StdOutPath(record.Id), sessions.StdErrPath(record.Id));
+            await Task.Run(() => sessions.Prune(s.SessionHistoryLimit, s.SessionRetentionDays, DateTimeOffset.UtcNow));
 
-                if (attached is not null)
+            var records = await Task.Run(sessions.LoadAllRecords);
+            if (records.Count == 0)
+                return;
+
+            IReadOnlyList<GameInstance> instances;
+            try
+            {
+                instances = await registry.GetInstancesAsync();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return;
+            }
+
+            IReadOnlyList<Account> accountList = [];
+            try
+            {
+                accountList = await accounts.GetAccountsAsync();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException)
+            {
+            }
+
+            var byDir = new Dictionary<string, GameInstance>(StringComparer.OrdinalIgnoreCase);
+            var byId = new Dictionary<string, GameInstance>(StringComparer.OrdinalIgnoreCase);
+            foreach (var inst in instances)
+            {
+                byDir[FolderKey(inst.Directory)] = inst;
+                byId[inst.Id] = inst;
+            }
+
+            var anyRestored = false;
+            var endedWhileClosed = new List<(GameInstance Instance, SessionRecord Record, DateTimeOffset StartedAt, DateTimeOffset EndedAt)>();
+
+            foreach (var record in records)
+            {
+                if (!byDir.TryGetValue(FolderKey(record.InstanceDirectory), out var instance)
+                    && !byId.TryGetValue(record.InstanceId, out instance))
                 {
-                    var game = CreateRestoredGame(instance, record, isRunning: true);
-                    game.Process = attached;
-                    game.CanReattach = true;
-                    game.Status = Loc.Get("Launch_Running");
-                    AddAccountSecrets(game, accountList);
-                    var localEntries = await Task.Run(() => sessions.ReadLocalEntries(record.Id));
-                    if (localEntries.Count > 0)
+                    // Remove finished or already-exited records for deleted/moved instances so they don't linger forever.
+                    if (!record.IsRunning || !IsRecordAlive(record))
                     {
-                        game.Archive.AddRange(localEntries);
-                        foreach (var e in localEntries)
-                            game.Log.Add(e);
+                        CleanupArgFile(record.ArgumentFile);
+                        sessions.DeleteSession(record.Id);
                     }
-                    game.PropertyChanged += (_, _) => ActivityChanged?.Invoke(this, EventArgs.Empty);
-                    Games.Add(game);
-                    Count(game, record.StartedAt ?? DateTimeOffset.UtcNow);
-                    anyRestored = true;
-                    _ = FollowReattachedAsync(game, attached);
                     continue;
                 }
 
-                // Exited while Fluorite was closed (or ReattachRunningGames is disabled).
-                CleanupArgFile(record.ArgumentFile);
-                anyFinalized = true;
-                var finalized = await FinalizeEndedWhileClosedAsync(instance, record, accountList, s.RememberFinishedSessions);
-                if (finalized is not null)
+                if (record.IsRunning)
                 {
-                    finalized.PropertyChanged += (_, _) => ActivityChanged?.Invoke(this, EventArgs.Empty);
-                    Games.Add(finalized);
+                    if (!s.ReattachRunningGames)
+                    {
+                        // Reattach is turned off: do NOT finalize or delete logs while the process is still alive.
+                        if (IsRecordAlive(record))
+                            continue;
+                    }
+                    else if (record.ProcessId is { } pid && record.ProcessCreationTimeTicks is { } creationTicks
+                             && processLauncher.TryAttach(pid, creationTicks, sessions.StdOutPath(record.Id), sessions.StdErrPath(record.Id)) is { } attached)
+                    {
+                        var game = CreateRestoredGame(instance, record, isRunning: true);
+                        game.Process = attached;
+                        game.CanReattach = true;
+                        game.Status = Loc.Get("Launch_Running");
+                        AddAccountSecrets(game, accountList);
+                        var localEntries = await Task.Run(() => sessions.ReadLocalEntries(record.Id));
+                        if (localEntries.Count > 0)
+                        {
+                            game.Archive.AddRange(localEntries);
+                            foreach (var e in localEntries)
+                                game.Log.Add(e);
+                        }
+                        game.PropertyChanged += (_, _) => ActivityChanged?.Invoke(this, EventArgs.Empty);
+                        Games.Add(game);
+                        Count(game, record.StartedAt ?? DateTimeOffset.UtcNow);
+                        anyRestored = true;
+                        _ = FollowReattachedAsync(game, attached);
+                        continue;
+                    }
+
+                    // The process exited while Fluorite was closed.
+                    CleanupArgFile(record.ArgumentFile);
+                    var (startedAt, endedAt) = EstimateClosedSessionWindow(instance, record);
+                    endedWhileClosed.Add((instance, record, startedAt, endedAt));
+                }
+                else if (s.RememberFinishedSessions)
+                {
+                    var game = CreateRestoredGame(instance, record, isRunning: false);
+                    AddAccountSecrets(game, accountList);
+                    var sessionId = record.Id;
+                    game.SetLazyLog(() => sessions.ReadEntries(sessionId), sessions.HasEntries(sessionId));
+                    game.PropertyChanged += (_, _) => ActivityChanged?.Invoke(this, EventArgs.Empty);
+                    Games.Add(game);
                     anyRestored = true;
                 }
             }
-            else if (s.RememberFinishedSessions)
+
+            if (endedWhileClosed.Count > 0)
             {
-                var game = CreateRestoredGame(instance, record, isRunning: false);
-                AddAccountSecrets(game, accountList);
-                var sessionId = record.Id;
-                game.SetLazyLog(() => sessions.ReadEntries(sessionId), sessions.HasEntries(sessionId));
-                game.PropertyChanged += (_, _) => ActivityChanged?.Invoke(this, EventArgs.Empty);
-                Games.Add(game);
-                anyRestored = true;
+                await RecordEndedWhileClosedStatsAsync(endedWhileClosed);
+                foreach (var (instance, record, startedAt, endedAt) in endedWhileClosed)
+                {
+                    var finalized = await FinalizeEndedWhileClosedAsync(instance, record, startedAt, endedAt, accountList, s.RememberFinishedSessions);
+                    if (finalized is not null)
+                    {
+                        finalized.PropertyChanged += (_, _) => ActivityChanged?.Invoke(this, EventArgs.Empty);
+                        Games.Add(finalized);
+                        anyRestored = true;
+                    }
+                }
+            }
+
+            if (anyRestored)
+            {
+                ActivityChanged?.Invoke(this, EventArgs.Empty);
+                SessionsRestored?.Invoke(this, EventArgs.Empty);
             }
         }
-
-        if (anyFinalized)
-            await Task.Run(() => sessions.Prune(s.SessionHistoryLimit, s.SessionRetentionDays, DateTimeOffset.UtcNow));
-
-        if (anyRestored)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
-            ActivityChanged?.Invoke(this, EventArgs.Empty);
-            SessionsRestored?.Invoke(this, EventArgs.Empty);
+            // Session restoration is best-effort and must never block or crash app startup.
+        }
+    }
+
+    private (DateTimeOffset StartedAt, DateTimeOffset EndedAt) EstimateClosedSessionWindow(GameInstance instance, SessionRecord record)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var startedAt = record.StartedAt ?? now;
+        var candidate = sessions.LatestRawLogWriteUtc(record.Id) ?? startedAt;
+        // When no other game shared the folder, Minecraft's own latest.log write time captures clean shutdowns too.
+        if (!record.SharedFolder)
+        {
+            try
+            {
+                var latestLog = Path.Combine(instance.GameDirectory, "logs", "latest.log");
+                if (File.Exists(latestLog))
+                {
+                    var latestWrite = new DateTimeOffset(File.GetLastWriteTimeUtc(latestLog), TimeSpan.Zero);
+                    if (latestWrite > candidate && latestWrite <= now)
+                        candidate = latestWrite;
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+            }
+        }
+        var endedAt = candidate < startedAt ? startedAt : candidate > now ? now : candidate;
+        return (startedAt, endedAt);
+    }
+
+    /// <summary>
+    /// Records play time and launch count once per instance for sessions that ended while Fluorite was closed, using the
+    /// union of overlapping session intervals so side-by-side copies are never double-counted.
+    /// </summary>
+    private async Task RecordEndedWhileClosedStatsAsync(List<(GameInstance Instance, SessionRecord Record, DateTimeOffset StartedAt, DateTimeOffset EndedAt)> ended)
+    {
+        foreach (var group in ended.Where(e => !e.Record.StatsRecorded).GroupBy(e => FolderKey(e.Instance.Directory), StringComparer.OrdinalIgnoreCase))
+        {
+            var items = group.ToList();
+            var instance = items[0].Instance;
+            var unionPlayed = Occupancy.UnionDuration(items.Select(i => (i.StartedAt, i.EndedAt)));
+            var lastSession = items.MaxBy(i => i.EndedAt);
+            var lastDuration = lastSession.EndedAt - lastSession.StartedAt;
+            if (unionPlayed <= TimeSpan.Zero)
+                continue;
+
+            var recorded = await RecordStatsAsync(instance, lastDuration, unionPlayed, launchIncrement: items.Count);
+            if (recorded)
+            {
+                foreach (var item in items)
+                {
+                    item.Record.StatsRecorded = true;
+                    // Save immediately so a crash during log rebuild cannot double-count these stats on next start.
+                    await Task.Run(() => sessions.SaveRecord(item.Record));
+                }
+            }
         }
     }
 
@@ -475,6 +586,7 @@ public sealed class GameRunner(
             ExitCode = record.ExitCode,
             PlayTime = record.PlayTime,
             Diagnosis = record.Diagnosis,
+            StatsRecorded = record.StatsRecorded,
             ArgumentFile = record.ArgumentFile,
             VersionId = record.VersionId,
             JavaMajor = record.JavaMajor,
@@ -512,19 +624,11 @@ public sealed class GameRunner(
         _ => Loc.Get("Launch_Cancelled"),
     };
 
-    private async Task<RunningGame?> FinalizeEndedWhileClosedAsync(GameInstance instance, SessionRecord record, IReadOnlyList<Account> accountList, bool keepFinished)
+    private async Task<RunningGame?> FinalizeEndedWhileClosedAsync(
+        GameInstance instance, SessionRecord record, DateTimeOffset startedAt, DateTimeOffset endedAt,
+        IReadOnlyList<Account> accountList, bool keepFinished)
     {
-        var now = DateTimeOffset.UtcNow;
-        var startedAt = record.StartedAt ?? now;
-        var rawEnd = sessions.LatestRawLogWriteUtc(record.Id) ?? startedAt;
-        var endedAt = rawEnd < startedAt ? startedAt : rawEnd > now ? now : rawEnd;
         var playTime = endedAt - startedAt;
-
-        if (!record.StatsRecorded && playTime > TimeSpan.Zero)
-        {
-            await RecordStatsAsync(instance, playTime, playTime);
-            record.StatsRecorded = true;
-        }
 
         if (!keepFinished)
         {
@@ -536,11 +640,24 @@ public sealed class GameRunner(
         if (record.AccountId is { } aid && accountList.FirstOrDefault(a => a.Id == aid)?.LoginName is { } login)
             secrets.Add(login);
 
-        var (entries, diagnosis) = await Task.Run(() =>
+        var s = settings.Current;
+        var (hasEntries, diagnosis) = await Task.Run(() =>
         {
-            var rebuilt = RebuildRawLog(record.Id);
-            var redacted = RedactEntries(rebuilt, secrets);
-            var text = ViewModels.SessionViewModel.FormatLog(redacted);
+            // If finalization was interrupted after saving entries and deleting raw logs, preserve the saved entries.
+            List<GameLogEntry>? entriesToSave = null;
+            List<GameLogEntry> logEntries;
+            if (!sessions.HasRawLogs(record.Id) && sessions.HasEntries(record.Id))
+            {
+                logEntries = sessions.ReadEntries(record.Id);
+            }
+            else
+            {
+                var rebuilt = RebuildRawLog(record.Id);
+                logEntries = RedactEntries(rebuilt, secrets);
+                entriesToSave = logEntries;
+            }
+
+            var text = GameLogFormatter.Format(logEntries);
             CrashAnalysis? diag = null;
             try
             {
@@ -563,26 +680,25 @@ public sealed class GameRunner(
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
             {
             }
-            sessions.SaveEntries(record.Id, redacted);
-            sessions.DeleteRawLogs(record.Id);
-            return (redacted, diag);
-        });
 
-        record.State = diagnosis is not null ? SessionState.Crashed : SessionState.Exited;
-        record.EndedAt = endedAt;
-        record.PlayTime = playTime;
-        record.ExitCode = diagnosis is not null ? -1 : 0;
-        record.Diagnosis = diagnosis;
-        record.ProcessId = null;
-        record.ProcessCreationTimeTicks = null;
-        record.ArgumentFile = null;
-        record.StatusText = diagnosis is not null ? Loc.Get("Session_StateCrashed") : Loc.Get("Launch_Exited");
-        await Task.Run(() => sessions.SaveRecord(record));
+            record.State = diag is not null ? SessionState.Crashed : SessionState.Exited;
+            record.EndedAt = endedAt;
+            record.PlayTime = playTime;
+            record.ExitCode = diag is not null ? -1 : 0;
+            record.Diagnosis = diag;
+            record.ProcessId = null;
+            record.ProcessCreationTimeTicks = null;
+            record.ArgumentFile = null;
+            record.StatusText = diag is not null ? Loc.Get("Session_StateCrashed") : Loc.Get("Launch_Exited");
+
+            sessions.CommitFinished(record, entriesToSave, s.SessionHistoryLimit, s.SessionRetentionDays, DateTimeOffset.UtcNow);
+            return (logEntries.Count > 0, diag);
+        });
 
         var game = CreateRestoredGame(instance, record, isRunning: false);
         AddAccountSecrets(game, accountList);
         var sessionId = record.Id;
-        game.SetLazyLog(() => sessions.ReadEntries(sessionId), entries.Count > 0);
+        game.SetLazyLog(() => sessions.ReadEntries(sessionId), hasEntries);
         return game;
     }
 
@@ -592,7 +708,8 @@ public sealed class GameRunner(
         var fallbackTime = sessions.LatestRawLogWriteUtc(id)?.ToLocalTime() ?? DateTimeOffset.Now;
         ParseFileInto(sessions.StdOutPath(id), isError: false, fallbackTime, entries);
         ParseFileInto(sessions.StdErrPath(id), isError: true, fallbackTime, entries);
-        return entries;
+        // Stable-sort by parsed event timestamp so interleaved log4j stdout, stderr, and local lines align chronologically.
+        return entries.OrderBy(e => e.Timestamp).ToList();
     }
 
     private static void ParseFileInto(string path, bool isError, DateTimeOffset fallbackTime, List<GameLogEntry> destination)
@@ -635,8 +752,8 @@ public sealed class GameRunner(
             game.Status = game.StoppedByUser ? Loc.Get("Launch_Stopped")
                 : exitCode == 0 ? Loc.Get("Launch_Exited")
                 : Loc.Format("Launch_Crashed", exitCode);
-            await RecordStatsAsync(game.Instance, game.PlayTime, played);
-            await PersistFinishedAsync(game, statsRecorded: true);
+            game.StatsRecorded = await RecordStatsAsync(game.Instance, game.PlayTime, played);
+            await PersistFinishedAsync(game);
             if (settings.Current.AutoBackupWorlds)
             {
                 if (backUpSince is { } since)
@@ -658,10 +775,20 @@ public sealed class GameRunner(
         }
     }
 
-    private static void CleanupArgFile(string? path)
+    private void CleanupArgFile(string? path)
     {
-        if (!string.IsNullOrWhiteSpace(path))
-            ClasspathStrategy.DeleteArgFile(path);
+        if (ClasspathStrategy.IsOwnedArgFile(path, AllowedArgFileRoots()))
+            ClasspathStrategy.DeleteArgFile(path!);
+    }
+
+    private IEnumerable<string> AllowedArgFileRoots()
+    {
+        yield return AppPaths.DataRoot;
+        foreach (var root in settings.Current.ExternalRoots)
+        {
+            if (!string.IsNullOrWhiteSpace(root.Path))
+                yield return root.Path;
+        }
     }
 
     /// <summary>Combined progress for the taskbar button.</summary>
@@ -741,7 +868,6 @@ public sealed class GameRunner(
             game.JavaDescription = launched.Prepared.Java.ToString();
             game.RequiredJavaMajor = launched.Prepared.Version.JavaVersion?.MajorVersion;
             game.RedactedLaunchCommand = launched.Prepared.Command.ToDisplayString(game.Secrets);
-            game.CanReattach = persistRunning && launched.Process.CreationTimeUtcTicks is not null;
             // Its files are in place and its Java has them open: a copy waiting may prepare now.
             gate.Release();
             preparing = false;
@@ -759,8 +885,9 @@ public sealed class GameRunner(
             Count(game, sessionStart);
             counted = true;
             // Persist before raising GameStarted so "Close launcher on game start" has the session on disk before exiting.
-            if (game.CanReattach)
-                PersistRunning(game);
+            // Only mark CanReattach when the manifest actually wrote successfully.
+            if (persistRunning && launched.Process.CreationTimeUtcTicks is not null)
+                game.CanReattach = PersistRunning(game);
             GameStarted?.Invoke(this, game);
 
             await PumpAsync(game, launched.Process);
@@ -784,8 +911,8 @@ public sealed class GameRunner(
             game.Status = game.StoppedByUser ? Loc.Get("Launch_Stopped")
                 : exitCode == 0 ? Loc.Get("Launch_Exited")
                 : Loc.Format("Launch_Crashed", exitCode);
-            await RecordStatsAsync(game.Instance, started.Elapsed, played);
-            await PersistFinishedAsync(game, statsRecorded: true);
+            game.StatsRecorded = await RecordStatsAsync(game.Instance, started.Elapsed, played);
+            await PersistFinishedAsync(game);
             if (settings.Current.AutoBackupWorlds)
             {
                 // In the background: the window, toast and tray react to the exit without waiting for big worlds to
@@ -801,7 +928,7 @@ public sealed class GameRunner(
             // Stopped, or a sign-in Windows asked for was cancelled: not a failure.
             game.EndedAt = DateTimeOffset.UtcNow;
             game.Status = Loc.Get("Launch_Cancelled");
-            await PersistFinishedAsync(game, statsRecorded: false);
+            await PersistFinishedAsync(game);
         }
         catch (Exception ex)
         {
@@ -811,7 +938,7 @@ public sealed class GameRunner(
             game.LaunchFailed = true;
             game.ExitCode = -1;
             AppendLocal(game, GameLogLevel.Error, ex.ToString());
-            await PersistFinishedAsync(game, statsRecorded: false);
+            await PersistFinishedAsync(game);
         }
         finally
         {
@@ -1184,8 +1311,8 @@ public sealed class GameRunner(
         finally
         {
             game.Status = finalStatus;
-            if (settings.Current.RememberSessions && settings.Current.RememberFinishedSessions)
-                await PersistFinishedAsync(game, statsRecorded: true);
+            if (!game.IsRemoved && settings.Current.RememberSessions && settings.Current.RememberFinishedSessions)
+                await PersistFinishedAsync(game);
         }
     }
 
@@ -1198,12 +1325,12 @@ public sealed class GameRunner(
         _ui.TryEnqueue(() => game.Log.Add(entry));
     }
 
-    private void PersistRunning(RunningGame game) => sessions.SaveRecord(ToRecord(game, SessionState.Running, statsRecorded: false));
+    private bool PersistRunning(RunningGame game) => sessions.SaveRecord(ToRecord(game, SessionState.Running));
 
-    private async Task PersistFinishedAsync(RunningGame game, bool statsRecorded)
+    private async Task PersistFinishedAsync(RunningGame game)
     {
         var s = settings.Current;
-        if (!s.RememberSessions || !s.RememberFinishedSessions)
+        if (game.IsRemoved || !s.RememberSessions || !s.RememberFinishedSessions)
         {
             await Task.Run(() => sessions.DeleteSession(game.Id));
             return;
@@ -1216,20 +1343,17 @@ public sealed class GameRunner(
             { ExitCode: not null } => SessionState.Exited,
             _ => SessionState.Cancelled,
         };
-        var record = ToRecord(game, state, statsRecorded);
+        var record = ToRecord(game, state);
         var snapshot = game.Archive.Snapshot();
         var secrets = game.Secrets.ToArray();
         await Task.Run(() =>
         {
             var redacted = RedactEntries(snapshot, secrets);
-            sessions.SaveEntries(game.Id, redacted);
-            sessions.DeleteRawLogs(game.Id);
-            sessions.SaveRecord(record);
-            sessions.Prune(s.SessionHistoryLimit, s.SessionRetentionDays, DateTimeOffset.UtcNow);
+            sessions.CommitFinished(record, redacted, s.SessionHistoryLimit, s.SessionRetentionDays, DateTimeOffset.UtcNow, isCancelled: () => game.IsRemoved);
         });
     }
 
-    private static SessionRecord ToRecord(RunningGame game, SessionState state, bool statsRecorded) => new()
+    private static SessionRecord ToRecord(RunningGame game, SessionState state) => new()
     {
         Id = game.Id,
         Number = game.Number,
@@ -1246,7 +1370,7 @@ public sealed class GameRunner(
         LaunchFailed = game.LaunchFailed,
         PlayTime = game.PlayTime,
         StatusText = game.Status,
-        StatsRecorded = statsRecorded,
+        StatsRecorded = game.StatsRecorded,
         ProcessId = state == SessionState.Running ? game.Process?.Id : null,
         ProcessCreationTimeTicks = state == SessionState.Running ? game.Process?.CreationTimeUtcTicks : null,
         ArgumentFile = state == SessionState.Running ? game.ArgumentFile : null,
@@ -1276,7 +1400,8 @@ public sealed class GameRunner(
 
     /// <param name="session">How long this game ran.</param>
     /// <param name="played">What it adds to the instance's play time: less than <paramref name="session"/> when copies ran side by side.</param>
-    private async Task RecordStatsAsync(GameInstance instance, TimeSpan session, TimeSpan played)
+    /// <returns>True when the updated stats were successfully written.</returns>
+    private async Task<bool> RecordStatsAsync(GameInstance instance, TimeSpan session, TimeSpan played, int launchIncrement = 1)
     {
         // Added to what's on disk, one change at a time: copies launched from different places (Library, the palette, a
         // shortcut) each hold their own snapshot of the instance, and the last to exit would save over the others; so
@@ -1289,13 +1414,15 @@ public sealed class GameRunner(
                 stats.LastPlayed = DateTimeOffset.Now;
                 stats.LastSessionSeconds = (long)session.TotalSeconds;
                 stats.TotalPlaySeconds += (long)played.TotalSeconds;
-                stats.LaunchCount++;
+                stats.LaunchCount += launchIncrement;
             });
             if (!ReferenceEquals(saved, instance))
                 instance.Manifest.Stats = saved.Manifest.Stats; // The one this session was shown with, up to date too.
+            return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
+            return false;
         }
     }
 }

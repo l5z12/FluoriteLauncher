@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using Fluorite.Core.Diagnostics;
 using Fluorite.Core.Json;
+using Fluorite.Core.Launch;
 using Fluorite.Core.Logging;
 using Fluorite.Core.Platform;
 using Fluorite.Core.Sessions;
@@ -241,5 +242,129 @@ public sealed class SessionStoreTests : IDisposable
         Assert.Equal(50, back.SessionHistoryLimit);
         Assert.Equal(30, back.SessionRetentionDays);
         Assert.False(back.RestoreSessionWindows);
+    }
+
+    [Theory]
+    [InlineData("20261210-120000-deadbeef", true)]
+    [InlineData("s_1-abc", true)]
+    [InlineData("", false)]
+    [InlineData("../escape", false)]
+    [InlineData(@"..\escape", false)]
+    [InlineData(@"C:\Windows\System32", false)]
+    [InlineData("foo/bar", false)]
+    [InlineData("has space", false)]
+    public void IsValidSessionId_RejectsTraversalAndInvalidNames(string id, bool expected)
+    {
+        Assert.Equal(expected, SessionStore.IsValidSessionId(id));
+    }
+
+    [Fact]
+    public void LoadAllRecords_IgnoresCraftedIdsAndMismatchedFilenames()
+    {
+        var store = CreateStore();
+        store.EnsureDirectory();
+        var valid = MakeRecord("good-1", SessionState.Exited, DateTimeOffset.UtcNow);
+        store.SaveRecord(valid);
+
+        // Crafted manifest with traversal ID.
+        File.WriteAllText(Path.Combine(store.DirectoryPath, "crafted.json"),
+            """{"id":"../../outside","instanceId":"x","instanceDirectory":"C:\\inst","state":"Exited"}""");
+        // Mismatched stem vs JSON id.
+        File.WriteAllText(Path.Combine(store.DirectoryPath, "stem-a.json"),
+            """{"id":"stem-b","instanceId":"x","instanceDirectory":"C:\\inst","state":"Exited"}""");
+
+        var loaded = store.LoadAllRecords();
+        Assert.Equal("good-1", Assert.Single(loaded).Id);
+        Assert.Throws<ArgumentException>(() => store.RecordPath("../escape"));
+    }
+
+    [Fact]
+    public void IsOwnedArgFile_AllowsOnlyLauncherArgFilesUnderAllowedRoots()
+    {
+        var dataRoot = Path.Combine(_root, "data");
+        var valid = Path.Combine(dataRoot, "versions", "1.21.4", ".fluorite", "launch-args-a1b2c3d4.txt");
+        var wrongFolder = Path.Combine(dataRoot, "versions", "1.21.4", "launch-args-a1b2c3d4.txt");
+        var wrongName = Path.Combine(dataRoot, "versions", "1.21.4", ".fluorite", "settings.json");
+        var outside = Path.Combine(_root, "other", ".fluorite", "launch-args-a1b2c3d4.txt");
+        var traversal = Path.Combine(dataRoot, "..", "other", ".fluorite", "launch-args-a1b2c3d4.txt");
+
+        Assert.True(ClasspathStrategy.IsOwnedArgFile(valid, [dataRoot]));
+        Assert.False(ClasspathStrategy.IsOwnedArgFile(wrongFolder, [dataRoot]));
+        Assert.False(ClasspathStrategy.IsOwnedArgFile(wrongName, [dataRoot]));
+        Assert.False(ClasspathStrategy.IsOwnedArgFile(outside, [dataRoot]));
+        Assert.False(ClasspathStrategy.IsOwnedArgFile(traversal, [dataRoot]));
+    }
+
+    [Fact]
+    public void CommitFinished_CommitsAtomically_AndRespectsCancellation()
+    {
+        var store = CreateStore();
+        var now = DateTimeOffset.UtcNow;
+        var rec = MakeRecord("s1", SessionState.Exited, now.AddMinutes(-5), now);
+        store.EnsureDirectory();
+        File.WriteAllText(store.StdOutPath("s1"), "hello\n");
+        var entry = new GameLogEntry(now, GameLogLevel.Info, "Main", null, "hello", null, false);
+
+        // Cancelled commit (e.g. removed while persisting) deletes session instead of recreating it.
+        Assert.False(store.CommitFinished(rec, [entry], 20, 14, now, isCancelled: () => true));
+        Assert.Empty(store.LoadAllRecords());
+        Assert.False(store.HasEntries("s1"));
+        Assert.False(store.HasRawLogs("s1"));
+
+        // Normal commit saves entries + manifest and cleans up raw logs.
+        File.WriteAllText(store.StdOutPath("s1"), "hello\n");
+        Assert.True(store.CommitFinished(rec, [entry], 20, 14, now));
+        Assert.Single(store.LoadAllRecords());
+        Assert.True(store.HasEntries("s1"));
+        Assert.False(store.HasRawLogs("s1"));
+    }
+
+    [Fact]
+    public void LoadUiState_NormalizesNullWindowList()
+    {
+        var store = CreateStore();
+        store.EnsureDirectory();
+        File.WriteAllText(store.UiStatePath, """{"openWindowSessionIds":null,"activePageSessionId":"s1"}""");
+
+        var loaded = store.LoadUiState();
+        Assert.NotNull(loaded);
+        Assert.NotNull(loaded!.OpenWindowSessionIds);
+        Assert.Empty(loaded.OpenWindowSessionIds);
+        Assert.Equal("s1", loaded.ActivePageSessionId);
+    }
+
+    [Fact]
+    public void OccupancyUnionDuration_MergesOverlappingIntervals()
+    {
+        var t0 = new DateTimeOffset(2026, 12, 10, 10, 0, 0, TimeSpan.Zero);
+        var total = Occupancy.UnionDuration([
+            (t0, t0.AddMinutes(30)),
+            (t0.AddMinutes(10), t0.AddMinutes(50)), // overlaps first -> [0, 50]
+            (t0.AddMinutes(20), t0.AddMinutes(40)), // nested inside -> [0, 50]
+            (t0.AddMinutes(60), t0.AddMinutes(75)), // disjoint -> +15
+        ]);
+        Assert.Equal(TimeSpan.FromMinutes(65), total);
+    }
+
+    [Fact]
+    public void FileLogTailer_ReadAllLines_TruncatesOversizedFileAtLineBoundary()
+    {
+        Directory.CreateDirectory(_root);
+        var path = Path.Combine(_root, "big.log");
+        File.WriteAllText(path, "line1-dropped\nline2-kept\nline3-kept\n");
+
+        var lines = FileLogTailer.ReadAllLines(path, maxBytes: 25);
+        Assert.Equal(["line2-kept", "line3-kept"], lines);
+    }
+
+    [Fact]
+    public void GameLogFormatter_FormatsEntriesWithThreadAndThrowable()
+    {
+        var ts = new DateTimeOffset(2026, 12, 10, 8, 5, 9, TimeSpan.Zero);
+        var text = GameLogFormatter.Format([
+            new GameLogEntry(ts, GameLogLevel.Error, "Render thread", null, "Failed", "java.lang.Error", true),
+        ]);
+        Assert.Contains("[08:05:09] [Render thread/ERROR] Failed", text);
+        Assert.Contains("java.lang.Error", text);
     }
 }
