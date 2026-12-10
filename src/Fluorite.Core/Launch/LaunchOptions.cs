@@ -71,4 +71,8 @@ public sealed record LaunchOptions
 
     /// <summary>Use a Java @argfile when the command line would exceed this many characters.</summary>
     public int ArgFileThreshold { get; init; } = 30_000;
+
+    /// <summary>Optional files the child writes stdout/stderr to directly, enabling reattach after launcher restart.</summary>
+    public string? StdOutPath { get; init; }
+    public string? StdErrPath { get; init; }
 }

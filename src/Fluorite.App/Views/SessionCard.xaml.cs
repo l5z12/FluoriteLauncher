@@ -114,6 +114,7 @@ public sealed partial class SessionCard : UserControl
     {
         if (Game is not { } game)
             return;
+        game.EnsureUiLogLoaded();
         var dp = new DataPackage();
         dp.SetText(SessionViewModel.FormatLog(game.Log));
         Clipboard.SetContent(dp);
@@ -124,7 +125,7 @@ public sealed partial class SessionCard : UserControl
     {
         OpenWindowItem.Visibility = OpensInWindow ? Visibility.Collapsed : Visibility.Visible;
         OpenLauncherItem.Visibility = OpensInWindow ? Visibility.Visible : Visibility.Collapsed;
-        CopyLogItem.Visibility = Game is { Log.Count: > 0 } ? Visibility.Visible : Visibility.Collapsed;
+        CopyLogItem.Visibility = Game is { HasAnyLog: true } ? Visibility.Visible : Visibility.Collapsed;
         StopItem.Visibility = Game?.IsActive == true ? Visibility.Visible : Visibility.Collapsed;
         RemoveItem.Visibility = Game is { IsActive: false } ? Visibility.Visible : Visibility.Collapsed;
     }

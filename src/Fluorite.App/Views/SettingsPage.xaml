@@ -191,6 +191,29 @@
                 <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE89F;" /></toolkit:SettingsCard.HeaderIcon>
                 <ToggleSwitch IsOn="{x:Bind ViewModel.CloseLogWindowOnExit, Mode=TwoWay}" />
             </toolkit:SettingsCard>
+            <toolkit:SettingsExpander x:Uid="Settings_RememberSessions" IsExpanded="False">
+                <toolkit:SettingsExpander.HeaderIcon><FontIcon Glyph="&#xE81C;" /></toolkit:SettingsExpander.HeaderIcon>
+                <ToggleSwitch IsOn="{x:Bind ViewModel.RememberSessions, Mode=TwoWay}" />
+                <toolkit:SettingsExpander.Items>
+                    <toolkit:SettingsCard x:Uid="Settings_ReattachRunningGames" IsEnabled="{x:Bind ViewModel.RememberSessions, Mode=OneWay}">
+                        <ToggleSwitch IsOn="{x:Bind ViewModel.ReattachRunningGames, Mode=TwoWay}" />
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard x:Uid="Settings_RememberFinishedSessions" IsEnabled="{x:Bind ViewModel.RememberSessions, Mode=OneWay}">
+                        <ToggleSwitch IsOn="{x:Bind ViewModel.RememberFinishedSessions, Mode=TwoWay}" />
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard x:Uid="Settings_SessionHistoryLimit" IsEnabled="{x:Bind ViewModel.CanConfigureFinishedSessions, Mode=OneWay}">
+                        <NumberBox x:Uid="Settings_SessionHistoryLimitBox" Width="110" Minimum="1" Maximum="200" SpinButtonPlacementMode="Compact"
+                                   Value="{x:Bind ViewModel.SessionHistoryLimit, Mode=TwoWay}" PlaceholderText="{x:Bind vm:SettingsViewModel.DefaultSessionHistoryLimitText}" />
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard x:Uid="Settings_SessionRetentionDays" IsEnabled="{x:Bind ViewModel.CanConfigureFinishedSessions, Mode=OneWay}">
+                        <NumberBox x:Uid="Settings_SessionRetentionDaysBox" Width="110" Minimum="1" Maximum="365" SpinButtonPlacementMode="Compact"
+                                   Value="{x:Bind ViewModel.SessionRetentionDays, Mode=TwoWay}" PlaceholderText="{x:Bind vm:SettingsViewModel.DefaultSessionRetentionDaysText}" />
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard x:Uid="Settings_RestoreSessionWindows" IsEnabled="{x:Bind ViewModel.RememberSessions, Mode=OneWay}">
+                        <ToggleSwitch IsOn="{x:Bind ViewModel.RestoreSessionWindows, Mode=TwoWay}" />
+                    </toolkit:SettingsCard>
+                </toolkit:SettingsExpander.Items>
+            </toolkit:SettingsExpander>
             <toolkit:SettingsCard x:Uid="Settings_NotifyExit">
                 <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xEA8F;" /></toolkit:SettingsCard.HeaderIcon>
                 <ToggleSwitch IsOn="{x:Bind ViewModel.NotifyOnGameExit, Mode=TwoWay}" />

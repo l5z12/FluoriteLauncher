@@ -50,6 +50,49 @@ public static class ClasspathStrategy
 
     private const string ArgFilePrefix = "launch-args";
 
+    /// <summary>
+    /// Verifies that <paramref name="path"/> resolves to a launcher-created <c>.fluorite/launch-args-&lt;hex&gt;.txt</c>
+    /// file inside one of <paramref name="allowedRoots"/>, so a tampered session manifest cannot delete arbitrary files.
+    /// </summary>
+    public static bool IsOwnedArgFile(string? path, IEnumerable<string> allowedRoots)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+            return false;
+        try
+        {
+            var full = Path.GetFullPath(path);
+            var name = Path.GetFileName(full);
+            if (name.Length != ArgFilePrefix.Length + 1 + 8 + 4
+                || !name.StartsWith(ArgFilePrefix + "-", StringComparison.OrdinalIgnoreCase)
+                || !name.EndsWith(".txt", StringComparison.OrdinalIgnoreCase))
+                return false;
+            var hex = name.AsSpan(ArgFilePrefix.Length + 1, 8);
+            foreach (var c in hex)
+            {
+                if (!Uri.IsHexDigit(c))
+                    return false;
+            }
+            var parentDir = Path.GetDirectoryName(full);
+            if (string.IsNullOrEmpty(parentDir)
+                || !string.Equals(Path.GetFileName(parentDir), ".fluorite", StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            foreach (var root in allowedRoots)
+            {
+                if (string.IsNullOrWhiteSpace(root))
+                    continue;
+                var fullRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root)) + Path.DirectorySeparatorChar;
+                if (full.StartsWith(fullRoot, StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+            return false;
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>Deletes an argfile its game no longer needs, if it can (one left is deleted by a later launch).</summary>
     public static void DeleteArgFile(string path)
     {

@@ -74,6 +74,9 @@ public sealed partial class SessionWindow : Window
 
     public static bool IsOpen(RunningGame game) => s_open.ContainsKey(game.Id);
 
+    /// <summary>Ids of sessions currently open in their own windows, to restore on the next start.</summary>
+    public static IReadOnlyList<string> OpenSessionIds() => s_open.Keys.ToList();
+
     /// <summary>
     /// Its game has closed (Settings › Close the log window when the game closes). Not while a dialog is open over it:
     /// that may be another launch's question, which closing would cancel.

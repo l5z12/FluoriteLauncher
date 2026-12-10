@@ -111,8 +111,8 @@ public sealed partial class SettingsPage : Page
 
     private async void RestartNow_Click(object sender, RoutedEventArgs e)
     {
-        // A running game carries on (it isn't Fluorite's child), but its log, crash check and play time stop here.
-        if (App.Get<GameRunner>().ActiveCount > 0
+        // Warn only when restarting would interrupt a launch in progress or lose tracking of a non-reattachable game.
+        if (App.Get<GameRunner>().HasUnreattachableActiveGames
             && await Dialogs.ShowAsync(Loc.Get("Settings_RestartGameTitle"), Dialogs.Text(Loc.Get("Settings_RestartGameRunning")), Loc.Get("Settings_RestartAnyway")) != ContentDialogResult.Primary)
             return;
         if (App.Window is { } window)

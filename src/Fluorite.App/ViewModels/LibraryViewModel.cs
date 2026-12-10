@@ -28,6 +28,12 @@ public sealed partial class LibraryViewModel(
             item.UpdateCount = badges.CountFor(instanceId);
     }
 
+    private void OnSessionsRestored(object? sender, EventArgs e)
+    {
+        foreach (var item in _all)
+            item.IsRunning = runner.Find(item.Instance) is not null;
+    }
+
     public ObservableCollection<InstanceItem> Instances { get; } = [];
 
     /// <summary>"All", "Fluorite" and one entry per other launcher's folder (shown when there are any).</summary>
@@ -336,6 +342,7 @@ public sealed partial class LibraryViewModel(
             if (!_badgesHooked)
             {
                 badges.Changed += OnBadgeChanged;
+                runner.SessionsRestored += OnSessionsRestored;
                 _badgesHooked = true;
             }
             badges.CheckInBackground(list);

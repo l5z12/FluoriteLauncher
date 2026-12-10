@@ -103,6 +103,7 @@ public static class AppHost
             sp.GetRequiredService<Fluorite.Auth.Yggdrasil.YggdrasilClient>(), sp.GetRequiredService<HttpClient>(),
             Path.Combine(AppPaths.DataRoot, "skins"), Path.Combine(AppPaths.DataRoot, "cache", "skins")));
 
+        s.AddSingleton(sp => new Fluorite.Core.Sessions.SessionStore(Path.Combine(AppPaths.DataRoot, "sessions")));
         s.AddSingleton<GameRunner>();
         s.AddSingleton(sp => new Fluorite.Core.Diagnostics.MclogsClient(sp.GetRequiredService<HttpClient>()));
         s.AddSingleton<DiagnosticsService>();

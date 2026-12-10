@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
-using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Fluorite.App.Services;
@@ -32,6 +31,7 @@ public sealed partial class SessionViewModel : ObservableObject
         Unfollow();
         if (newValue is not null && !_detached)
         {
+            newValue.EnsureUiLogLoaded();
             _followed = newValue;
             newValue.PropertyChanged += OnGamePropertyChanged;
             newValue.Log.CollectionChanged += OnLogChanged;
@@ -66,7 +66,7 @@ public sealed partial class SessionViewModel : ObservableObject
             Update();
     }
 
-    private void OnLogChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e) => HasLog = Game is { Log.Count: > 0 };
+    private void OnLogChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e) => HasLog = Game is { HasAnyLog: true };
 
     // ── State ────────────────────────────────────────────────────────────
 
@@ -100,7 +100,7 @@ public sealed partial class SessionViewModel : ObservableObject
         IsRunning = game?.IsRunning == true;
         ShowCrash = game is { IsActive: false, CrashedOrFailed: true };
         ShowLaunchStatus = game is { IsPreparing: true } || ShowCrash;
-        HasLog = game is { Log.Count: > 0 };
+        HasLog = game is { HasAnyLog: true };
         StateText = game is null ? null : StateOf(game);
         Details = game is null ? null : string.Join("  ·  ", new[]
         {
@@ -198,21 +198,12 @@ public sealed partial class SessionViewModel : ObservableObject
     // ── Log as text ──────────────────────────────────────────────────────
 
     /// <summary>Plain-text log for copy/upload.</summary>
-    public string LogAsText() => FormatLog(Game?.Log ?? []);
+    public string LogAsText()
+    {
+        Game?.EnsureUiLogLoaded();
+        return FormatLog(Game?.Log ?? []);
+    }
 
     /// <summary>Log lines as text: <c>[time] [thread/LEVEL] message</c>, then any stack trace.</summary>
-    public static string FormatLog(IEnumerable<Core.Logging.GameLogEntry> entries)
-    {
-        var sb = new StringBuilder();
-        foreach (var e in entries)
-        {
-            sb.Append('[').Append(e.Timestamp.ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture)).Append("] ");
-            if (e.Thread is not null)
-                sb.Append('[').Append(e.Thread).Append('/').Append(e.Level.ToString().ToUpperInvariant()).Append("] ");
-            sb.AppendLine(e.Message);
-            if (e.Throwable is not null)
-                sb.AppendLine(e.Throwable);
-        }
-        return sb.ToString();
-    }
+    public static string FormatLog(IEnumerable<Core.Logging.GameLogEntry> entries) => Core.Logging.GameLogFormatter.Format(entries);
 }

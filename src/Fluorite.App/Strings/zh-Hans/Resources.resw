@@ -171,6 +171,20 @@
   <data name="Settings_ShowLogOnLaunch.Header" xml:space="preserve"><value>游戏启动时显示日志</value></data>
   <data name="Settings_CloseLogWindow.Header" xml:space="preserve"><value>游戏关闭时关闭日志窗口</value></data>
   <data name="Settings_CloseLogWindow.Description" xml:space="preserve"><value>崩溃后不会关闭：窗口会显示原因。</value></data>
+  <data name="Settings_RememberSessions.Header" xml:space="preserve"><value>重启后记住会话</value></data>
+  <data name="Settings_RememberSessions.Description" xml:space="preserve"><value>在 Fluorite 关闭或重启后继续记住正在运行的游戏和已结束的会话。</value></data>
+  <data name="Settings_ReattachRunningGames.Header" xml:space="preserve"><value>重新接管正在运行的游戏</value></data>
+  <data name="Settings_ReattachRunningGames.Description" xml:space="preserve"><value>Fluorite 启动时自动接管仍在运行的游戏，继续记录实时日志、游玩时长、崩溃分析和存档备份。</value></data>
+  <data name="Settings_RememberFinishedSessions.Header" xml:space="preserve"><value>记住已结束的会话</value></data>
+  <data name="Settings_RememberFinishedSessions.Description" xml:space="preserve"><value>重启后在“活动”页面和各实例的“会话”标签页中保留已结束的会话及其脱敏日志。</value></data>
+  <data name="Settings_SessionHistoryLimit.Header" xml:space="preserve"><value>保留的已结束会话数</value></data>
+  <data name="Settings_SessionHistoryLimit.Description" xml:space="preserve"><value>更早的已结束会话会被自动清理。正在运行的游戏不会被移除。</value></data>
+  <data name="Settings_SessionHistoryLimitBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>保留的已结束会话数</value></data>
+  <data name="Settings_SessionRetentionDays.Header" xml:space="preserve"><value>已结束会话保留天数</value></data>
+  <data name="Settings_SessionRetentionDays.Description" xml:space="preserve"><value>超过此天数的已结束会话会在 Fluorite 启动时被自动移除。</value></data>
+  <data name="Settings_SessionRetentionDaysBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>已结束会话保留天数</value></data>
+  <data name="Settings_RestoreSessionWindows.Header" xml:space="preserve"><value>重新打开会话日志窗口</value></data>
+  <data name="Settings_RestoreSessionWindows.Description" xml:space="preserve"><value>Fluorite 重新启动时恢复上次打开的会话日志窗口和当前会话页面。</value></data>
   <data name="Launch_Exited" xml:space="preserve"><value>游戏已关闭。</value></data>
   <data name="Launch_Crashed" xml:space="preserve"><value>游戏意外退出（退出代码 {0}）。</value></data>
   <data name="Launch_Cancelled" xml:space="preserve"><value>已取消启动。</value></data>

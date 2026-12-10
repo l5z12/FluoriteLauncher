@@ -1,8 +1,10 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading.Channels;
 using Fluorite.Core.Launch;
+using Fluorite.Core.Logging;
 using Fluorite.Platform.Windows.Interop;
 using Microsoft.Win32.SafeHandles;
 using static Fluorite.Platform.Windows.Interop.NativeMethods;
@@ -32,13 +34,36 @@ public sealed class BreakawayProcessLauncher : IGameProcessLauncher
         // Read by Windows when the process creates its graphics device, so it has to be in place before the start.
         Diagnostics.GpuPreferences.Apply(spec.GpuExecutable ?? spec.FileName, spec.Gpu);
 
-        var sa = new SECURITY_ATTRIBUTES { nLength = Marshal.SizeOf<SECURITY_ATTRIBUTES>(), bInheritHandle = 1 };
-        if (!CreatePipe(out var outRead, out var outWrite, ref sa, 0))
-            throw new Win32Exception();
-        if (!CreatePipe(out var errRead, out var errWrite, ref sa, 0))
-            throw new Win32Exception();
-        SetHandleInformation(outRead, HANDLE_FLAG_INHERIT, 0);
-        SetHandleInformation(errRead, HANDLE_FLAG_INHERIT, 0);
+        var fileBacked = !string.IsNullOrWhiteSpace(spec.StdOutPath) && !string.IsNullOrWhiteSpace(spec.StdErrPath);
+        SafeFileHandle? outRead = null, errRead = null;
+        SafeFileHandle outWrite, errWrite;
+        if (fileBacked)
+        {
+            outWrite = OpenInheritableOutputFile(spec.StdOutPath!);
+            try
+            {
+                errWrite = OpenInheritableOutputFile(spec.StdErrPath!);
+            }
+            catch
+            {
+                outWrite.Dispose();
+                throw;
+            }
+        }
+        else
+        {
+            var sa = new SECURITY_ATTRIBUTES { nLength = Marshal.SizeOf<SECURITY_ATTRIBUTES>(), bInheritHandle = 1 };
+            if (!CreatePipe(out outRead, out outWrite, ref sa, 0))
+                throw new Win32Exception();
+            if (!CreatePipe(out errRead, out errWrite, ref sa, 0))
+            {
+                outRead.Dispose();
+                outWrite.Dispose();
+                throw new Win32Exception();
+            }
+            SetHandleInformation(outRead, HANDLE_FLAG_INHERIT, 0);
+            SetHandleInformation(errRead, HANDLE_FLAG_INHERIT, 0);
+        }
 
         var nul = File.OpenHandle("NUL", FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
         SetHandleInformation(nul, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT);
@@ -53,6 +78,13 @@ public sealed class BreakawayProcessLauncher : IGameProcessLauncher
             var breakaway = BreakAwayFromPackage && PackageInfo.HasPackageIdentity;
             pi = CreateWithFallback(spec, commandLine, nul, outWrite, errWrite, breakaway);
         }
+        catch
+        {
+            outRead?.Dispose();
+            errRead?.Dispose();
+            job.Dispose();
+            throw;
+        }
         finally
         {
             // The child owns its copies now.
@@ -63,6 +95,7 @@ public sealed class BreakawayProcessLauncher : IGameProcessLauncher
 
         var processHandle = new SafeProcessHandle(pi.hProcess, ownsHandle: true);
         var inJob = AssignProcessToJobObject(job, pi.hProcess);
+        long? creationTicks = GetProcessTimes(processHandle, out var creation, out _, out _, out _) ? creation.ToTicks() : null;
 
         if (DisablePowerThrottling)
         {
@@ -78,7 +111,56 @@ public sealed class BreakawayProcessLauncher : IGameProcessLauncher
         ResumeThread(pi.hThread);
         CloseHandle(pi.hThread);
 
-        return new NativeGameProcess(pi.dwProcessId, processHandle, inJob ? job : DisposeAndNull(job), outRead, errRead);
+        return fileBacked
+            ? new FileBackedGameProcess(pi.dwProcessId, creationTicks, processHandle, inJob ? job : DisposeAndNull(job), spec.StdOutPath, spec.StdErrPath)
+            : new NativeGameProcess(pi.dwProcessId, creationTicks, processHandle, inJob ? job : DisposeAndNull(job), outRead!, errRead!);
+    }
+
+    public IGameProcess? TryAttach(int pid, long expectedCreationTimeUtcTicks, string? stdOutPath, string? stdErrPath)
+    {
+        if (pid <= 0)
+            return null;
+        var handle = OpenProcess(SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_TERMINATE, false, pid);
+        if (handle.IsInvalid)
+        {
+            handle.Dispose();
+            return null;
+        }
+        // Only attach if the process is still alive and its creation timestamp matches (guards against PID reuse).
+        if (WaitForSingleObject(handle, 0) != WAIT_TIMEOUT
+            || !GetProcessTimes(handle, out var creation, out _, out _, out _)
+            || creation.ToTicks() != expectedCreationTimeUtcTicks)
+        {
+            handle.Dispose();
+            return null;
+        }
+        return new FileBackedGameProcess(pid, expectedCreationTimeUtcTicks, handle, job: null, stdOutPath, stdErrPath);
+    }
+
+    public bool IsProcessRunning(int pid, long expectedCreationTimeUtcTicks)
+    {
+        if (pid <= 0)
+            return false;
+        using var handle = OpenProcess(SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+        if (handle.IsInvalid)
+            return false;
+        return WaitForSingleObject(handle, 0) == WAIT_TIMEOUT
+            && GetProcessTimes(handle, out var creation, out _, out _, out _)
+            && creation.ToTicks() == expectedCreationTimeUtcTicks;
+    }
+
+    private static SafeFileHandle OpenInheritableOutputFile(string path)
+    {
+        if (Path.GetDirectoryName(path) is { Length: > 0 } dir)
+            Directory.CreateDirectory(dir);
+        var handle = File.OpenHandle(path, FileMode.Create, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+        if (!SetHandleInformation(handle, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT))
+        {
+            var error = Marshal.GetLastPInvokeError();
+            handle.Dispose();
+            throw new Win32Exception(error);
+        }
+        return handle;
     }
 
     private static SafeJobHandle? DisposeAndNull(SafeJobHandle job)
@@ -226,9 +308,10 @@ public sealed class BreakawayProcessLauncher : IGameProcessLauncher
         private readonly SafeJobHandle? _job;
         private readonly Channel<ProcessOutputLine> _output = Channel.CreateUnbounded<ProcessOutputLine>();
 
-        public NativeGameProcess(int pid, SafeProcessHandle process, SafeJobHandle? job, SafeFileHandle stdout, SafeFileHandle stderr)
+        public NativeGameProcess(int pid, long? creationTimeUtcTicks, SafeProcessHandle process, SafeJobHandle? job, SafeFileHandle stdout, SafeFileHandle stderr)
         {
             Id = pid;
+            CreationTimeUtcTicks = creationTimeUtcTicks;
             _process = process;
             _job = job;
             var o = Task.Factory.StartNew(() => Pump(stdout, false), TaskCreationOptions.LongRunning);
@@ -245,6 +328,7 @@ public sealed class BreakawayProcessLauncher : IGameProcessLauncher
         }
 
         public int Id { get; }
+        public long? CreationTimeUtcTicks { get; }
         public ChannelReader<ProcessOutputLine> Output => _output.Reader;
         public Task<int> Exited { get; }
 
@@ -277,6 +361,95 @@ public sealed class BreakawayProcessLauncher : IGameProcessLauncher
         {
             _job?.Dispose();
             _process.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// A game whose stdout/stderr write directly to files, either freshly launched or reattached after a launcher
+    /// restart. Tails both files cleanly until the process exits and final EOF is drained.
+    /// </summary>
+    private sealed class FileBackedGameProcess : IGameProcess
+    {
+        private readonly SafeProcessHandle _process;
+        private readonly SafeJobHandle? _job;
+        private readonly ManualResetEventSlim _exitedEvent = new(false);
+        private readonly CancellationTokenSource _disposeCts = new();
+        private readonly Channel<ProcessOutputLine> _output = Channel.CreateUnbounded<ProcessOutputLine>();
+
+        public FileBackedGameProcess(int pid, long? creationTimeUtcTicks, SafeProcessHandle process, SafeJobHandle? job, string? stdOutPath, string? stdErrPath)
+        {
+            Id = pid;
+            CreationTimeUtcTicks = creationTimeUtcTicks;
+            _process = process;
+            _job = job;
+
+            var tailers = new List<Task>(2);
+            if (!string.IsNullOrWhiteSpace(stdOutPath))
+                tailers.Add(Task.Factory.StartNew(() => Tail(stdOutPath, isError: false), TaskCreationOptions.LongRunning));
+            if (!string.IsNullOrWhiteSpace(stdErrPath))
+                tailers.Add(Task.Factory.StartNew(() => Tail(stdErrPath, isError: true), TaskCreationOptions.LongRunning));
+
+            Exited = Task.Factory.StartNew(() =>
+            {
+                WaitForSingleObject(_process, INFINITE);
+                GetExitCodeProcess(_process, out var code);
+                _exitedEvent.Set();
+                if (tailers.Count > 0)
+                    Task.WaitAll(tailers.ToArray(), TimeSpan.FromSeconds(5));
+                _output.Writer.TryComplete();
+                return unchecked((int)code);
+            }, TaskCreationOptions.LongRunning);
+        }
+
+        public int Id { get; }
+        public long? CreationTimeUtcTicks { get; }
+        public ChannelReader<ProcessOutputLine> Output => _output.Reader;
+        public Task<int> Exited { get; }
+
+        private void Tail(string path, bool isError)
+        {
+            DateTimeOffset historicalFallback;
+            try
+            {
+                historicalFallback = File.Exists(path)
+                    ? new DateTimeOffset(File.GetLastWriteTimeUtc(path), TimeSpan.Zero).ToLocalTime()
+                    : DateTimeOffset.Now;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                historicalFallback = DateTimeOffset.Now;
+            }
+            FileLogTailer.Tail(path, _exitedEvent.WaitHandle,
+                (line, isHistorical) => _output.Writer.TryWrite(new ProcessOutputLine(line, isError, isHistorical ? historicalFallback : DateTimeOffset.Now)),
+                stop: _disposeCts.Token);
+        }
+
+        public void Kill()
+        {
+            if (_process.IsClosed)
+                return;
+            if (_job is not null && !_job.IsClosed && TerminateJobObject(_job, 1))
+                return;
+            // Reattached processes no longer have the original job handle: kill the full process tree by PID first.
+            try
+            {
+                using var proc = Process.GetProcessById(Id);
+                proc.Kill(entireProcessTree: true);
+                return;
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or Win32Exception)
+            {
+            }
+            TerminateProcess(_process, 1);
+        }
+
+        public void Dispose()
+        {
+            _disposeCts.Cancel();
+            _job?.Dispose();
+            _process.Dispose();
+            _exitedEvent.Dispose();
+            _disposeCts.Dispose();
         }
     }
 }

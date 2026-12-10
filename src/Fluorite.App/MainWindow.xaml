@@ -78,7 +78,8 @@
             IsSettingsVisible="False"
             PaneDisplayMode="Left"
             OpenPaneLength="220"
-            SelectionChanged="Nav_SelectionChanged">
+            SelectionChanged="Nav_SelectionChanged"
+            ItemInvoked="Nav_ItemInvoked">
             <NavigationView.MenuItems>
                 <NavigationViewItem x:Uid="NavHome" Tag="Home">
                     <NavigationViewItem.Icon><FontIcon Glyph="&#xE80F;" /></NavigationViewItem.Icon>

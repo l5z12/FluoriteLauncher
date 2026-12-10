@@ -230,7 +230,7 @@ public sealed class LaunchPipeline(
         try
         {
             process = processLauncher.Start(new ProcessSpec(cmd.Executable, cmd.Arguments, cmd.WorkingDirectory, cmd.Environment, options.Priority,
-                options.GpuPreference, prepared.Java.LaunchExecutable));
+                options.GpuPreference, prepared.Java.LaunchExecutable, options.StdOutPath, options.StdErrPath));
         }
         catch when (prepared.ArgumentFile is { } unused)
         {
