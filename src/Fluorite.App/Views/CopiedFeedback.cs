@@ -1,13 +1,13 @@
 using System.Runtime.CompilerServices;
 using CommunityToolkit.WinUI.Controls;
-using Fluorite.App.Views;
+using Fluorite.App.Services;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Windows.Foundation;
 
-namespace Fluorite.App.Services;
+namespace Fluorite.App.Views;
 
 /// <summary>
 /// Confirms a copy without a flyout or toast: announces "Copied" to Narrator and, when the control has a copy icon,

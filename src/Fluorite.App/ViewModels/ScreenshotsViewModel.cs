@@ -110,26 +110,39 @@ public sealed partial class ScreenshotsViewModel : ObservableObject
         Summary = Items.Count == 0 ? "" : Loc.Format(Items.Count == 1 ? "Screenshots_SummaryOne" : "Screenshots_Summary", Items.Count, Formats.Size(Items.Sum(i => i.Shot.Size)));
     }
 
-    public async Task<bool> CopyAsync(IReadOnlyList<ScreenshotItemViewModel> items, bool showStatus = true)
+    private int _copyVersion;
+
+    public async Task<bool> CopyAsync(IReadOnlyList<ScreenshotItemViewModel> items)
+    {
+        if (!await CopyToClipboardAsync(items))
+            return false;
+        Status = Loc.Format(items.Count == 1 ? "Screenshots_CopiedOne" : "Screenshots_Copied", items.Count);
+        return true;
+    }
+
+    /// <summary>Puts <paramref name="items"/> on the clipboard without updating <see cref="Status"/> (for callers with their own feedback).</summary>
+    public async Task<bool> CopyToClipboardAsync(IReadOnlyList<ScreenshotItemViewModel> items)
     {
         if (items.Count == 0)
             return false;
+        var version = ++_copyVersion;
         try
         {
             var files = await FilesAsync(items);
+            if (version != _copyVersion)
+                return false;
             var dp = new DataPackage { RequestedOperation = DataPackageOperation.Copy };
             dp.SetStorageItems(files);
             if (files.Count == 1)
                 dp.SetBitmap(Windows.Storage.Streams.RandomAccessStreamReference.CreateFromFile((StorageFile)files[0]));
             Clipboard.SetContent(dp);
             Clipboard.Flush();
-            if (showStatus)
-                Status = Loc.Format(items.Count == 1 ? "Screenshots_CopiedOne" : "Screenshots_Copied", items.Count);
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
         {
-            Error = ex.Message;
+            if (version == _copyVersion)
+                Error = ex.Message;
             return false;
         }
     }

@@ -65,7 +65,8 @@ public sealed partial class ScreenshotsPanel : UserControl
                 break;
             case ItemKeys.Copy when selected.Count > 0:
                 e.Handled = true;
-                await vm.CopyAsync(selected);
+                if (await vm.CopyAsync(selected))
+                    CopiedFeedback.Announce(Gallery);
                 break;
             case ItemKeys.ShowInFolder when ItemKeys.FocusedRow(Gallery) is { } tile:
                 e.Handled = true;
@@ -76,8 +77,8 @@ public sealed partial class ScreenshotsPanel : UserControl
 
     private async void Copy_Click(object sender, RoutedEventArgs e)
     {
-        if (ViewModel is { } vm)
-            await vm.CopyAsync(Targets(sender));
+        if (ViewModel is { } vm && await vm.CopyAsync(Targets(sender)))
+            CopiedFeedback.Announce(Gallery);
     }
 
     private async void Share_Click(object sender, RoutedEventArgs e)
@@ -170,7 +171,7 @@ public sealed partial class ScreenshotsPanel : UserControl
         copy.Click += async (_, _) =>
         {
             var target = current;
-            if (await vm.CopyAsync([target], showStatus: false) && current == target && !closed)
+            if (await vm.CopyToClipboardAsync([target]) && current == target && !closed)
                 CopiedFeedback.Show(copy, copyIcon);
         };
         share.Click += async (_, _) => await vm.ShareAsync([current]);
