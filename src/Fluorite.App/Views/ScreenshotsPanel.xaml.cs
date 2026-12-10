@@ -65,7 +65,8 @@ public sealed partial class ScreenshotsPanel : UserControl
                 break;
             case ItemKeys.Copy when selected.Count > 0:
                 e.Handled = true;
-                await vm.CopyAsync(selected);
+                if (await vm.CopyAsync(selected))
+                    CopiedFeedback.Announce(Gallery);
                 break;
             case ItemKeys.ShowInFolder when ItemKeys.FocusedRow(Gallery) is { } tile:
                 e.Handled = true;
@@ -76,8 +77,8 @@ public sealed partial class ScreenshotsPanel : UserControl
 
     private async void Copy_Click(object sender, RoutedEventArgs e)
     {
-        if (ViewModel is { } vm)
-            await vm.CopyAsync(Targets(sender));
+        if (ViewModel is { } vm && await vm.CopyAsync(Targets(sender)))
+            CopiedFeedback.Announce(Gallery);
     }
 
     private async void Share_Click(object sender, RoutedEventArgs e)
@@ -114,7 +115,8 @@ public sealed partial class ScreenshotsPanel : UserControl
         var caption = new TextBlock { Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"], Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"], VerticalAlignment = VerticalAlignment.Center };
         var prev = IconButton("", "Screenshots_Previous");
         var next = IconButton("", "Screenshots_Next");
-        var copy = IconButton("", "Screenshots_CopyItem/Text");
+        var copyIcon = new CopyIcon { FontSize = 14 };
+        var copy = IconButton(copyIcon, "Screenshots_CopyItem/Text");
         var share = IconButton("", "Screenshots_ShareItem/Text");
         var open = IconButton("", "Screenshots_OpenItem/Text");
         var delete = IconButton("", "Content_Delete/Text");
@@ -147,6 +149,7 @@ public sealed partial class ScreenshotsPanel : UserControl
         async Task ShowAsync(ScreenshotItemViewModel item)
         {
             current = item;
+            copyIcon.Reset();
             dialog.Title = item.FileName;
             caption.Text = item.Taken;
             var index = vm.Items.IndexOf(item);
@@ -165,7 +168,12 @@ public sealed partial class ScreenshotsPanel : UserControl
 
         prev.Click += async (_, _) => { if (vm.Items.IndexOf(current) is var i and > 0) await ShowAsync(vm.Items[i - 1]); };
         next.Click += async (_, _) => { if (vm.Items.IndexOf(current) is var i && i >= 0 && i < vm.Items.Count - 1) await ShowAsync(vm.Items[i + 1]); };
-        copy.Click += async (_, _) => await vm.CopyAsync([current]);
+        copy.Click += async (_, _) =>
+        {
+            var target = current;
+            if (await vm.CopyToClipboardAsync([target]) && current == target && !closed)
+                CopiedFeedback.Show(copy, copyIcon);
+        };
         share.Click += async (_, _) => await vm.ShareAsync([current]);
         open.Click += (_, _) => ScreenshotsViewModel.Open(current);
         delete.Click += async (_, _) =>
@@ -189,9 +197,12 @@ public sealed partial class ScreenshotsPanel : UserControl
         ImageLoader.Release(shown);
     }
 
-    private static Button IconButton(string glyph, string nameKey)
+    private static Button IconButton(string glyph, string nameKey) =>
+        IconButton(new FontIcon { Glyph = glyph, FontSize = 14 }, nameKey);
+
+    private static Button IconButton(UIElement content, string nameKey)
     {
-        var b = new Button { Content = new FontIcon { Glyph = glyph, FontSize = 14 } };
+        var b = new Button { Content = content };
         var name = Loc.Get(nameKey);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(b, name);
         ToolTipService.SetToolTip(b, name);

@@ -117,7 +117,7 @@ public sealed partial class SessionCard : UserControl
         var dp = new DataPackage();
         dp.SetText(SessionViewModel.FormatLog(game.Log));
         Clipboard.SetContent(dp);
-        CopiedFeedback.Show(Card); // Under the card: the menu has closed.
+        CopiedFeedback.Announce(Card); // No copy icon on the card (the menu has closed): Narrator-only.
     }
 
     private void Menu_Opening(object? sender, object e)

@@ -225,7 +225,7 @@
                                    IsTextSelectionEnabled="True" TextTrimming="CharacterEllipsis" local:TrimToolTip.IsEnabled="True" />
                         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
                             <Button x:Uid="Overview_CopyFolderButton" Click="CopyFolder_Click" Style="{StaticResource SubtleButtonStyle}">
-                                <FontIcon Glyph="&#xE8C8;" FontSize="14" />
+                                <local:CopyIcon x:Name="CopyFolderIcon" FontSize="14" />
                             </Button>
                             <Button x:Uid="Common_OpenFolderButton" Command="{x:Bind ViewModel.OpenFolderCommand, Mode=OneWay}" Style="{StaticResource SubtleButtonStyle}">
                                 <FontIcon Glyph="&#xE8B7;" FontSize="14" />
