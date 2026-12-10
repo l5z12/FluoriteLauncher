@@ -345,22 +345,22 @@ public sealed class GameRunner(
     }
 
     /// <summary>
-    /// Cleans up UI state and any finished or already-exited session files when the user disables session remembering
-    /// (live processes are left untouched so their open handles aren't disturbed).
+    /// Cleans up UI state and all persisted session manifests and raw logs when the user disables session remembering.
+    /// Live output files were opened with <c>FileShare.Delete</c>, so deleting them marks them delete-pending on Windows
+    /// and prevents further disk access without disturbing the running JVM.
     /// </summary>
     public void CleanupOnOptOut()
     {
+        foreach (var g in Games)
+            g.CanReattach = false;
         sessions.ClearUiState();
         _ = Task.Run(() =>
         {
-            sessions.ClearFinished();
             foreach (var record in sessions.LoadAllRecords())
             {
-                if (record.IsRunning && !IsRecordAlive(record))
-                {
+                if (!record.IsRunning || !IsRecordAlive(record))
                     CleanupArgFile(record.ArgumentFile);
-                    sessions.DeleteSession(record.Id);
-                }
+                sessions.DeleteSession(record.Id);
             }
         });
     }
@@ -430,12 +430,10 @@ public sealed class GameRunner(
                 if (!byDir.TryGetValue(FolderKey(record.InstanceDirectory), out var instance)
                     && !byId.TryGetValue(record.InstanceId, out instance))
                 {
-                    // Remove finished or already-exited records for deleted/moved instances so they don't linger forever.
+                    // Instance is gone: delete the unmatched manifest and raw logs so it never lingers on disk.
                     if (!record.IsRunning || !IsRecordAlive(record))
-                    {
                         CleanupArgFile(record.ArgumentFile);
-                        sessions.DeleteSession(record.Id);
-                    }
+                    sessions.DeleteSession(record.Id);
                     continue;
                 }
 
@@ -559,6 +557,11 @@ public sealed class GameRunner(
             var recorded = await RecordStatsAsync(instance, lastDuration, unionPlayed, launchIncrement: items.Count);
             if (recorded)
             {
+                var maxEnded = items.Max(i => i.EndedAt);
+                var minStarted = items.Min(i => i.StartedAt);
+                // Advance occupancy for any sibling session still running in the same instance/folder so the overlap isn't counted twice.
+                _instanceUse.AdvanceCountedTo(instance.Directory, maxEnded, minStarted);
+                _folderUse.AdvanceCountedTo(FolderKey(instance.GameDirectory), maxEnded, minStarted);
                 foreach (var item in items)
                 {
                     item.Record.StatsRecorded = true;
@@ -641,12 +644,12 @@ public sealed class GameRunner(
             secrets.Add(login);
 
         var s = settings.Current;
-        var (hasEntries, diagnosis) = await Task.Run(() =>
+        var (committed, diagnosis) = await Task.Run(() =>
         {
-            // If finalization was interrupted after saving entries and deleting raw logs, preserve the saved entries.
+            // If finalization was interrupted after saving entries and deleting raw stdout/stderr, preserve the saved entries.
             List<GameLogEntry>? entriesToSave = null;
             List<GameLogEntry> logEntries;
-            if (!sessions.HasRawLogs(record.Id) && sessions.HasEntries(record.Id))
+            if (!sessions.HasRawOutputLogs(record.Id) && sessions.HasEntries(record.Id))
             {
                 logEntries = sessions.ReadEntries(record.Id);
             }
@@ -691,14 +694,14 @@ public sealed class GameRunner(
             record.ArgumentFile = null;
             record.StatusText = diag is not null ? Loc.Get("Session_StateCrashed") : Loc.Get("Launch_Exited");
 
-            sessions.CommitFinished(record, entriesToSave, s.SessionHistoryLimit, s.SessionRetentionDays, DateTimeOffset.UtcNow);
-            return (logEntries.Count > 0, diag);
+            var saved = sessions.CommitFinished(record, entriesToSave, s.SessionHistoryLimit, s.SessionRetentionDays, DateTimeOffset.UtcNow);
+            return (saved, diag);
         });
 
         var game = CreateRestoredGame(instance, record, isRunning: false);
         AddAccountSecrets(game, accountList);
         var sessionId = record.Id;
-        game.SetLazyLog(() => sessions.ReadEntries(sessionId), hasEntries);
+        game.SetLazyLog(() => sessions.ReadEntries(sessionId), committed && sessions.HasEntries(sessionId));
         return game;
     }
 
@@ -753,6 +756,9 @@ public sealed class GameRunner(
                 : exitCode == 0 ? Loc.Get("Launch_Exited")
                 : Loc.Format("Launch_Crashed", exitCode);
             game.StatsRecorded = await RecordStatsAsync(game.Instance, game.PlayTime, played);
+            // Checkpoint StatsRecorded before log redaction so a crash mid-finalization cannot double-count stats on next start.
+            if (game.CanReattach && game.StatsRecorded && !game.IsRemoved)
+                await Task.Run(() => sessions.SaveRecord(ToRecord(game, SessionState.Running)));
             await PersistFinishedAsync(game);
             if (settings.Current.AutoBackupWorlds)
             {
@@ -912,6 +918,8 @@ public sealed class GameRunner(
                 : exitCode == 0 ? Loc.Get("Launch_Exited")
                 : Loc.Format("Launch_Crashed", exitCode);
             game.StatsRecorded = await RecordStatsAsync(game.Instance, started.Elapsed, played);
+            if (game.CanReattach && game.StatsRecorded && !game.IsRemoved)
+                await Task.Run(() => sessions.SaveRecord(ToRecord(game, SessionState.Running)));
             await PersistFinishedAsync(game);
             if (settings.Current.AutoBackupWorlds)
             {
@@ -988,7 +996,7 @@ public sealed class GameRunner(
             {
                 other.SharedFolder = true;
                 if (other.CanReattach)
-                    PersistRunning(other);
+                    other.CanReattach = PersistRunning(other);
             }
         }
     }

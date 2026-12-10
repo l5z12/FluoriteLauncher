@@ -367,4 +367,43 @@ public sealed class SessionStoreTests : IDisposable
         Assert.Contains("[08:05:09] [Render thread/ERROR] Failed", text);
         Assert.Contains("java.lang.Error", text);
     }
+
+    [Fact]
+    public void GameLogParser_ExtractsPlainAndJulTimestamps()
+    {
+        var parser = new GameLogParser();
+        var refTime = new DateTimeOffset(2026, 12, 10, 15, 0, 0, TimeSpan.Zero);
+
+        var plain = Assert.Single(parser.Feed("[14:02:11] [Render thread/INFO]: Loaded", false, refTime));
+        Assert.Equal(14, plain.Timestamp.Hour);
+        Assert.Equal(2, plain.Timestamp.Minute);
+        Assert.Equal(11, plain.Timestamp.Second);
+        Assert.Equal(GameLogLevel.Info, plain.Level);
+
+        Assert.Empty(parser.Feed("Nov 09, 2026 12:31:03 AM net.minecraft.launchwrapper.LogWrapper log", false, refTime));
+        var jul = Assert.Single(parser.Feed("WARNING: Something happened", false, refTime));
+        Assert.Equal(2026, jul.Timestamp.Year);
+        Assert.Equal(11, jul.Timestamp.Month);
+        Assert.Equal(9, jul.Timestamp.Day);
+        Assert.Equal(0, jul.Timestamp.Hour);
+        Assert.Equal(31, jul.Timestamp.Minute);
+        Assert.Equal(3, jul.Timestamp.Second);
+    }
+
+    [Fact]
+    public void OccupancyAdvanceCountedTo_AvoidsDoubleCountingAndPreservesBackupStart()
+    {
+        var t0 = new DateTimeOffset(2026, 12, 10, 10, 0, 0, TimeSpan.Zero);
+        var occ = new Occupancy<object>();
+        var copy2 = new object();
+
+        // Copy 2 started at 10:10; Copy 1 (10:00–10:15) ended while closed and already recorded 15 min.
+        occ.Enter("survival", copy2, t0.AddMinutes(10));
+        occ.AdvanceCountedTo("survival", countedTo: t0.AddMinutes(15), earliestStart: t0);
+
+        // Copy 2 exits at 10:40: only 10:15–10:40 (25 min) should be added, and backup covers from 10:00.
+        var (used, firstStart) = occ.Leave("survival", copy2, t0.AddMinutes(40));
+        Assert.Equal(TimeSpan.FromMinutes(25), used);
+        Assert.Equal(t0, firstStart);
+    }
 }

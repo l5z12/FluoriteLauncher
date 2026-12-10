@@ -30,6 +30,20 @@ public sealed class Occupancy<TGame> where TGame : class
         return others;
     }
 
+    /// <summary>
+    /// Advances the already-counted watermark for <paramref name="place"/> (and preserves an earlier start for backups)
+    /// when a sibling session finished and had its play time recorded while the launcher was closed.
+    /// </summary>
+    public void AdvanceCountedTo(string place, DateTimeOffset countedTo, DateTimeOffset? earliestStart = null)
+    {
+        if (!_places.TryGetValue(place, out var p))
+            return;
+        if (countedTo > p.CountedTo)
+            p.CountedTo = countedTo;
+        if (earliestStart is { } start && start < p.FirstStart)
+            p.FirstStart = start;
+    }
+
     /// <summary>The game has ended (a game that never entered changes nothing).</summary>
     /// <returns>
     /// The time something ran there that no game leaving before it counted, so that two games side by side for an

@@ -218,6 +218,21 @@ public sealed partial class SessionStore(string directory)
         }
     }
 
+    /// <summary>True when raw stdout or stderr output files still exist on disk for this session.</summary>
+    public bool HasRawOutputLogs(string id)
+    {
+        if (!IsValidSessionId(id))
+            return false;
+        try
+        {
+            return File.Exists(StdOutPath(id)) || File.Exists(StdErrPath(id));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>Returns the latest modification time among raw stdout/stderr/local files, or null if none exist.</summary>
     public DateTimeOffset? LatestRawLogWriteUtc(string id)
     {

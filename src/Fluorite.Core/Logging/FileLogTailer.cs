@@ -16,7 +16,14 @@ public static class FileLogTailer
     /// Reads <paramref name="path"/> from byte 0, emitting each complete line to <paramref name="onLine"/> until
     /// <paramref name="processExited"/> is signaled and EOF is reached, or <paramref name="stop"/> is cancelled.
     /// </summary>
-    public static void Tail(string path, WaitHandle processExited, Action<string> onLine, int pollIntervalMs = 50, CancellationToken stop = default)
+    public static void Tail(string path, WaitHandle processExited, Action<string> onLine, int pollIntervalMs = 50, CancellationToken stop = default) =>
+        Tail(path, processExited, (line, _) => onLine(line), pollIntervalMs, stop);
+
+    /// <summary>
+    /// Like <see cref="Tail(string, WaitHandle, Action{string}, int, CancellationToken)"/>, also reporting whether each
+    /// line came from bytes already present when tailing started (<c>isHistorical = true</c>, e.g. on reattach).
+    /// </summary>
+    public static void Tail(string path, WaitHandle processExited, Action<string, bool> onLine, int pollIntervalMs = 50, CancellationToken stop = default)
     {
         if (!File.Exists(path))
             return;
@@ -24,6 +31,7 @@ public static class FileLogTailer
         try
         {
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, ReadBufferSize, FileOptions.SequentialScan);
+            var initialLength = stream.Length;
             var buffer = new byte[ReadBufferSize];
             using var pending = new MemoryStream();
             var waits = new[] { processExited, stop.WaitHandle };
@@ -31,10 +39,12 @@ public static class FileLogTailer
 
             while (!stop.IsCancellationRequested)
             {
+                var posBefore = stream.Position;
                 var read = stream.Read(buffer, 0, buffer.Length);
                 if (read > 0)
                 {
-                    ProcessChunk(buffer.AsSpan(0, read), pending, onLine);
+                    var isHistorical = posBefore < initialLength;
+                    ProcessChunk(buffer.AsSpan(0, read), pending, line => onLine(line, isHistorical));
                     exitedDrained = false;
                     continue;
                 }
@@ -55,7 +65,7 @@ public static class FileLogTailer
             }
 
             if (!stop.IsCancellationRequested && pending.Length > 0)
-                EmitPending(pending, onLine);
+                EmitPending(pending, line => onLine(line, stream.Position <= initialLength));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ObjectDisposedException)
         {

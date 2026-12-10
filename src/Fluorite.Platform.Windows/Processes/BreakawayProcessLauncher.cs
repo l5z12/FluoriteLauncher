@@ -406,10 +406,23 @@ public sealed class BreakawayProcessLauncher : IGameProcessLauncher
         public ChannelReader<ProcessOutputLine> Output => _output.Reader;
         public Task<int> Exited { get; }
 
-        private void Tail(string path, bool isError) =>
+        private void Tail(string path, bool isError)
+        {
+            DateTimeOffset historicalFallback;
+            try
+            {
+                historicalFallback = File.Exists(path)
+                    ? new DateTimeOffset(File.GetLastWriteTimeUtc(path), TimeSpan.Zero).ToLocalTime()
+                    : DateTimeOffset.Now;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                historicalFallback = DateTimeOffset.Now;
+            }
             FileLogTailer.Tail(path, _exitedEvent.WaitHandle,
-                line => _output.Writer.TryWrite(new ProcessOutputLine(line, isError, DateTimeOffset.Now)),
+                (line, isHistorical) => _output.Writer.TryWrite(new ProcessOutputLine(line, isError, isHistorical ? historicalFallback : DateTimeOffset.Now)),
                 stop: _disposeCts.Token);
+        }
 
         public void Kill()
         {
