@@ -7,6 +7,8 @@ namespace Fluorite.Core.Launch;
 public readonly record struct ProcessOutputLine(string Text, bool IsError, DateTimeOffset Timestamp);
 
 /// <param name="Gpu">GPU to ask Windows for, for <paramref name="GpuExecutable"/> (the Java executable, which may differ from <paramref name="FileName"/> under a wrapper).</param>
+/// <param name="StdOutPath">Optional file path to redirect stdout to directly so a restarted launcher can reattach and keep reading.</param>
+/// <param name="StdErrPath">Optional file path to redirect stderr to directly so a restarted launcher can reattach and keep reading.</param>
 public sealed record ProcessSpec(
     string FileName,
     IReadOnlyList<string> Arguments,
@@ -14,12 +16,18 @@ public sealed record ProcessSpec(
     IReadOnlyDictionary<string, string?> Environment,
     GameProcessPriority Priority,
     GpuPreference Gpu = GpuPreference.Default,
-    string? GpuExecutable = null);
+    string? GpuExecutable = null,
+    string? StdOutPath = null,
+    string? StdErrPath = null);
 
 /// <summary>A running game. Output is UTF-8 decoded line by line.</summary>
 public interface IGameProcess : IDisposable
 {
     int Id { get; }
+
+    /// <summary>OS process creation time in UTC ticks (Windows FILETIME) to detect PID reuse when reattaching.</summary>
+    long? CreationTimeUtcTicks => null;
+
     ChannelReader<ProcessOutputLine> Output { get; }
     Task<int> Exited { get; }
 
@@ -30,6 +38,12 @@ public interface IGameProcess : IDisposable
 public interface IGameProcessLauncher
 {
     IGameProcess Start(ProcessSpec spec);
+
+    /// <summary>
+    /// Reattaches to an already-running game process started with file-backed output. Returns null if the process has
+    /// exited, cannot be opened, or its creation time does not match (PID reused).
+    /// </summary>
+    IGameProcess? TryAttach(int pid, long expectedCreationTimeUtcTicks, string? stdOutPath, string? stdErrPath) => null;
 }
 
 /// <summary>

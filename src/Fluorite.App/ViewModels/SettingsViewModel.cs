@@ -55,6 +55,12 @@ public sealed partial class SettingsViewModel : ObservableObject
         OpenGameLogInIndex = (int)s.OpenGameLogIn;
         ShowLogOnLaunch = s.ShowLogOnLaunch;
         CloseLogWindowOnExit = s.CloseLogWindowOnExit;
+        RememberSessions = s.RememberSessions;
+        ReattachRunningGames = s.ReattachRunningGames;
+        RememberFinishedSessions = s.RememberFinishedSessions;
+        SessionHistoryLimit = s.SessionHistoryLimit == DefaultSessionHistoryLimit ? double.NaN : s.SessionHistoryLimit;
+        SessionRetentionDays = s.SessionRetentionDays == DefaultSessionRetentionDays ? double.NaN : s.SessionRetentionDays;
+        RestoreSessionWindows = s.RestoreSessionWindows;
         NotifyOnGameExit = s.NotifyOnGameExit;
         CheckModsBeforeLaunch = s.CheckModsBeforeLaunch;
         FixModProblems = s.FixModProblems;
@@ -125,7 +131,25 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] public partial int OpenGameLogInIndex { get; set; }
     [ObservableProperty] public partial bool ShowLogOnLaunch { get; set; }
     [ObservableProperty] public partial bool CloseLogWindowOnExit { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanConfigureFinishedSessions))]
+    public partial bool RememberSessions { get; set; }
+    [ObservableProperty] public partial bool ReattachRunningGames { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanConfigureFinishedSessions))]
+    public partial bool RememberFinishedSessions { get; set; }
+    [ObservableProperty] public partial double SessionHistoryLimit { get; set; }
+    [ObservableProperty] public partial double SessionRetentionDays { get; set; }
+    [ObservableProperty] public partial bool RestoreSessionWindows { get; set; }
     [ObservableProperty] public partial bool NotifyOnGameExit { get; set; }
+
+    public bool CanConfigureFinishedSessions => RememberSessions && RememberFinishedSessions;
+
+    private const int DefaultSessionHistoryLimit = Core.Settings.LauncherSettings.DefaultSessionHistoryLimit;
+    private const int DefaultSessionRetentionDays = Core.Settings.LauncherSettings.DefaultSessionRetentionDays;
+
+    public static string DefaultSessionHistoryLimitText => DefaultSessionHistoryLimit.ToString(System.Globalization.CultureInfo.CurrentCulture);
+    public static string DefaultSessionRetentionDaysText => DefaultSessionRetentionDays.ToString(System.Globalization.CultureInfo.CurrentCulture);
     [ObservableProperty] public partial bool CheckModsBeforeLaunch { get; set; }
     [ObservableProperty] public partial bool FixModProblems { get; set; }
     [ObservableProperty] public partial bool SnapshotBeforeUpdates { get; set; }
@@ -241,6 +265,43 @@ public sealed partial class SettingsViewModel : ObservableObject
     partial void OnOpenGameLogInIndexChanged(int value) => Persist(s => s.OpenGameLogIn = (Core.Settings.GameLogPlace)Math.Clamp(value, 0, 1));
     partial void OnShowLogOnLaunchChanged(bool value) => Persist(s => s.ShowLogOnLaunch = value);
     partial void OnCloseLogWindowOnExitChanged(bool value) => Persist(s => s.CloseLogWindowOnExit = value);
+    partial void OnRememberSessionsChanged(bool value) => Persist(s => s.RememberSessions = value);
+    partial void OnReattachRunningGamesChanged(bool value) => Persist(s => s.ReattachRunningGames = value);
+    partial void OnRememberFinishedSessionsChanged(bool value) => Persist(s => s.RememberFinishedSessions = value);
+    partial void OnRestoreSessionWindowsChanged(bool value) => Persist(s => s.RestoreSessionWindows = value);
+
+    partial void OnSessionHistoryLimitChanged(double value)
+    {
+        var limit = DefaultSessionHistoryLimit;
+        if (!double.IsNaN(value))
+        {
+            limit = Math.Clamp((int)Math.Round(value, MidpointRounding.AwayFromZero),
+                Core.Settings.LauncherSettings.MinSessionHistoryLimit, Core.Settings.LauncherSettings.MaxSessionHistoryLimit);
+            if (value != limit)
+            {
+                SessionHistoryLimit = limit;
+                return;
+            }
+        }
+        Persist(s => s.SessionHistoryLimit = limit);
+    }
+
+    partial void OnSessionRetentionDaysChanged(double value)
+    {
+        var days = DefaultSessionRetentionDays;
+        if (!double.IsNaN(value))
+        {
+            days = Math.Clamp((int)Math.Round(value, MidpointRounding.AwayFromZero),
+                Core.Settings.LauncherSettings.MinSessionRetentionDays, Core.Settings.LauncherSettings.MaxSessionRetentionDays);
+            if (value != days)
+            {
+                SessionRetentionDays = days;
+                return;
+            }
+        }
+        Persist(s => s.SessionRetentionDays = days);
+    }
+
     partial void OnNotifyOnGameExitChanged(bool value) => Persist(s => s.NotifyOnGameExit = value);
 
     /// <summary>Only builds with a Discord application can show Rich Presence; the setting is hidden otherwise.</summary>

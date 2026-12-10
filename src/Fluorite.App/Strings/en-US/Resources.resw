@@ -171,6 +171,20 @@
   <data name="Settings_ShowLogOnLaunch.Header" xml:space="preserve"><value>Show the log when the game launches</value></data>
   <data name="Settings_CloseLogWindow.Header" xml:space="preserve"><value>Close the log window when the game closes</value></data>
   <data name="Settings_CloseLogWindow.Description" xml:space="preserve"><value>Not after a crash: the window shows why.</value></data>
+  <data name="Settings_RememberSessions.Header" xml:space="preserve"><value>Remember sessions after restarting</value></data>
+  <data name="Settings_RememberSessions.Description" xml:space="preserve"><value>Keep track of running games and finished sessions when Fluorite closes or restarts.</value></data>
+  <data name="Settings_ReattachRunningGames.Header" xml:space="preserve"><value>Reattach to running games</value></data>
+  <data name="Settings_ReattachRunningGames.Description" xml:space="preserve"><value>Pick up live logs, play time, crash analysis and world backups for games still running when Fluorite starts.</value></data>
+  <data name="Settings_RememberFinishedSessions.Header" xml:space="preserve"><value>Remember finished sessions</value></data>
+  <data name="Settings_RememberFinishedSessions.Description" xml:space="preserve"><value>Keep ended sessions and their redacted logs in Activity and each instance's Sessions tab across restarts.</value></data>
+  <data name="Settings_SessionHistoryLimit.Header" xml:space="preserve"><value>Finished sessions to keep</value></data>
+  <data name="Settings_SessionHistoryLimit.Description" xml:space="preserve"><value>Older finished sessions are cleared automatically. Running games are never dropped.</value></data>
+  <data name="Settings_SessionHistoryLimitBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Finished sessions to keep</value></data>
+  <data name="Settings_SessionRetentionDays.Header" xml:space="preserve"><value>Days to keep finished sessions</value></data>
+  <data name="Settings_SessionRetentionDays.Description" xml:space="preserve"><value>Finished sessions older than this are removed when Fluorite starts.</value></data>
+  <data name="Settings_SessionRetentionDaysBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Days to keep finished sessions</value></data>
+  <data name="Settings_RestoreSessionWindows.Header" xml:space="preserve"><value>Reopen session log windows</value></data>
+  <data name="Settings_RestoreSessionWindows.Description" xml:space="preserve"><value>Restore open session log windows and the active session page when Fluorite starts again.</value></data>
   <data name="Launch_Exited" xml:space="preserve"><value>The game closed.</value></data>
   <data name="Launch_Crashed" xml:space="preserve"><value>The game stopped unexpectedly (exit code {0}).</value></data>
   <data name="Launch_Cancelled" xml:space="preserve"><value>Launch cancelled.</value></data>

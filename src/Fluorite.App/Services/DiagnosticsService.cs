@@ -45,6 +45,7 @@ public sealed class DiagnosticsService(MclogsClient mclogs)
         if (await Dialogs.ShowAsync(Loc.Get("Diag_UploadTitle"), confirm, Loc.Get("Diag_UploadButton")) != ContentDialogResult.Primary)
             return;
 
+        game.EnsureArchiveLoaded();
         var text = LogRedactor.Redact(game.Archive.ToText(), game.Secrets);
         Uri url;
         try
@@ -119,6 +120,7 @@ public sealed class DiagnosticsService(MclogsClient mclogs)
     /// </summary>
     private static void WriteBundle(string path, RunningGame game)
     {
+        game.EnsureArchiveLoaded();
         var secrets = game.Secrets;
         var since = game.StartedAt?.UtcDateTime.AddSeconds(-5);
         AtomicFile.Write(path, temp =>
@@ -128,6 +130,8 @@ public sealed class DiagnosticsService(MclogsClient mclogs)
             Add(zip, "system.txt", SystemSummary(game));
             if (game.Launched?.Prepared.Command is { } command)
                 Add(zip, "launch-command.txt", command.ToDisplayString(secrets));
+            else if (game.RedactedLaunchCommand is { Length: > 0 } savedCommand)
+                Add(zip, "launch-command.txt", savedCommand);
 
             // Not when another game ran in the folder too, nor when they're newer than this game: they may be another
             // game's (another account's, whose secrets this session can't redact). Nor when it never started: they're
@@ -186,6 +190,13 @@ public sealed class DiagnosticsService(MclogsClient mclogs)
         {
             sb.AppendLine(inv, $"Java: {prepared.Java}");
             sb.AppendLine(inv, $"Version: {prepared.Version.Id} (needs Java {prepared.Version.JavaVersion?.MajorVersion.ToString(inv) ?? "8"})");
+        }
+        else if (game.JavaDescription is not null || game.VersionId is not null)
+        {
+            if (game.JavaDescription is not null)
+                sb.AppendLine(inv, $"Java: {game.JavaDescription}");
+            if (game.VersionId is not null)
+                sb.AppendLine(inv, $"Version: {game.VersionId} (needs Java {game.RequiredJavaMajor?.ToString(inv) ?? "8"})");
         }
         var manifest = game.Instance.Manifest;
         sb.AppendLine(inv, $"Instance: {game.Instance.Name}");

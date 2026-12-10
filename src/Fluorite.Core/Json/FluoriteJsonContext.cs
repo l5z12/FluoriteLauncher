@@ -37,4 +37,8 @@ namespace Fluorite.Core.Json;
 [JsonSerializable(typeof(News.ArticleSearch))]
 [JsonSerializable(typeof(News.ServiceDiscovery))]
 [JsonSerializable(typeof(Diagnostics.MclogsResponse))]
+[JsonSerializable(typeof(Sessions.SessionRecord))]
+[JsonSerializable(typeof(Sessions.SessionUiState))]
+[JsonSerializable(typeof(Diagnostics.CrashAnalysis))]
+[JsonSerializable(typeof(Diagnostics.CrashFinding))]
 public sealed partial class FluoriteJsonContext : JsonSerializerContext;

@@ -33,6 +33,7 @@ public sealed partial class MainWindow : Window
     private readonly TaskbarProgress _taskbar;
     private bool _hiddenForGame;
     private bool _exiting;
+    private bool _syncingNav;
 
     public MainWindow()
     {
@@ -229,16 +230,32 @@ public sealed partial class MainWindow : Window
     {
         if (!s_pages.TryGetValue(tag, out var page))
             return;
+        SelectNavItem(tag);
+        if (ContentFrame.CurrentSourcePageType != page || parameter is not null)
+            ContentFrame.Navigate(page, parameter);
+    }
+
+    private void SelectNavItem(string tag)
+    {
         foreach (var item in Nav.MenuItems.Concat(Nav.FooterMenuItems).OfType<NavigationViewItem>())
         {
             if (string.Equals((string)item.Tag, tag, StringComparison.OrdinalIgnoreCase))
             {
-                Nav.SelectedItem = item;
+                if (!ReferenceEquals(Nav.SelectedItem, item))
+                {
+                    _syncingNav = true;
+                    try
+                    {
+                        Nav.SelectedItem = item;
+                    }
+                    finally
+                    {
+                        _syncingNav = false;
+                    }
+                }
                 break;
             }
         }
-        if (ContentFrame.CurrentSourcePageType != page || parameter is not null)
-            ContentFrame.Navigate(page, parameter);
     }
 
     /// <summary>
@@ -286,7 +303,11 @@ public sealed partial class MainWindow : Window
         if (ContentFrame.CanGoBack)
             ContentFrame.GoBack();
         else
+        {
             NavigateTo("Activity");
+            ContentFrame.BackStack.Clear();
+            BackButton.IsEnabled = CanGoBack;
+        }
     }
 
     public void NavigateToProject(ProjectNavigation nav) =>
@@ -308,9 +329,11 @@ public sealed partial class MainWindow : Window
             ContentFrame.GoBack();
             return true;
         }
-        if (ParentPage(ContentFrame.Content) is { } parent)
+        if (ParentPage(ContentFrame.Content) is { } parent && s_pages.TryGetValue(parent, out var parentType))
         {
-            NavigateTo(parent);
+            // Synthesize the parent entry and call GoBack so BackStack becomes empty (no loop) and Forward returns here.
+            ContentFrame.BackStack.Add(new Microsoft.UI.Xaml.Navigation.PageStackEntry(parentType, null, null));
+            ContentFrame.GoBack();
             return true;
         }
         return false;
@@ -337,15 +360,19 @@ public sealed partial class MainWindow : Window
         BackButton.IsEnabled = CanGoBack;
     }
 
-    /// <summary>Where a sub-page goes back to when it was opened directly (a shortcut, a link, a notification).</summary>
+    /// <summary>
+    /// Where a page goes back to when the back stack is empty (opened directly from a shortcut, link, notification,
+    /// restored session, or after history was trimmed): sub-pages go to their section, main pages go to Home, and Home
+    /// is the root.
+    /// </summary>
     private static string? ParentPage(object? page) => page switch
     {
+        null or HomePage => null,
         InstancePage => "Library",
         SessionPage => "Activity",
         ProjectPage => "Browse",
         SkinPage => "Accounts",
-        PatchNotesPage => "Home",
-        _ => null,
+        _ => "Home",
     };
 
     private void BackButton_Click(object sender, RoutedEventArgs e) => GoBack();
@@ -368,27 +395,26 @@ public sealed partial class MainWindow : Window
             e.Handled = GoForward() || e.Handled;
     }
 
-    /// <summary>Going back or forward to a main page selects it in the navigation pane too.</summary>
+    /// <summary>Keeps the navigation pane's selection aligned with the active page (or a sub-page's parent tab).</summary>
     private void ContentFrame_Navigated(object sender, Microsoft.UI.Xaml.Navigation.NavigationEventArgs e)
     {
-        if (e.NavigationMode is not (Microsoft.UI.Xaml.Navigation.NavigationMode.Back or Microsoft.UI.Xaml.Navigation.NavigationMode.Forward))
-            return;
-        var tag = s_pages.FirstOrDefault(p => p.Value == e.SourcePageType).Key;
-        if (tag is null)
-            return;
-        foreach (var item in Nav.MenuItems.Concat(Nav.FooterMenuItems).OfType<NavigationViewItem>())
-        {
-            if (string.Equals((string)item.Tag, tag, StringComparison.OrdinalIgnoreCase))
-            {
-                Nav.SelectedItem = item;
-                break;
-            }
-        }
+        var tag = s_pages.FirstOrDefault(p => p.Value == e.SourcePageType).Key ?? ParentPage(ContentFrame.Content);
+        if (tag is not null)
+            SelectNavItem(tag);
     }
 
     private void Nav_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
+        if (_syncingNav)
+            return;
         if (args.SelectedItem is NavigationViewItem { Tag: string tag } && s_pages.TryGetValue(tag, out var page) && ContentFrame.CurrentSourcePageType != page)
+            ContentFrame.Navigate(page, null, args.RecommendedNavigationTransitionInfo);
+    }
+
+    /// <summary>Clicking the already-selected tab from a sub-page (e.g. Activity from SessionPage) returns to that tab.</summary>
+    private void Nav_ItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
+    {
+        if (args.InvokedItemContainer is NavigationViewItem { Tag: string tag } && s_pages.TryGetValue(tag, out var page) && ContentFrame.CurrentSourcePageType != page)
             ContentFrame.Navigate(page, null, args.RecommendedNavigationTransitionInfo);
     }
 
@@ -649,6 +675,7 @@ public sealed partial class MainWindow : Window
             ExitApplication();
             return;
         }
+        SaveOpenSessions();
         SessionWindow.CloseAll(); // Or they'd keep Fluorite running with no launcher to go back to.
         UndoOffer.CommitAll(); // Removals still waiting for Undo are final.
         _tray.Remove();
@@ -660,6 +687,7 @@ public sealed partial class MainWindow : Window
         _exiting = true;
         SavePlacement();
         await SaveUnsavedAsync();
+        SaveOpenSessions();
         SessionWindow.CloseAll();
         UndoOffer.CommitAll();
         _tray.Remove();
@@ -696,6 +724,7 @@ public sealed partial class MainWindow : Window
         _exiting = true;
         SavePlacement();
         await SaveUnsavedAsync();
+        SaveOpenSessions();
         UndoOffer.CommitAll();
         _tray.Remove();
         _notifications.Unregister();
@@ -705,6 +734,59 @@ public sealed partial class MainWindow : Window
         _notifications.Register();
         _ = UpdateTrayAsync();
         await Dialogs.ShowMessageAsync(Loc.Get("Restart_FailedTitle"), Loc.Get("Restart_Failed"));
+    }
+
+    /// <summary>Records which session windows and session page were open so the next launch can reopen them.</summary>
+    private void SaveOpenSessions()
+    {
+        var s = _settings.Current;
+        if (!s.RememberSessions || !s.RestoreSessionWindows)
+        {
+            _runner.Sessions.ClearUiState();
+            return;
+        }
+        bool WillPersist(RunningGame g) =>
+            (g.IsRunning && s.ReattachRunningGames && g.CanReattach) || (!g.IsActive && s.RememberFinishedSessions);
+
+        var openWindows = SessionWindow.OpenSessionIds()
+            .Where(id => _runner.Games.FirstOrDefault(g => g.Id == id) is { } g && WillPersist(g))
+            .ToList();
+        var activePage = ContentFrame.Content is SessionPage { Game: { } pageGame } && _runner.Games.Contains(pageGame) && WillPersist(pageGame)
+            ? pageGame.Id
+            : null;
+        _runner.Sessions.SaveUiState(new Core.Sessions.SessionUiState
+        {
+            OpenWindowSessionIds = openWindows,
+            ActivePageSessionId = activePage,
+        });
+    }
+
+    /// <summary>Reopens session windows and/or the session page from the previous run when configured.</summary>
+    public void RestoreOpenSessions(bool restorePage)
+    {
+        var state = _runner.Sessions.LoadUiState();
+        _runner.Sessions.ClearUiState();
+        var s = _settings.Current;
+        if (state is null || !s.RememberSessions || !s.RestoreSessionWindows)
+            return;
+
+        foreach (var id in state.OpenWindowSessionIds)
+        {
+            if (_runner.Games.FirstOrDefault(g => g.Id == id) is not { } game)
+                continue;
+            // Respect "Close the log window when the game closes" if the game finished cleanly while Fluorite was closed.
+            if (!game.IsActive && !game.CrashedOrFailed && s.CloseLogWindowOnExit)
+                continue;
+            SessionWindow.Open(game, Theme);
+        }
+
+        if (restorePage && state.ActivePageSessionId is { } pageId && ContentFrame.Content is HomePage
+            && _runner.Games.FirstOrDefault(g => g.Id == pageId) is { } pageGame)
+        {
+            OpenSession(pageGame, inWindow: false);
+            ContentFrame.BackStack.Clear();
+            BackButton.IsEnabled = CanGoBack;
+        }
     }
 
     /// <summary>

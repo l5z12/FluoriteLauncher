@@ -139,6 +139,32 @@ public sealed class LauncherSettings
     /// <summary>A game's log window closes as the game does; not after a crash, which it explains.</summary>
     public bool CloseLogWindowOnExit { get; set; } = true;
 
+    /// <summary>Remember running games and finished sessions when Fluorite closes or restarts.</summary>
+    public bool RememberSessions { get; set; } = true;
+
+    /// <summary>Reattach to games still running when Fluorite starts (live logs, play time, crash analysis, world backups).</summary>
+    public bool ReattachRunningGames { get; set; } = true;
+
+    /// <summary>Keep ended sessions and their logs in Activity and each instance's Sessions tab across restarts.</summary>
+    public bool RememberFinishedSessions { get; set; } = true;
+
+    public const int DefaultSessionHistoryLimit = 20;
+    public const int MinSessionHistoryLimit = 1;
+    public const int MaxSessionHistoryLimit = 200;
+
+    /// <summary>Maximum number of finished sessions kept on disk; older ones are removed automatically.</summary>
+    public int SessionHistoryLimit { get; set; } = DefaultSessionHistoryLimit;
+
+    public const int DefaultSessionRetentionDays = 14;
+    public const int MinSessionRetentionDays = 1;
+    public const int MaxSessionRetentionDays = 365;
+
+    /// <summary>Days finished sessions and their logs are kept, 1–365.</summary>
+    public int SessionRetentionDays { get; set; } = DefaultSessionRetentionDays;
+
+    /// <summary>Reopen session log windows and the session page that were open when Fluorite closed.</summary>
+    public bool RestoreSessionWindows { get; set; } = true;
+
     /// <summary>A log window's size, in DIPs: as the last one was closed.</summary>
     public const int DefaultLogWindowWidth = 960, DefaultLogWindowHeight = 640;
 

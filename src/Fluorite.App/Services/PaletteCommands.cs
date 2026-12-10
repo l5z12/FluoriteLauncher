@@ -14,7 +14,7 @@ internal static class PaletteCommands
         "Settings_MemoryAuto", "Settings_Resolution", "Settings_JvmArgs", "Settings_JvmPreset", "Settings_Gpu",
         "Settings_Priority", "Settings_Java", "Settings_OtherLaunchers", "Settings_Source",
         "Settings_Parallel", "Settings_DownloadDetails", "Settings_OnGameStart", "Settings_CloseToTray",
-        "Settings_OpenGameLog", "Settings_ShowLogOnLaunch", "Settings_ShowLogOnCrash", "Settings_CloseLogWindow", "Settings_NotifyExit", "Settings_DiscordPresence", "Settings_CheckMods",
+        "Settings_OpenGameLog", "Settings_ShowLogOnLaunch", "Settings_ShowLogOnCrash", "Settings_CloseLogWindow", "Settings_RememberSessions", "Settings_NotifyExit", "Settings_DiscordPresence", "Settings_CheckMods",
         "Settings_FixMods", "Settings_LoaderAvailability", "Settings_AutoBackup", "Settings_Language", "Settings_Theme", "Settings_LauncherWindow",
         "Settings_HomeLoading", "Settings_VersionCardClick",
         "Settings_DataRoot", "Settings_LogRetention", "Settings_About",

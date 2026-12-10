@@ -25,6 +25,7 @@ public sealed class DiscordService : IDisposable
             _presence = new DiscordPresence(id);
         runner.GameStarted += (_, _) => Update();
         runner.GameEnded += (_, _) => Update();
+        runner.SessionsRestored += (_, _) => Update();
     }
 
     /// <summary>Whether this build can show Rich Presence at all (the setting is hidden otherwise).</summary>

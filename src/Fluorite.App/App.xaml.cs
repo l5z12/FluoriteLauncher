@@ -76,7 +76,7 @@ public partial class App : Application
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
         // Resolve on the UI thread so it captures the UI DispatcherQueue.
-        _ = Get<GameRunner>();
+        var runner = Get<GameRunner>();
         _ = Get<DiscordService>(); // Follows game starts and exits from now on.
         var notifications = Get<NotificationService>();
         notifications.Register();
@@ -84,6 +84,8 @@ public partial class App : Application
         Window = new MainWindow();
         var current = AppInstance.GetCurrent();
         current.Activated += OnRedirectedActivation;
+
+        await runner.RestoreAsync();
 
         var activation = current.GetActivatedEventArgs();
         await ShowMainWindowAsync(Window, plainLaunch: activation.Kind == ExtendedActivationKind.Launch);
@@ -93,6 +95,8 @@ public partial class App : Application
             await Window.HandleActivationAsync(ActivationRequest.FromCommandLine(Environment.GetCommandLineArgs().Skip(1).ToList()));
         else
             await Window.HandleActivationAsync(ActivationRequest.FromAppActivation(activation));
+
+        Window.RestoreOpenSessions(restorePage: activation.Kind == ExtendedActivationKind.Launch);
 
         await Window.ShowWelcomeIfFirstRunAsync(force: StartupFlags.Current.ShowWelcome);
         if (StartupFlags.Current.ShowFlags)
