@@ -1522,5 +1522,6 @@
   <data name="Instance_LogSearchClose.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Close search</value></data>
   <data name="Instance_LogSearchClose.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Close (Esc)</value></data>
   <data name="Instance_LogSearchCount" xml:space="preserve"><value>{0} of {1}</value></data>
+  <data name="Instance_LogSearchCountCapped" xml:space="preserve"><value>{0} of {1}+</value></data>
   <data name="Instance_LogSearchNoResults" xml:space="preserve"><value>No results</value></data>
 </root>

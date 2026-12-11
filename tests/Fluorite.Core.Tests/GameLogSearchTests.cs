@@ -217,7 +217,7 @@ public class GameLogSearchTests
     }
 
     [Fact]
-    public void Resync_AfterFrontTrim_PreservesActiveEntryAndMatch()
+    public void Resync_AfterFrontTrim_PreservesActiveEntryAndSelectsFirstSurvivingWhenTrimmed()
     {
         var entries = new List<GameLogEntry>
         {
@@ -225,6 +225,8 @@ public class GameLogSearchTests
             Entry("hit 1", secondsOffset: 1),
             Entry("hit 2", secondsOffset: 2),
             Entry("hit 3", secondsOffset: 3),
+            Entry("hit 4", secondsOffset: 4),
+            Entry("hit 5", secondsOffset: 5),
         };
 
         var search = new GameLogSearch();
@@ -235,19 +237,59 @@ public class GameLogSearchTests
         Assert.Equal(2, search.ActiveIndex);
         var activeEntry = entries[search.ActiveMatch!.Value.EntryIndex];
 
-        // Trim first two lines (like GameRunner's chunk trim).
+        // Trim first two lines: hit 2 survives and stays active at index 0.
         entries.RemoveRange(0, 2);
         search.Resync(entries, activeEntry);
 
-        Assert.Equal(2, search.Count);
+        Assert.Equal(4, search.Count);
         Assert.Equal(0, search.ActiveIndex);
         Assert.Same(activeEntry, entries[search.ActiveMatch!.Value.EntryIndex]);
 
-        // Now trim the active entry itself: falls back safely to remaining match.
-        entries.RemoveAt(0);
-        search.Resync(entries, activeEntry);
-        Assert.Equal(1, search.Count);
+        // Move to index 1 (hit 3), then trim hit 2 and hit 3: must select first surviving match (hit 4, index 0), not skip to index 1 (hit 5).
+        search.Next();
+        Assert.Equal(1, search.ActiveIndex);
+        var trimmedActive = entries[search.ActiveMatch!.Value.EntryIndex];
+        entries.RemoveRange(0, 2);
+        search.Resync(entries, trimmedActive);
+
+        Assert.Equal(2, search.Count);
         Assert.Equal(0, search.ActiveIndex);
+        Assert.Equal("hit 4", entries[search.ActiveMatch!.Value.EntryIndex].Message);
+    }
+
+    [Fact]
+    public void MaxMatches_CapsRetainedMatchesAndSetsIsTruncated()
+    {
+        var entries = new List<GameLogEntry>
+        {
+            Entry("a a a"),
+            Entry("a a a"),
+            Entry("a a a"),
+        };
+
+        var search = new GameLogSearch();
+        search.Search(entries, "a", matchCase: false, maxMatches: 5);
+
+        Assert.Equal(5, search.Count);
+        Assert.True(search.IsTruncated);
+        Assert.Equal(0, search.ActiveIndex);
+
+        // Appending more entries while already truncated does not exceed the cap.
+        entries.Add(Entry("a a a"));
+        Assert.False(search.AppendEntries(entries));
+        Assert.Equal(5, search.Count);
+        Assert.True(search.IsTruncated);
+    }
+
+    [Fact]
+    public void Compute_RespectsCancellationToken()
+    {
+        var entries = Enumerable.Range(0, 1000).Select(i => Entry($"line {i}")).ToArray();
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        Assert.Throws<OperationCanceledException>(() =>
+            GameLogSearch.Compute(entries, "line", matchCase: false, cancellationToken: cts.Token));
     }
 
     [Fact]

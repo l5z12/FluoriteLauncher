@@ -29,6 +29,10 @@ public sealed partial class SessionLogPanel : UserControl
     {
         InitializeComponent();
         ActualThemeChanged += OnActualThemeChanged;
+        _searchDebounceTimer = DispatcherQueue.CreateTimer();
+        _searchDebounceTimer.Interval = TimeSpan.FromMilliseconds(120);
+        _searchDebounceTimer.IsRepeating = false;
+        _searchDebounceTimer.Tick += SearchDebounceTimer_Tick;
     }
 
     public SessionViewModel? ViewModel
@@ -59,6 +63,8 @@ public sealed partial class SessionLogPanel : UserControl
     public void Release()
     {
         _released = true;
+        CancelPendingSearch();
+        _searchDebounceTimer.Tick -= SearchDebounceTimer_Tick;
         _scrollRequestSeq++;
         ActualThemeChanged -= OnActualThemeChanged;
         if (_logScrollViewer is not null)
@@ -128,13 +134,17 @@ public sealed partial class SessionLogPanel : UserControl
 
     private readonly GameLogSearch _search = new();
     private readonly Dictionary<ListViewItem, (int Version, int EntryIndex)> _highlightedContainers = [];
+    private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _searchDebounceTimer;
     private ScrollViewer? _logScrollViewer;
     private ObservableCollection<GameLogEntry>? _observedLog;
+    private CancellationTokenSource? _searchCts;
     private GameLogEntry? _activeEntry;
     private bool _searchOpen;
     private int _searchAnchor;
+    private int _searchRunSeq;
     private int _scrollRequestSeq;
     private int _highlightVersion;
+    private int _logResetGeneration;
     private bool _logUpdateQueued;
     private bool _logResetNeeded;
     private bool _suppressSearchTextChanged;
@@ -152,7 +162,7 @@ public sealed partial class SessionLogPanel : UserControl
             FindButton.IsChecked = true;
             _searchAnchor = CurrentViewportStartIndex();
             if (!string.IsNullOrEmpty(SearchBox.Text))
-                RunSearch(scrollToMatch: true, announce: true);
+                _ = StartSearchAsync(scrollToMatch: true, announce: true);
             else
                 UpdateSearchUi(announce: false);
         }
@@ -169,6 +179,7 @@ public sealed partial class SessionLogPanel : UserControl
             SearchBox.Text = "";
             _suppressSearchTextChanged = false;
         }
+        CancelPendingSearch();
         if (!_searchOpen)
             return;
         _searchOpen = false;
@@ -241,18 +252,20 @@ public sealed partial class SessionLogPanel : UserControl
     private void NextMatch_Click(object sender, RoutedEventArgs e) => NavigateMatch(forward: true);
 
     private void MatchCase_Click(object sender, RoutedEventArgs e) =>
-        RunSearch(scrollToMatch: true, announce: true, anchorOverride: _search.ActiveMatch?.EntryIndex);
+        _ = StartSearchAsync(scrollToMatch: true, announce: true, anchorOverride: _search.ActiveMatch?.EntryIndex);
 
     private void ToggleMatchCase()
     {
         MatchCaseButton.IsChecked = MatchCaseButton.IsChecked != true;
-        RunSearch(scrollToMatch: true, announce: true, anchorOverride: _search.ActiveMatch?.EntryIndex);
+        _ = StartSearchAsync(scrollToMatch: true, announce: true, anchorOverride: _search.ActiveMatch?.EntryIndex);
     }
 
     private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
     {
         if (_suppressSearchTextChanged || !_searchOpen)
             return;
+        CancelPendingSearch();
+        _scrollRequestSeq++;
         if (string.IsNullOrEmpty(SearchBox.Text))
         {
             _searchAnchor = CurrentViewportStartIndex();
@@ -262,7 +275,15 @@ public sealed partial class SessionLogPanel : UserControl
             UpdateSearchUi(announce: false);
             return;
         }
-        RunSearch(scrollToMatch: true, announce: true);
+        // Debounce while typing so rapid keystrokes over long/repetitive logs never stall the UI thread.
+        _searchDebounceTimer.Start();
+    }
+
+    private void SearchDebounceTimer_Tick(Microsoft.UI.Dispatching.DispatcherQueueTimer sender, object args)
+    {
+        if (_released || !_searchOpen || string.IsNullOrEmpty(SearchBox.Text))
+            return;
+        _ = StartSearchAsync(scrollToMatch: true, announce: true);
     }
 
     private void SearchBox_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
@@ -277,12 +298,75 @@ public sealed partial class SessionLogPanel : UserControl
     private static bool IsAltDown(KeyRoutedEventArgs e) =>
         e.KeyStatus.IsMenuKeyDown || InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Menu).HasFlag(CoreVirtualKeyStates.Down);
 
-    private void RunSearch(bool scrollToMatch, bool announce, int? anchorOverride = null)
+    private void CancelPendingSearch()
     {
-        if (ViewModel?.Game?.Log is not { } log)
+        _searchDebounceTimer.Stop();
+        _searchRunSeq++;
+        if (_searchCts is { } cts)
+        {
+            _searchCts = null;
+            cts.Cancel();
+        }
+    }
+
+    /// <summary>
+    /// Scans a snapshot of the log off the UI thread (capped at <see cref="GameLogSearch.DefaultMaxMatches"/>) and
+    /// applies the results back on the UI thread, reconciling any lines appended or trimmed while the scan ran.
+    /// </summary>
+    private async Task StartSearchAsync(
+        bool scrollToMatch, bool announce, int? anchorOverride = null,
+        bool isResync = false, GameLogEntry? preserveEntry = null, GameLogMatch? preserveMatch = null)
+    {
+        CancelPendingSearch();
+        _scrollRequestSeq++;
+        if (_released || !_searchOpen || ViewModel?.Game?.Log is not { } log)
             return;
+
+        var query = isResync ? _search.Query : SearchBox.Text;
+        if (string.IsNullOrEmpty(query))
+            return;
+
+        var matchCase = isResync ? _search.MatchCase : MatchCaseButton.IsChecked == true;
         var anchor = anchorOverride ?? _searchAnchor;
-        _search.Search(log, SearchBox.Text, MatchCaseButton.IsChecked == true, anchor);
+        var snapshot = log.ToArray();
+        var startResetGen = _logResetGeneration;
+        var seq = _searchRunSeq;
+        var cts = new CancellationTokenSource();
+        _searchCts = cts;
+        var ct = cts.Token;
+
+        GameLogSearchResult result;
+        try
+        {
+            result = await Task.Run(() => isResync
+                ? GameLogSearch.ComputeResync(snapshot, query, matchCase, preserveEntry, preserveMatch, GameLogSearch.DefaultMaxMatches, ct)
+                : GameLogSearch.Compute(snapshot, query, matchCase, anchor, GameLogSearch.DefaultMaxMatches, ct), ct);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        finally
+        {
+            if (ReferenceEquals(_searchCts, cts))
+                _searchCts = null;
+            cts.Dispose();
+        }
+
+        if (_released || !_searchOpen || seq != _searchRunSeq || !ReferenceEquals(ViewModel?.Game?.Log, log))
+            return;
+
+        // If the log was trimmed or reset while the background scan ran, re-run against the updated collection.
+        if (_logResetGeneration != startResetGen)
+        {
+            _ = StartSearchAsync(scrollToMatch, announce, anchorOverride, isResync, preserveEntry, preserveMatch);
+            return;
+        }
+
+        _search.Apply(result);
+        if (log.Count > snapshot.Length)
+            _search.AppendEntries(log);
+
         _highlightVersion++;
         SyncActiveEntry(log);
         UpdateSearchUi(announce);
@@ -294,7 +378,16 @@ public sealed partial class SessionLogPanel : UserControl
 
     private void NavigateMatch(bool forward)
     {
-        if (!_searchOpen || !_search.HasQuery || _search.Count == 0 || ViewModel?.Game?.Log is not { } log)
+        if (!_searchOpen || ViewModel?.Game?.Log is not { } log)
+            return;
+        if (_searchDebounceTimer.IsRunning)
+        {
+            _ = StartSearchAsync(scrollToMatch: true, announce: true);
+            return;
+        }
+        if (_searchCts is not null && SearchBox.Text != _search.Query)
+            return;
+        if (!_search.HasQuery || _search.Count == 0)
             return;
         var match = forward ? _search.Next() : _search.Previous();
         if (match is null)
@@ -492,7 +585,8 @@ public sealed partial class SessionLogPanel : UserControl
         string text;
         if (hasMatches)
         {
-            text = Loc.Format("Instance_LogSearchCount", _search.ActiveIndex + 1, _search.Count);
+            var key = _search.IsTruncated ? "Instance_LogSearchCountCapped" : "Instance_LogSearchCount";
+            text = Loc.Format(key, _search.ActiveIndex + 1, _search.Count);
             MatchCountText.Foreground = Bind.ThemeBrush("TextFillColorSecondaryBrush", ActualTheme);
         }
         else
@@ -526,11 +620,17 @@ public sealed partial class SessionLogPanel : UserControl
 
     private void ObservedLog_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        if (_released || !_searchOpen || !_search.HasQuery)
+        if (_released || !_searchOpen)
             return;
         // Pure appends at the end can be scanned incrementally; trims/resets resync after the whole batch finishes.
         if (e.Action != NotifyCollectionChangedAction.Add || e.NewStartingIndex < _search.ScannedCount)
-            _logResetNeeded = true;
+        {
+            _logResetGeneration++;
+            if (_search.HasQuery)
+                _logResetNeeded = true;
+        }
+        if (!_search.HasQuery)
+            return;
         if (_logUpdateQueued)
             return;
         _logUpdateQueued = true;
@@ -547,13 +647,11 @@ public sealed partial class SessionLogPanel : UserControl
 
         if (needsReset)
         {
-            _search.Resync(log, _activeEntry);
-            _highlightVersion++;
-            SyncActiveEntry(log);
-            UpdateSearchUi(announce: false);
-            RefreshVisibleHighlights();
+            _scrollRequestSeq++;
+            if (!_searchDebounceTimer.IsRunning && _searchCts is null)
+                _ = StartSearchAsync(scrollToMatch: false, announce: false, isResync: true, preserveEntry: _activeEntry, preserveMatch: _search.ActiveMatch);
         }
-        else if (_search.AppendEntries(log))
+        else if (!_searchDebounceTimer.IsRunning && _searchCts is null && _search.AppendEntries(log))
         {
             _highlightVersion++;
             SyncActiveEntry(log);
