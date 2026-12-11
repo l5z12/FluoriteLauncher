@@ -1505,4 +1505,22 @@
   <data name="Content_FixSelectedIssues.Text" xml:space="preserve"><value>Fix problems</value></data>
   <data name="Crash_FixMods.Text" xml:space="preserve"><value>Fix mod problems</value></data>
   <data name="Crash_FixModsButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Fix mod problems</value></data>
+  <data name="Instance_CopyLogA11y.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Copy log</value></data>
+  <data name="Instance_UploadLogA11y.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Upload log to mclo.gs</value></data>
+  <data name="Instance_FindLog.Text" xml:space="preserve"><value>Find</value></data>
+  <data name="Instance_FindLogButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Find in log</value></data>
+  <data name="Instance_FindLogButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Find in log (Ctrl+F)</value></data>
+  <data name="Instance_LogFind.Text" xml:space="preserve"><value>Find</value></data>
+  <data name="Instance_LogSearchBox.PlaceholderText" xml:space="preserve"><value>Find in log</value></data>
+  <data name="Instance_LogSearchBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Find in log</value></data>
+  <data name="Instance_LogSearchMatchCase.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Match case</value></data>
+  <data name="Instance_LogSearchMatchCase.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Match case (Alt+C)</value></data>
+  <data name="Instance_LogSearchPrevious.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Previous match</value></data>
+  <data name="Instance_LogSearchPrevious.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Previous match (Shift+Enter)</value></data>
+  <data name="Instance_LogSearchNext.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Next match</value></data>
+  <data name="Instance_LogSearchNext.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Next match (Enter)</value></data>
+  <data name="Instance_LogSearchClose.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Close search</value></data>
+  <data name="Instance_LogSearchClose.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Close (Esc)</value></data>
+  <data name="Instance_LogSearchCount" xml:space="preserve"><value>{0} of {1}</value></data>
+  <data name="Instance_LogSearchNoResults" xml:space="preserve"><value>No results</value></data>
 </root>

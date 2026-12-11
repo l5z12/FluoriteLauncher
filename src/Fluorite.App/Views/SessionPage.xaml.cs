@@ -15,6 +15,9 @@ public sealed partial class SessionPage : Page
 
     public RunningGame? Game => View.Game;
 
+    /// <summary>Ctrl+F: the log's search bar; false while there is no log yet.</summary>
+    public bool FocusSearch() => View.FocusSearch();
+
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
         if (e.Parameter is RunningGame game)

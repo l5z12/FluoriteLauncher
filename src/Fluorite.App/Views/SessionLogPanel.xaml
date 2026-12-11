@@ -20,73 +20,127 @@
                        TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" />
         </StackPanel>
 
-        <StackPanel Orientation="Horizontal" Spacing="8" Visibility="{x:Bind local:Bind.Visible(ViewModel.HasLog), Mode=OneWay, FallbackValue=Collapsed}">
-            <Button x:Name="CopyLogButton" Click="CopyLog_Click" x:Uid="Instance_CopyLogA11y">
+        <local:ToolbarPanel Visibility="{x:Bind local:Bind.Visible(ViewModel.HasLog), Mode=OneWay, FallbackValue=Collapsed}">
+            <Button x:Name="CopyLogButton" local:ToolbarPanel.Shrink="True" Click="CopyLog_Click" x:Uid="Instance_CopyLogA11y">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                     <local:CopyIcon x:Name="CopyLogIcon" FontSize="12" />
                     <TextBlock x:Uid="Instance_CopyLog" />
                 </StackPanel>
             </Button>
-            <Button Command="{x:Bind ViewModel.UploadLogCommand, Mode=OneWay}" x:Uid="Instance_UploadLogA11y">
+            <Button local:ToolbarPanel.Shrink="True" Command="{x:Bind ViewModel.UploadLogCommand, Mode=OneWay}" x:Uid="Instance_UploadLogA11y">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                     <FontIcon Glyph="&#xE898;" FontSize="12" />
                     <TextBlock x:Uid="Instance_UploadLog" />
                 </StackPanel>
             </Button>
             <ToggleButton x:Name="AutoScroll" x:Uid="Instance_AutoScroll" IsChecked="True" Click="AutoScroll_Click" />
-        </StackPanel>
+            <ToggleButton x:Name="FindButton" local:ToolbarPanel.Far="True" local:ToolbarPanel.Shrink="True" Click="FindButton_Click" x:Uid="Instance_FindLogButton">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <FontIcon Glyph="&#xE721;" FontSize="12" />
+                    <TextBlock x:Uid="Instance_FindLog" />
+                </StackPanel>
+            </ToggleButton>
+        </local:ToolbarPanel>
+
         <Border Grid.Row="1" Style="{StaticResource CardBorderStyle}" Padding="0" Visibility="{x:Bind local:Bind.Visible(ViewModel.HasLog), Mode=OneWay, FallbackValue=Collapsed}">
-            <!-- No add/remove animations (every new line would slide in) and no per-line scrolling: the panel itself
-                 keeps the newest line in view while auto-scroll is on. Lines are selected as rows (drag, Shift/Ctrl+click,
-                 Ctrl+A) and copied with Ctrl+C or the context menu; per-line text selection couldn't span lines. -->
-            <ListView x:Name="LogList" ItemsSource="{x:Bind ViewModel.Game.Log, Mode=OneWay}" SelectionMode="Extended" Padding="8"
-                      Loaded="LogList_Loaded" SelectionChanged="LogList_SelectionChanged" ContextRequested="LogList_ContextRequested"
-                      KeyboardAcceleratorPlacementMode="Hidden">
-                <ListView.KeyboardAccelerators>
-                    <KeyboardAccelerator Key="C" Modifiers="Control" Invoked="CopySelected_Invoked" />
-                </ListView.KeyboardAccelerators>
-                <ListView.ContextFlyout>
-                    <MenuFlyout>
-                        <MenuFlyoutItem x:Name="CopySelectedItem" x:Uid="Instance_LogCopySelected" Click="CopySelected_Click" KeyboardAcceleratorTextOverride="Ctrl+C">
-                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8C8;" /></MenuFlyoutItem.Icon>
-                        </MenuFlyoutItem>
-                        <MenuFlyoutItem x:Uid="Instance_LogSelectAll" Click="SelectAll_Click" KeyboardAcceleratorTextOverride="Ctrl+A">
-                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8B3;" /></MenuFlyoutItem.Icon>
-                        </MenuFlyoutItem>
-                        <MenuFlyoutItem x:Uid="Instance_LogCopyAll" Click="CopyLog_Click">
-                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8C8;" /></MenuFlyoutItem.Icon>
-                        </MenuFlyoutItem>
-                    </MenuFlyout>
-                </ListView.ContextFlyout>
-                <ListView.ItemContainerTransitions>
-                    <TransitionCollection />
-                </ListView.ItemContainerTransitions>
-                <ListView.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <ItemsStackPanel ItemsUpdatingScrollMode="KeepLastItemInView" />
-                    </ItemsPanelTemplate>
-                </ListView.ItemsPanel>
-                <ListView.ItemContainerStyle>
-                    <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
-                        <Setter Property="MinHeight" Value="0" />
-                        <Setter Property="Padding" Value="4,1" />
-                    </Style>
-                </ListView.ItemContainerStyle>
-                <ListView.ItemTemplate>
-                    <DataTemplate x:DataType="logging:GameLogEntry">
-                        <StackPanel>
-                            <TextBlock FontFamily="Cascadia Mono, Consolas" FontSize="12" TextWrapping="Wrap">
-                                <Run Text="{x:Bind local:Bind.Time(Timestamp)}" Foreground="{ThemeResource LogTimestampBrush}" />
-                                <Run Text="{x:Bind local:Bind.Level(Level)}" Foreground="{x:Bind local:Bind.LevelBrush(Level)}" FontWeight="SemiBold" />
-                                <Run Text="{x:Bind Message}" Foreground="{x:Bind local:Bind.LevelBrush(Level)}" />
-                            </TextBlock>
-                            <TextBlock Text="{x:Bind Throwable}" FontFamily="Cascadia Mono, Consolas" FontSize="12" TextWrapping="Wrap"
-                                       Foreground="{ThemeResource SystemFillColorCriticalBrush}"
-                                       Visibility="{x:Bind local:Bind.VisibleIfText(Throwable), FallbackValue=Collapsed}" />
-                        </StackPanel>
-                    </DataTemplate>
-                </ListView.ItemTemplate>
-            </ListView>
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!-- Ctrl+F search bar: docked at the top of the log card so it never covers log text or the scrollbar. -->
+                <Border x:Name="SearchBar" Visibility="Collapsed" Padding="8,6" CornerRadius="7,7,0,0"
+                        Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
+                        BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
+                    <Grid ColumnSpacing="4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" MaxWidth="360" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="SearchBox" x:Uid="Instance_LogSearchBox" IsSpellCheckEnabled="False" VerticalAlignment="Center"
+                                 TextChanged="SearchBox_TextChanged" PreviewKeyDown="SearchBox_PreviewKeyDown" />
+                        <TextBlock x:Name="MatchCountText" Grid.Column="1" VerticalAlignment="Center" Margin="6,0"
+                                   Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   Visibility="Collapsed" />
+                        <ToggleButton x:Name="MatchCaseButton" Grid.Column="2" x:Uid="Instance_LogSearchMatchCase" Click="MatchCase_Click"
+                                      VerticalAlignment="Center" Padding="0" Width="32" Height="32"
+                                      FontSize="12" FontWeight="SemiBold" Content="Aa" />
+                        <Button x:Name="PreviousMatchButton" Grid.Column="3" Style="{StaticResource SubtleButtonStyle}"
+                                x:Uid="Instance_LogSearchPrevious" Click="PreviousMatch_Click" IsEnabled="False"
+                                VerticalAlignment="Center" Padding="0" Width="32" Height="32">
+                            <FontIcon Glyph="&#xE70E;" FontSize="12" />
+                        </Button>
+                        <Button x:Name="NextMatchButton" Grid.Column="4" Style="{StaticResource SubtleButtonStyle}"
+                                x:Uid="Instance_LogSearchNext" Click="NextMatch_Click" IsEnabled="False"
+                                VerticalAlignment="Center" Padding="0" Width="32" Height="32">
+                            <FontIcon Glyph="&#xE70D;" FontSize="12" />
+                        </Button>
+                        <Button x:Name="CloseSearchButton" Grid.Column="5" Style="{StaticResource SubtleButtonStyle}"
+                                x:Uid="Instance_LogSearchClose" Click="CloseSearch_Click"
+                                VerticalAlignment="Center" Padding="0" Width="32" Height="32">
+                            <FontIcon Glyph="&#xE711;" FontSize="12" />
+                        </Button>
+                    </Grid>
+                </Border>
+
+                <!-- No add/remove animations (every new line would slide in) and no per-line scrolling: the panel itself
+                     keeps the newest line in view while auto-scroll is on. Lines are selected as rows (drag, Shift/Ctrl+click,
+                     Ctrl+A) and copied with Ctrl+C or the context menu; per-line text selection couldn't span lines. -->
+                <ListView x:Name="LogList" Grid.Row="1" ItemsSource="{x:Bind ViewModel.Game.Log, Mode=OneWay}" SelectionMode="Extended" Padding="8"
+                          Loaded="LogList_Loaded" SelectionChanged="LogList_SelectionChanged" ContextRequested="LogList_ContextRequested"
+                          ContainerContentChanging="LogList_ContainerContentChanging" KeyboardAcceleratorPlacementMode="Hidden">
+                    <ListView.KeyboardAccelerators>
+                        <KeyboardAccelerator Key="C" Modifiers="Control" Invoked="CopySelected_Invoked" />
+                    </ListView.KeyboardAccelerators>
+                    <ListView.ContextFlyout>
+                        <MenuFlyout>
+                            <MenuFlyoutItem x:Name="CopySelectedItem" x:Uid="Instance_LogCopySelected" Click="CopySelected_Click" KeyboardAcceleratorTextOverride="Ctrl+C">
+                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8C8;" /></MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutItem x:Uid="Instance_LogSelectAll" Click="SelectAll_Click" KeyboardAcceleratorTextOverride="Ctrl+A">
+                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8B3;" /></MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutItem x:Uid="Instance_LogCopyAll" Click="CopyLog_Click">
+                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8C8;" /></MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutSeparator />
+                            <MenuFlyoutItem x:Uid="Instance_LogFind" Click="FindMenu_Click" KeyboardAcceleratorTextOverride="Ctrl+F">
+                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE721;" /></MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                        </MenuFlyout>
+                    </ListView.ContextFlyout>
+                    <ListView.ItemContainerTransitions>
+                        <TransitionCollection />
+                    </ListView.ItemContainerTransitions>
+                    <ListView.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <ItemsStackPanel ItemsUpdatingScrollMode="KeepLastItemInView" />
+                        </ItemsPanelTemplate>
+                    </ListView.ItemsPanel>
+                    <ListView.ItemContainerStyle>
+                        <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+                            <Setter Property="MinHeight" Value="0" />
+                            <Setter Property="Padding" Value="4,1" />
+                        </Style>
+                    </ListView.ItemContainerStyle>
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="logging:GameLogEntry">
+                            <StackPanel>
+                                <!-- Runs stay flush (no XAML whitespace between them) so TextHighlighter indices match GameLogFormatter.FormatDisplayLine exactly. -->
+                                <TextBlock FontFamily="Cascadia Mono, Consolas" FontSize="12" TextWrapping="Wrap"><Run Text="{x:Bind local:Bind.Time(Timestamp)}" Foreground="{ThemeResource LogTimestampBrush}" /><Run Text=" " /><Run Text="{x:Bind local:Bind.LevelPrefix(Level)}" Foreground="{x:Bind local:Bind.LevelBrush(Level)}" FontWeight="SemiBold" /><Run Text="{x:Bind Message}" Foreground="{x:Bind local:Bind.LevelBrush(Level)}" /></TextBlock>
+                                <TextBlock Text="{x:Bind Throwable}" FontFamily="Cascadia Mono, Consolas" FontSize="12" TextWrapping="Wrap"
+                                           Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                                           Visibility="{x:Bind local:Bind.VisibleIfText(Throwable), FallbackValue=Collapsed}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+            </Grid>
         </Border>
     </Grid>
 </UserControl>

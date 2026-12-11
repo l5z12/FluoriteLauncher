@@ -166,6 +166,9 @@ public sealed partial class MainWindow : Window
             case InstancePage instance:
                 args.Handled = instance.FocusSearch();
                 break;
+            case SessionPage session:
+                args.Handled = session.FocusSearch();
+                break;
         }
     }
 
