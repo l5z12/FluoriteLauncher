@@ -1505,4 +1505,23 @@
   <data name="Content_FixSelectedIssues.Text" xml:space="preserve"><value>修复问题</value></data>
   <data name="Crash_FixMods.Text" xml:space="preserve"><value>修复模组问题</value></data>
   <data name="Crash_FixModsButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>修复模组问题</value></data>
+  <data name="Instance_CopyLogA11y.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>复制日志</value></data>
+  <data name="Instance_UploadLogA11y.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>上传日志到 mclo.gs</value></data>
+  <data name="Instance_FindLog.Text" xml:space="preserve"><value>查找</value></data>
+  <data name="Instance_FindLogButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>在日志中查找</value></data>
+  <data name="Instance_FindLogButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>在日志中查找 (Ctrl+F)</value></data>
+  <data name="Instance_LogFind.Text" xml:space="preserve"><value>查找</value></data>
+  <data name="Instance_LogSearchBox.PlaceholderText" xml:space="preserve"><value>在日志中查找</value></data>
+  <data name="Instance_LogSearchBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>在日志中查找</value></data>
+  <data name="Instance_LogSearchMatchCase.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>区分大小写</value></data>
+  <data name="Instance_LogSearchMatchCase.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>区分大小写 (Alt+C)</value></data>
+  <data name="Instance_LogSearchPrevious.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>上一个匹配项</value></data>
+  <data name="Instance_LogSearchPrevious.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>上一个匹配项 (Shift+Enter)</value></data>
+  <data name="Instance_LogSearchNext.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>下一个匹配项</value></data>
+  <data name="Instance_LogSearchNext.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>下一个匹配项 (Enter)</value></data>
+  <data name="Instance_LogSearchClose.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>关闭查找</value></data>
+  <data name="Instance_LogSearchClose.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>关闭 (Esc)</value></data>
+  <data name="Instance_LogSearchCount" xml:space="preserve"><value>{0} / {1}</value></data>
+  <data name="Instance_LogSearchCountCapped" xml:space="preserve"><value>{0} / {1}+</value></data>
+  <data name="Instance_LogSearchNoResults" xml:space="preserve"><value>无结果</value></data>
 </root>

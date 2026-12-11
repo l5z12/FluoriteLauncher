@@ -71,8 +71,9 @@ public static class Bind
     public static Brush SessionText(bool preparing, bool running, bool crashed, ElementTheme theme) =>
         preparing || running || crashed ? SessionBrush(preparing, running, crashed, theme) : Resource("TextFillColorSecondaryBrush", theme);
     public static string PinText(bool pinned) => Services.Loc.Get(pinned ? "Content_Unpin" : "Content_Pin");
-    public static string Time(DateTimeOffset t) => t.ToLocalTime().ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
-    public static string Level(GameLogLevel l) => l == GameLogLevel.Unknown ? "" : l.ToString().ToUpperInvariant();
+    public static string Time(DateTimeOffset t) => GameLogFormatter.FormatTime(t);
+    public static string Level(GameLogLevel l) => GameLogFormatter.FormatLevel(l);
+    public static string LevelPrefix(GameLogLevel l) => GameLogFormatter.FormatLevelPrefix(l);
 
     public static Brush LevelBrush(GameLogLevel level) => level switch
     {
@@ -81,6 +82,8 @@ public static class Bind
         GameLogLevel.Debug or GameLogLevel.Trace => Resource("TextFillColorTertiaryBrush"),
         _ => Resource("TextFillColorPrimaryBrush"),
     };
+
+    internal static Brush ThemeBrush(string key, ElementTheme theme) => Resource(key, theme);
 
     private static Brush Resource(string key) => (Brush)Application.Current.Resources[key];
 

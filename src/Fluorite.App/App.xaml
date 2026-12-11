@@ -15,12 +15,20 @@
                     <SolidColorBrush x:Key="FluoriteBrandBrush" Color="#1F7F62" />
                     <SolidColorBrush x:Key="FluoriteTealBrush" Color="#00897B" />
                     <SolidColorBrush x:Key="LogTimestampBrush" Color="#7A7A7A" />
+                    <SolidColorBrush x:Key="LogSearchMatchBackgroundBrush" Color="#FCE883" />
+                    <SolidColorBrush x:Key="LogSearchMatchForegroundBrush" Color="#000000" />
+                    <SolidColorBrush x:Key="LogSearchCurrentBackgroundBrush" Color="#B85000" />
+                    <SolidColorBrush x:Key="LogSearchCurrentForegroundBrush" Color="#FFFFFF" />
                     <SolidColorBrush x:Key="FluoriteOnBrandBrush" Color="#FFFFFF" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
                     <SolidColorBrush x:Key="FluoriteBrandBrush" Color="#72D3AE" />
                     <SolidColorBrush x:Key="FluoriteTealBrush" Color="#1DE9B6" />
                     <SolidColorBrush x:Key="LogTimestampBrush" Color="#8A8A8A" />
+                    <SolidColorBrush x:Key="LogSearchMatchBackgroundBrush" Color="#5E4B10" />
+                    <SolidColorBrush x:Key="LogSearchMatchForegroundBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="LogSearchCurrentBackgroundBrush" Color="#F59E0B" />
+                    <SolidColorBrush x:Key="LogSearchCurrentForegroundBrush" Color="#000000" />
                     <!-- Dark letters: white on the light green is hard to read. -->
                     <SolidColorBrush x:Key="FluoriteOnBrandBrush" Color="#000000" />
                 </ResourceDictionary>
@@ -28,6 +36,10 @@
                     <SolidColorBrush x:Key="FluoriteBrandBrush" Color="{ThemeResource SystemColorHighlightColor}" />
                     <SolidColorBrush x:Key="FluoriteTealBrush" Color="{ThemeResource SystemColorHighlightColor}" />
                     <SolidColorBrush x:Key="LogTimestampBrush" Color="{ThemeResource SystemColorGrayTextColor}" />
+                    <SolidColorBrush x:Key="LogSearchMatchBackgroundBrush" Color="{ThemeResource SystemColorHotlightColor}" />
+                    <SolidColorBrush x:Key="LogSearchMatchForegroundBrush" Color="{ThemeResource SystemColorHighlightTextColor}" />
+                    <SolidColorBrush x:Key="LogSearchCurrentBackgroundBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+                    <SolidColorBrush x:Key="LogSearchCurrentForegroundBrush" Color="{ThemeResource SystemColorHighlightTextColor}" />
                     <SolidColorBrush x:Key="FluoriteOnBrandBrush" Color="{ThemeResource SystemColorHighlightTextColor}" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>

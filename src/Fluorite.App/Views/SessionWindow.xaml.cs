@@ -31,7 +31,7 @@ public sealed partial class SessionWindow : Window
         game.PropertyChanged += Game_PropertyChanged;
         Place();
 
-        // Ctrl+W closes it, as a tab would.
+        // Ctrl+W closes it, as a tab would; Ctrl+F searches the log, as in the launcher.
         var close = new KeyboardAccelerator { Key = Windows.System.VirtualKey.W, Modifiers = Windows.System.VirtualKeyModifiers.Control };
         close.Invoked += (_, args) =>
         {
@@ -39,6 +39,14 @@ public sealed partial class SessionWindow : Window
             CloseWithDialog();
         };
         Root.KeyboardAccelerators.Add(close);
+        var find = new KeyboardAccelerator { Key = Windows.System.VirtualKey.F, Modifiers = Windows.System.VirtualKeyModifiers.Control };
+        find.Invoked += (_, args) =>
+        {
+            if (Dialogs.IsOpenOver(this))
+                return;
+            args.Handled = View.FocusSearch();
+        };
+        Root.KeyboardAccelerators.Add(find);
         Root.KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
 
         Activated += (_, args) =>

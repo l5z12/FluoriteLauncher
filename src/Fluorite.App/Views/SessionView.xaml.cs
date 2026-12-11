@@ -2,6 +2,7 @@ using Fluorite.App.Services;
 using Fluorite.App.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 
 namespace Fluorite.App.Views;
 
@@ -41,6 +42,11 @@ public sealed partial class SessionView : UserControl
     }
 
     public RunningGame? Game => ViewModel.Game;
+
+    /// <summary>Ctrl+F: opens and focuses the log's search bar; false while there is no log yet.</summary>
+    public bool FocusSearch() => Log.OpenSearch();
+
+    private void Root_PreviewKeyDown(object sender, KeyRoutedEventArgs e) => Log.HandlePreviewKeyDown(e);
 
     /// <summary>The page or window is gone: the game outlives it, and its updates mustn't reach controls no longer shown.</summary>
     public void Release()
