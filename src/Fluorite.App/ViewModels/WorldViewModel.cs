@@ -25,6 +25,7 @@ public sealed partial class WorldViewModel(GameRunner runner, ShortcutService sh
 {
     private WorldStore? _store;
     private CancellationTokenSource? _measure;
+    private readonly SemaphoreSlim _backupsGate = new(1, 1);
     private int _iconGeneration;
     private int _refreshGeneration;
     private int _backupsGeneration;
@@ -425,15 +426,30 @@ public sealed partial class WorldViewModel(GameRunner runner, ShortcutService sh
         if (_store is not { } store || _detached)
             return;
         var generation = ++_backupsGeneration;
-        var list = await Task.Run(() => store.GetBackups(WorldFolder));
-        if (_detached || generation != _backupsGeneration)
-            return;
-        Backups.Clear();
-        foreach (var b in list)
-            Backups.Add(new WorldBackupItem(b));
+        await _backupsGate.WaitAsync();
+        try
+        {
+            if (_detached || generation != _backupsGeneration)
+                return;
+            var list = await Task.Run(() => store.GetBackups(WorldFolder));
+            if (_detached || generation != _backupsGeneration)
+                return;
+            Backups.Clear();
+            foreach (var b in list)
+                Backups.Add(new WorldBackupItem(b));
+            UpdateBackupStats();
+        }
+        finally
+        {
+            _backupsGate.Release();
+        }
+    }
+
+    private void UpdateBackupStats()
+    {
         HasNoBackups = Backups.Count == 0;
         BackupCountText = Formats.Count(Backups.Count);
-        BackupSizeTip = Backups.Count > 0 ? Formats.Size(list.Sum(b => b.Size)) : null;
+        BackupSizeTip = Backups.Count > 0 ? Formats.Size(Backups.Sum(b => b.Backup.Size)) : null;
     }
 
     // ── Operations ───────────────────────────────────────────────────────
@@ -753,13 +769,28 @@ public sealed partial class WorldViewModel(GameRunner runner, ShortcutService sh
 
     public async Task DeleteBackupAsync(WorldBackupItem item, bool permanent = false)
     {
-        if (await StashAsync(item.Backup.Path, permanent) is not { } stash)
-            return;
         _backupsGeneration++;
-        Backups.Remove(item);
-        HasNoBackups = Backups.Count == 0;
-        BackupCountText = Formats.Count(Backups.Count);
-        BackupSizeTip = Backups.Count > 0 ? Formats.Size(Backups.Sum(b => b.Backup.Size)) : null;
+        await _backupsGate.WaitAsync();
+        RemovalStash? stash;
+        try
+        {
+            if (_detached)
+                return;
+            _backupsGeneration++;
+            if (await StashAsync(item.Backup.Path, permanent) is not { } created)
+                return;
+            stash = created;
+            for (var i = Backups.Count - 1; i >= 0; i--)
+            {
+                if (string.Equals(Backups[i].Backup.Path, item.Backup.Path, StringComparison.OrdinalIgnoreCase))
+                    Backups.RemoveAt(i);
+            }
+            UpdateBackupStats();
+        }
+        finally
+        {
+            _backupsGate.Release();
+        }
         OfferUndo(new UndoOffer(UndoOffer.RemovedText([item.Title], permanent), async () =>
         {
             var allBack = await Task.Run(stash.Restore);
