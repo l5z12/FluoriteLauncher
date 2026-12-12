@@ -1022,6 +1022,79 @@
   <data name="Worlds_BackingUp" xml:space="preserve"><value>正在备份 {0}…</value></data>
   <data name="Worlds_AutoBackedUp" xml:space="preserve"><value>已备份世界 {0}。</value></data>
   <data name="Worlds_AutoBackupFailed" xml:space="preserve"><value>自动备份世界失败：{0}</value></data>
+  <data name="World_HardcoreBadge.Text" xml:space="preserve"><value>极限</value></data>
+  <data name="World_SnapshotBadge.Text" xml:space="preserve"><value>快照</value></data>
+  <data name="World_PlayButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>进入此世界</value></data>
+  <data name="World_BackUp.Text" xml:space="preserve"><value>备份</value></data>
+  <data name="World_ExportItem.Text" xml:space="preserve"><value>导出为 .zip…</value></data>
+  <data name="World_RestoreOldLevelDat.Content" xml:space="preserve"><value>还原 level.dat_old</value></data>
+  <data name="World_TabOverview.Text" xml:space="preserve"><value>概览</value></data>
+  <data name="World_TabBackups.Text" xml:space="preserve"><value>备份</value></data>
+  <data name="World_TabDataPacks.Text" xml:space="preserve"><value>数据包</value></data>
+  <data name="World_TabSettings.Text" xml:space="preserve"><value>设置</value></data>
+  <data name="World_StatWorldTime.Text" xml:space="preserve"><value>世界时长</value></data>
+  <data name="World_StatBackupsButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>备份</value></data>
+  <data name="World_StatBackups.Text" xml:space="preserve"><value>备份</value></data>
+  <data name="World_Seed.Text" xml:space="preserve"><value>种子</value></data>
+  <data name="World_CopySeedButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>复制种子</value></data>
+  <data name="World_CopySeedButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>复制种子</value></data>
+  <data name="World_GameMode.Text" xml:space="preserve"><value>游戏模式</value></data>
+  <data name="World_Difficulty.Text" xml:space="preserve"><value>难度</value></data>
+  <data name="World_CheatsLabel.Text" xml:space="preserve"><value>作弊</value></data>
+  <data name="World_Version.Text" xml:space="preserve"><value>Minecraft 版本</value></data>
+  <data name="World_Spawn.Text" xml:space="preserve"><value>出生点</value></data>
+  <data name="World_CopySpawnButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>复制出生点坐标</value></data>
+  <data name="World_CopySpawnButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>复制出生点坐标</value></data>
+  <data name="World_Generator.Text" xml:space="preserve"><value>世界类型</value></data>
+  <data name="World_Dimensions.Text" xml:space="preserve"><value>维度</value></data>
+  <data name="World_Operations.Text" xml:space="preserve"><value>操作</value></data>
+  <data name="Worlds_RenameText.Text" xml:space="preserve"><value>重命名</value></data>
+  <data name="World_DuplicateText.Text" xml:space="preserve"><value>创建副本</value></data>
+  <data name="World_ExportText.Text" xml:space="preserve"><value>导出 .zip</value></data>
+  <data name="World_ShortcutText.Text" xml:space="preserve"><value>创建快捷方式</value></data>
+  <data name="World_DeleteButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>删除（按住 Shift 永久删除）</value></data>
+  <data name="World_DeleteText.Text" xml:space="preserve"><value>删除</value></data>
+  <data name="Worlds_BackUpNowText.Text" xml:space="preserve"><value>立即备份</value></data>
+  <data name="World_SettingsHint.Text" xml:space="preserve"><value>更改会写入 level.dat（旧文件会保留为 level.dat_old）。编辑前请先关闭游戏。</value></data>
+  <data name="World_SettingsName.Header" xml:space="preserve"><value>世界名称</value></data>
+  <data name="World_SettingsGameMode.Header" xml:space="preserve"><value>默认游戏模式</value></data>
+  <data name="World_ModeSurvivalItem.Content" xml:space="preserve"><value>生存</value></data>
+  <data name="World_ModeCreativeItem.Content" xml:space="preserve"><value>创造</value></data>
+  <data name="World_ModeAdventureItem.Content" xml:space="preserve"><value>冒险</value></data>
+  <data name="World_ModeSpectatorItem.Content" xml:space="preserve"><value>旁观</value></data>
+  <data name="World_SettingsDifficulty.Header" xml:space="preserve"><value>难度</value></data>
+  <data name="World_DifficultyPeacefulItem.Content" xml:space="preserve"><value>和平</value></data>
+  <data name="World_DifficultyEasyItem.Content" xml:space="preserve"><value>简单</value></data>
+  <data name="World_DifficultyNormalItem.Content" xml:space="preserve"><value>普通</value></data>
+  <data name="World_DifficultyHardItem.Content" xml:space="preserve"><value>困难</value></data>
+  <data name="World_SettingsDifficultyLocked.Header" xml:space="preserve"><value>锁定难度</value></data>
+  <data name="World_SettingsCheats.Header" xml:space="preserve"><value>允许作弊</value></data>
+  <data name="World_SettingsHardcore.Header" xml:space="preserve"><value>极限模式</value></data>
+  <data name="World_ResetChanges.Content" xml:space="preserve"><value>重置</value></data>
+  <data name="World_LessThanMinute" xml:space="preserve"><value>不足 1 分钟</value></data>
+  <data name="World_InGameDay" xml:space="preserve"><value>第 {0} 天</value></data>
+  <data name="World_DifficultyPeaceful" xml:space="preserve"><value>和平</value></data>
+  <data name="World_DifficultyEasy" xml:space="preserve"><value>简单</value></data>
+  <data name="World_DifficultyNormal" xml:space="preserve"><value>普通</value></data>
+  <data name="World_DifficultyHard" xml:space="preserve"><value>困难</value></data>
+  <data name="World_DifficultyLockedFormat" xml:space="preserve"><value>{0}（已锁定）</value></data>
+  <data name="World_CheatsOn" xml:space="preserve"><value>已开启</value></data>
+  <data name="World_CheatsOff" xml:space="preserve"><value>已关闭</value></data>
+  <data name="World_VersionWithData" xml:space="preserve"><value>{0}（数据版本 {1}）</value></data>
+  <data name="World_DataVersionOnly" xml:space="preserve"><value>数据版本 {0}</value></data>
+  <data name="World_GeneratorDefault" xml:space="preserve"><value>默认</value></data>
+  <data name="World_GeneratorFlat" xml:space="preserve"><value>超平坦</value></data>
+  <data name="World_GeneratorLargeBiomes" xml:space="preserve"><value>巨型生物群系</value></data>
+  <data name="World_GeneratorAmplified" xml:space="preserve"><value>放大化</value></data>
+  <data name="World_GeneratorSingleBiome" xml:space="preserve"><value>单一生物群系</value></data>
+  <data name="World_GeneratorDebug" xml:space="preserve"><value>调试模式</value></data>
+  <data name="World_DimensionOverworld" xml:space="preserve"><value>主世界</value></data>
+  <data name="World_DimensionNether" xml:space="preserve"><value>下界</value></data>
+  <data name="World_DimensionEnd" xml:space="preserve"><value>末地</value></data>
+  <data name="World_Exported" xml:space="preserve"><value>已导出至 {0}。</value></data>
+  <data name="World_ExportFailed" xml:space="preserve"><value>无法导出世界：{0}</value></data>
+  <data name="World_RestoredOldLevelDat" xml:space="preserve"><value>已从 level.dat_old 还原 level.dat。</value></data>
+  <data name="World_RestoreOldLevelDatFailed" xml:space="preserve"><value>无法还原 level.dat_old：{0}</value></data>
   <data name="JumpList_RecentWorlds" xml:space="preserve"><value>最近的世界</value></data>
   <data name="JumpList_PlayWorld" xml:space="preserve"><value>在 {1} 中进入 {0}</value></data>
   <data name="Servers_AddButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>添加服务器</value></data>
@@ -1287,7 +1360,7 @@
   <data name="Account_OfflineBadChar" xml:space="preserve"><value>玩家名不能包含“{0}”。</value></data>
   <data name="Accounts_OfflineName.Description" xml:space="preserve"><value>3–16 个字母、数字或下划线</value></data>
   <data name="Common_Copied" xml:space="preserve"><value>已复制</value></data>
-  <data name="Worlds_PlayButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>进入此世界 (Enter)</value></data>
+  <data name="Worlds_PlayButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>进入此世界 (Ctrl+Enter)</value></data>
   <data name="Servers_JoinButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>加入服务器 (Enter)</value></data>
   <data name="Library_Ungrouped" xml:space="preserve"><value>未分组</value></data>
   <data name="Library_GroupExpanded" xml:space="preserve"><value>{0}，{1} 个实例，已展开</value></data>

@@ -262,6 +262,8 @@ public sealed partial class ContentListViewModel(ContentService content, Content
     [ObservableProperty] public partial bool IsEmpty { get; set; }
 
     public bool IsDataPacks => Kind == ContentKind.DataPack;
+    public bool IsWorldLocked { get; private set; }
+    public bool ShowWorldPicker => IsDataPacks && !IsWorldLocked;
     public bool IsMods => Kind == ContentKind.Mod;
     public bool HasWorlds => Worlds.Count > 0;
 
@@ -286,6 +288,7 @@ public sealed partial class ContentListViewModel(ContentService content, Content
     {
         Instance = instance;
         Kind = kind;
+        IsWorldLocked = false;
         installer.ContentChanged += OnContentChanged;
         if (kind == ContentKind.Mod)
             installer.DismissalsChanged += OnDismissalsChanged;
@@ -296,6 +299,27 @@ public sealed partial class ContentListViewModel(ContentService content, Content
             SelectedWorld = Worlds.FirstOrDefault();
         }
         OnPropertyChanged(nameof(IsDataPacks));
+        OnPropertyChanged(nameof(IsWorldLocked));
+        OnPropertyChanged(nameof(ShowWorldPicker));
+        OnPropertyChanged(nameof(IsMods));
+        OnPropertyChanged(nameof(HasWorlds));
+        OnPropertyChanged(nameof(NoLoader));
+        OnPropertyChanged(nameof(EmptyText));
+    }
+
+    /// <summary>Data packs tab scoped to one world (on <see cref="Views.WorldPage"/>), without the world picker.</summary>
+    public void InitializeForWorld(GameInstance instance, string worldFolder)
+    {
+        Instance = instance;
+        Kind = ContentKind.DataPack;
+        IsWorldLocked = true;
+        installer.ContentChanged += OnContentChanged;
+        Worlds.Clear();
+        Worlds.Add(worldFolder);
+        SelectedWorld = worldFolder;
+        OnPropertyChanged(nameof(IsDataPacks));
+        OnPropertyChanged(nameof(IsWorldLocked));
+        OnPropertyChanged(nameof(ShowWorldPicker));
         OnPropertyChanged(nameof(IsMods));
         OnPropertyChanged(nameof(HasWorlds));
         OnPropertyChanged(nameof(NoLoader));

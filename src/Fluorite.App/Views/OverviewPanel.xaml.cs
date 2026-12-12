@@ -2,6 +2,7 @@ using Fluorite.App.Services;
 using Fluorite.App.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Windows.ApplicationModel.DataTransfer;
 
 namespace Fluorite.App.Views;
@@ -44,10 +45,40 @@ public sealed partial class OverviewPanel : UserControl
             ShowTab?.Invoke(tab);
     }
 
+    private void OpenWorld_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel?.Instance is { } instance && Bind.ItemOf<WorldItemViewModel>(sender) is { } world)
+            App.Window?.NavigateToWorld(new WorldNavigation(instance, world.Info.FolderName));
+    }
+
     private void PlayWorld_Click(object sender, RoutedEventArgs e)
     {
         if (Bind.ItemOf<WorldItemViewModel>(sender) is { } world)
             ViewModel?.Play(world);
+    }
+
+    private void ShowWorldInFolder_Click(object sender, RoutedEventArgs e)
+    {
+        if (Bind.ItemOf<WorldItemViewModel>(sender) is { } world)
+            WorldsViewModel.ShowInFolder(world);
+    }
+
+    private void WorldCard_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (sender is not UIElement card || !ItemKeys.HasFocus(card) || Bind.ItemOf<WorldItemViewModel>(sender) is not { } world)
+            return;
+        switch (ItemKeys.Chord(e))
+        {
+            case ItemKeys.Play when world.CanPlay:
+                ViewModel?.Play(world);
+                break;
+            case ItemKeys.ShowInFolder:
+                WorldsViewModel.ShowInFolder(world);
+                break;
+            default:
+                return;
+        }
+        e.Handled = true;
     }
 
     private void Screenshot_Click(object sender, RoutedEventArgs e)

@@ -55,6 +55,47 @@ public sealed partial class WorldStore(string gameDirectory)
         return new DirectoryInfo(directory).EnumerateFiles("*", options).Sum(f => f.Length);
     }
 
+    /// <summary>Dimensions present in a world folder (Overworld, Nether, The End) with their sizes on disk.</summary>
+    public static IReadOnlyList<WorldDimension> GetDimensions(string worldDirectory)
+    {
+        if (!Directory.Exists(worldDirectory))
+            return [];
+        var result = new List<WorldDimension>(3);
+
+        // 26.x stores dimensions under dimensions/minecraft/{overworld,the_nether,the_end}.
+        var modernRoot = Path.Combine(worldDirectory, "dimensions", "minecraft");
+        if (Directory.Exists(modernRoot))
+        {
+            var modernOverworld = Path.Combine(modernRoot, "overworld");
+            if (Directory.Exists(modernOverworld))
+                result.Add(new WorldDimension("overworld", "dimensions/minecraft/overworld", GetSize(modernOverworld)));
+            var modernNether = Path.Combine(modernRoot, "the_nether");
+            if (Directory.Exists(modernNether))
+                result.Add(new WorldDimension("nether", "dimensions/minecraft/the_nether", GetSize(modernNether)));
+            var modernEnd = Path.Combine(modernRoot, "the_end");
+            if (Directory.Exists(modernEnd))
+                result.Add(new WorldDimension("the_end", "dimensions/minecraft/the_end", GetSize(modernEnd)));
+            if (result.Count > 0)
+                return result;
+        }
+
+        var overworldRegion = Path.Combine(worldDirectory, "region");
+        if (Directory.Exists(overworldRegion))
+        {
+            var size = GetSize(overworldRegion)
+                + GetSize(Path.Combine(worldDirectory, "entities"))
+                + GetSize(Path.Combine(worldDirectory, "poi"));
+            result.Add(new WorldDimension("overworld", "region", size));
+        }
+        var nether = Path.Combine(worldDirectory, "DIM-1");
+        if (Directory.Exists(nether))
+            result.Add(new WorldDimension("nether", "DIM-1", GetSize(nether)));
+        var end = Path.Combine(worldDirectory, "DIM1");
+        if (Directory.Exists(end))
+            result.Add(new WorldDimension("the_end", "DIM1", GetSize(end)));
+        return result;
+    }
+
     // ── Backups ───────────────────────────────────────────────────────────
 
     /// <summary>World backups in <c>backups/</c>, newest first; optionally only those of one world folder.</summary>
@@ -109,42 +150,87 @@ public sealed partial class WorldStore(string gameDirectory)
     {
         Directory.CreateDirectory(BackupsDirectory);
         var stamp = DateTime.Now.ToString(TimestampFormat, CultureInfo.InvariantCulture);
-        var path = AvailablePath(BackupsDirectory, $"{stamp}_{world.FolderName}", ".zip");
-        var temp = path + ".partial";
-        var root = new DirectoryInfo(world.Path);
-        var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
-        var files = root.EnumerateFiles("*", options).Where(f => !IsSessionLock(root, f)).ToList();
-        var total = Math.Max(1, files.Sum(f => f.Length));
-        long done = 0;
+        var baseName = $"{stamp}_{world.FolderName}";
+        var temp = Path.Combine(BackupsDirectory, $".backup-{Guid.NewGuid():N}.partial");
         try
         {
-            using (var fs = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
-            using (var zip = new ZipArchive(fs, ZipArchiveMode.Create))
-            {
-                if (automatic)
-                    zip.Comment = AutomaticBackupComment;
-                foreach (var dir in root.EnumerateDirectories("*", options).Where(d => !d.EnumerateFileSystemInfos().Any()))
-                    zip.CreateEntry($"{world.FolderName}/{Relative(root, dir.FullName)}/");
-                foreach (var file in files)
-                {
-                    ct.ThrowIfCancellationRequested();
-                    var entry = zip.CreateEntry($"{world.FolderName}/{Relative(root, file.FullName)}", CompressionLevel.Fastest);
-                    entry.LastWriteTime = file.LastWriteTime;
-                    using (var src = new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-                    using (var dst = entry.Open())
-                        src.CopyTo(dst);
-                    done += file.Length;
-                    progress?.Report((double)done / total);
-                }
-            }
-            File.Move(temp, path);
+            WriteWorldZipToFile(world, temp, automatic ? AutomaticBackupComment : null, progress, ct);
+            var path = MoveToAvailablePath(temp, BackupsDirectory, baseName, ".zip");
+            return new WorldBackup(path, world.FolderName, DateTimeOffset.Now, new FileInfo(path).Length) { IsAutomatic = automatic };
         }
         catch
         {
             TryDelete(temp);
             throw;
         }
-        return new WorldBackup(path, world.FolderName, DateTimeOffset.Now, new FileInfo(path).Length) { IsAutomatic = automatic };
+    }
+
+    /// <summary>
+    /// Exports a world to a standalone <c>.zip</c> archive at <paramref name="destinationZipPath"/> (replacing any
+    /// existing file atomically). Skips <c>session.lock</c> and reads open files shared.
+    /// </summary>
+    public static void ExportZip(WorldInfo world, string destinationZipPath, IProgress<double>? progress = null, CancellationToken ct = default)
+    {
+        var fullDest = Path.GetFullPath(destinationZipPath);
+        var dir = Path.GetDirectoryName(fullDest);
+        if (!string.IsNullOrEmpty(dir))
+            Directory.CreateDirectory(dir);
+        var temp = $"{fullDest}.{Guid.NewGuid():N}.partial";
+        try
+        {
+            WriteWorldZipToFile(world, temp, comment: null, progress, ct);
+            File.Move(temp, fullDest, overwrite: true);
+        }
+        catch
+        {
+            TryDelete(temp);
+            throw;
+        }
+    }
+
+    private static string MoveToAvailablePath(string tempFile, string directory, string baseName, string extension)
+    {
+        var safe = SafeFileName(baseName);
+        for (var i = 0; ; i++)
+        {
+            var candidate = i == 0 ? safe : $"{safe} ({i.ToString(CultureInfo.InvariantCulture)})";
+            var path = Path.Combine(directory, candidate + extension);
+            try
+            {
+                File.Move(tempFile, path, overwrite: false);
+                return path;
+            }
+            catch (IOException) when (File.Exists(path) || Directory.Exists(path))
+            {
+                // Another concurrent backup claimed this name first; try the next suffix.
+            }
+        }
+    }
+
+    private static void WriteWorldZipToFile(WorldInfo world, string tempPath, string? comment, IProgress<double>? progress, CancellationToken ct)
+    {
+        var root = new DirectoryInfo(world.Path);
+        var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = false, AttributesToSkip = FileAttributes.ReparsePoint };
+        var files = root.EnumerateFiles("*", options).Where(f => !IsSessionLock(root, f)).ToList();
+        var total = Math.Max(1, files.Sum(f => f.Length));
+        long done = 0;
+        using var fs = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        using var zip = new ZipArchive(fs, ZipArchiveMode.Create);
+        if (comment is not null)
+            zip.Comment = comment;
+        foreach (var dir in root.EnumerateDirectories("*", options).Where(d => !d.EnumerateFileSystemInfos().Any()))
+            zip.CreateEntry($"{world.FolderName}/{Relative(root, dir.FullName)}/");
+        foreach (var file in files)
+        {
+            ct.ThrowIfCancellationRequested();
+            var entry = zip.CreateEntry($"{world.FolderName}/{Relative(root, file.FullName)}", CompressionLevel.Fastest);
+            entry.LastWriteTime = file.LastWriteTime;
+            using (var src = new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            using (var dst = entry.Open())
+                src.CopyTo(dst);
+            done += file.Length;
+            progress?.Report((double)done / total);
+        }
     }
 
     /// <summary>Deletes all but the newest <paramref name="keep"/> automatic backups of a world. Returns how many went.</summary>
@@ -205,6 +291,63 @@ public sealed partial class WorldStore(string gameDirectory)
 
     /// <summary>Changes the name shown in game (the folder keeps its name).</summary>
     public static void Rename(WorldInfo world, string newName) => SetLevelName(world.Path, newName);
+
+    /// <summary>Updates editable fields of <c>level.dat</c>, preserving all other (including modded) NBT tags.</summary>
+    public static void UpdateSettings(WorldInfo world, WorldSettingsUpdate update)
+    {
+        var levelDat = Path.Combine(world.Path, "level.dat");
+        var root = NbtFile.Read(levelDat, out var compression);
+        var data = root.GetCompound("Data") ?? throw new InvalidDataException("level.dat has no Data compound.");
+        if (update.Name is { Length: > 0 } name)
+            data.Set("LevelName", name);
+        if (update.GameMode is { } mode)
+            data.Set("GameType", (int)mode);
+        if (data.GetCompound("difficulty_settings") is { } difficultySettings)
+        {
+            if (update.Difficulty is { } difficulty)
+                difficultySettings.Set("difficulty", difficulty.ToString().ToLowerInvariant());
+            if (update.DifficultyLocked is { } locked)
+                difficultySettings.Set("locked", locked);
+            if (update.Hardcore is { } hardcore)
+                difficultySettings.Set("hardcore", hardcore);
+        }
+        else
+        {
+            if (update.Difficulty is { } difficulty)
+                data["Difficulty"] = new NbtByte((sbyte)difficulty);
+            if (update.DifficultyLocked is { } locked)
+                data.Set("DifficultyLocked", locked);
+            if (update.Hardcore is { } hardcore)
+                data.Set("hardcore", hardcore);
+        }
+        if (update.CheatsEnabled is { } cheats)
+            data.Set("allowCommands", cheats);
+        NbtFile.WriteSafely(levelDat, root, compression == NbtCompression.None ? NbtCompression.GZip : compression);
+    }
+
+    /// <summary>Restores <c>level.dat</c> from <c>level.dat_old</c> after validating that <c>level.dat_old</c> is readable.</summary>
+    public static void RestoreOldLevelDat(WorldInfo world)
+    {
+        var levelDat = Path.Combine(world.Path, "level.dat");
+        var oldLevelDat = Path.Combine(world.Path, "level.dat_old");
+        if (!File.Exists(oldLevelDat))
+            throw new FileNotFoundException("level.dat_old does not exist.", oldLevelDat);
+        // Validate before touching level.dat.
+        var root = NbtFile.Read(oldLevelDat, out var compression);
+        if (root.GetCompound("Data") is null)
+            throw new InvalidDataException("level.dat_old has no Data compound.");
+        var temp = levelDat + "_new";
+        NbtFile.Write(temp, root, compression == NbtCompression.None ? NbtCompression.GZip : compression);
+        try
+        {
+            File.Move(temp, levelDat, overwrite: true);
+        }
+        catch
+        {
+            TryDelete(temp);
+            throw;
+        }
+    }
 
     private static void SetLevelName(string worldDirectory, string name)
     {
@@ -332,9 +475,6 @@ public sealed partial class WorldStore(string gameDirectory)
                 return candidate;
         }
     }
-
-    private static string AvailablePath(string directory, string name, string extension) =>
-        Path.Combine(directory, AvailableName(directory, name, extension) + extension);
 
     /// <summary>Makes a world name usable as a Windows folder name.</summary>
     public static string SafeFileName(string name)

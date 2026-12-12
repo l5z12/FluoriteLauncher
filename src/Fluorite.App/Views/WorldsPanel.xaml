@@ -60,8 +60,8 @@
                 <ColumnDefinition Width="340" />
             </Grid.ColumnDefinitions>
 
-            <ListView x:Name="List" ItemsSource="{x:Bind ViewModel.Worlds, Mode=OneWay}" SelectionMode="Single"
-                      SelectedItem="{x:Bind ViewModel.SelectedWorld, Mode=TwoWay}" ContainerContentChanging="List_ContainerContentChanging"
+            <ListView x:Name="List" ItemsSource="{x:Bind ViewModel.Worlds, Mode=OneWay}" SelectionMode="None"
+                      IsItemClickEnabled="True" ItemClick="List_ItemClick" ContainerContentChanging="List_ContainerContentChanging"
                       ContextRequested="Rows_ContextRequested">
                 <!-- On no row (a row opens its own menu). -->
                 <ListView.ContextFlyout>
@@ -83,7 +83,7 @@
                 </ListView.ContextFlyout>
                 <ListView.ItemTemplate>
                     <DataTemplate x:DataType="vm:WorldItemViewModel">
-                        <Grid ColumnSpacing="12" Padding="0,8" AutomationProperties.Name="{x:Bind Name, Mode=OneWay}" DoubleTapped="World_DoubleTapped" Tag="{x:Bind}">
+                        <Grid ColumnSpacing="12" Padding="0,8" AutomationProperties.Name="{x:Bind Name, Mode=OneWay}" Tag="{x:Bind}">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="48" />
                                 <ColumnDefinition Width="*" />
@@ -120,6 +120,10 @@
                                     <FontIcon Glyph="&#xE712;" FontSize="14" />
                                     <Button.Flyout>
                                         <MenuFlyout>
+                                            <MenuFlyoutItem x:Uid="Menu_Open" Tag="{x:Bind}" Click="Open_Click" KeyboardAcceleratorTextOverride="Enter">
+                                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8A7;" /></MenuFlyoutItem.Icon>
+                                            </MenuFlyoutItem>
+                                            <MenuFlyoutSeparator />
                                             <MenuFlyoutItem x:Uid="Worlds_RenameItem" Tag="{x:Bind}" Click="Rename_Click" KeyboardAcceleratorTextOverride="F2" IsEnabled="{x:Bind local:Bind.Not(HasError), Mode=OneWay}">
                                                 <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8AC;" /></MenuFlyoutItem.Icon>
                                             </MenuFlyoutItem>
@@ -157,21 +161,14 @@
                 <TextBlock x:Uid="Worlds_Empty" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="420" />
             </StackPanel>
 
-            <!-- Backups of the selected world (all backups when none is selected) -->
+            <!-- All backups of this instance's worlds (including deleted ones). -->
             <Border Grid.Column="1" Style="{StaticResource CardBorderStyle}" Padding="12">
                 <Grid RowSpacing="8">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
-                    <Grid ColumnSpacing="8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="{x:Bind ViewModel.BackupsHeader, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                        <Button Grid.Column="1" x:Uid="Worlds_BackUpNow" Click="BackupSelected_Click" IsEnabled="{x:Bind ViewModel.HasSelection, Mode=OneWay}" />
-                    </Grid>
+                    <TextBlock Text="{x:Bind ViewModel.BackupsHeader, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                     <ListView x:Name="BackupList" Grid.Row="1" ItemsSource="{x:Bind ViewModel.Backups, Mode=OneWay}" SelectionMode="None" Margin="-12,0"
                               ContextRequested="Rows_ContextRequested">
                         <ListView.ItemTemplate>

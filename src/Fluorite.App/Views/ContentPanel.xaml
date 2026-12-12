@@ -42,7 +42,7 @@
                 </StackPanel>
             </Button>
             <ComboBox x:Uid="Content_World" MinWidth="200" ItemsSource="{x:Bind ViewModel.Worlds, Mode=OneWay}" SelectedItem="{x:Bind ViewModel.SelectedWorld, Mode=TwoWay}"
-                      Visibility="{x:Bind local:Bind.Visible(ViewModel.IsDataPacks), Mode=OneWay}" />
+                      Visibility="{x:Bind local:Bind.Visible(ViewModel.ShowWorldPicker), Mode=OneWay}" />
             <ProgressRing Width="20" Height="20" IsActive="{x:Bind local:Bind.Any(ViewModel.IsLoading, ViewModel.IsChecking), Mode=OneWay}" />
             <TextBox local:ToolbarPanel.Far="True" x:Name="FilterBox" x:Uid="Content_Filter" Width="220" Text="{x:Bind ViewModel.Filter, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
             <Button local:ToolbarPanel.Far="True" Command="{x:Bind ViewModel.OpenFolderCommand, Mode=OneWay}" x:Uid="Common_OpenFolderButton">

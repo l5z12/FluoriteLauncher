@@ -166,6 +166,9 @@ public sealed partial class MainWindow : Window
             case InstancePage instance:
                 args.Handled = instance.FocusSearch();
                 break;
+            case WorldPage world:
+                args.Handled = world.FocusSearch();
+                break;
             case SessionPage session:
                 args.Handled = session.FocusSearch();
                 break;
@@ -316,6 +319,15 @@ public sealed partial class MainWindow : Window
     public void NavigateToProject(ProjectNavigation nav) =>
         ContentFrame.Navigate(typeof(ProjectPage), nav, new SlideNavigationTransitionInfo { Effect = SlideNavigationTransitionEffect.FromRight });
 
+    public void NavigateToWorld(WorldNavigation nav)
+    {
+        if (ContentFrame.Content is WorldPage { ViewModel: { Instance: { } shown, WorldFolder: var folder } }
+            && string.Equals(shown.Id, nav.Instance.Id, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(folder, nav.WorldFolder, StringComparison.OrdinalIgnoreCase))
+            return;
+        ContentFrame.Navigate(typeof(WorldPage), nav, new SlideNavigationTransitionInfo { Effect = SlideNavigationTransitionEffect.FromRight });
+    }
+
     public void NavigateToSkin(Fluorite.Auth.Accounts.Account account) =>
         ContentFrame.Navigate(typeof(SkinPage), account, new SlideNavigationTransitionInfo { Effect = SlideNavigationTransitionEffect.FromRight });
 
@@ -371,7 +383,7 @@ public sealed partial class MainWindow : Window
     private static string? ParentPage(object? page) => page switch
     {
         null or HomePage => null,
-        InstancePage => "Library",
+        InstancePage or WorldPage => "Library",
         SessionPage => "Activity",
         ProjectPage => "Browse",
         SkinPage => "Accounts",
