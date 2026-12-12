@@ -6,7 +6,6 @@ using Fluorite.App.Services;
 using Fluorite.Core.Instances;
 using Fluorite.Core.Launch;
 using Fluorite.Core.Worlds;
-using Fluorite.Platform.Windows.Shell;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 
@@ -27,6 +26,8 @@ public sealed partial class WorldViewModel(GameRunner runner, ShortcutService sh
     private WorldStore? _store;
     private CancellationTokenSource? _measure;
     private int _iconGeneration;
+    private int _refreshGeneration;
+    private int _backupsGeneration;
     private bool _syncingEdit;
     private bool _detached;
 
@@ -49,7 +50,7 @@ public sealed partial class WorldViewModel(GameRunner runner, ShortcutService sh
     [ObservableProperty] public partial ImageSource? Icon { get; set; }
     [ObservableProperty] public partial bool IsLoading { get; set; }
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanAct), nameof(CanCopy), nameof(CanEditSettings), nameof(CanRestoreOldLevelDat))]
+    [NotifyPropertyChangedFor(nameof(CanModify), nameof(CanAct), nameof(CanCopy), nameof(CanEditSettings), nameof(CanRestoreOldLevelDat))]
     public partial bool IsBusy { get; set; }
 
     [ObservableProperty]
@@ -84,7 +85,7 @@ public sealed partial class WorldViewModel(GameRunner runner, ShortcutService sh
     public bool IsHardcore => World?.Hardcore == true;
     public bool IsSnapshot => World?.IsSnapshot == true;
     public bool CheatsEnabled => World?.CheatsEnabled == true;
-    public bool CanModify => !IsGameRunning && !IsDeleted;
+    public bool CanModify => !IsGameRunning && !IsDeleted && !IsBusy;
     public bool CanPlay => World is not null && !HasError && !IsDeleted && !IsGameRunning && CanOpenWorlds;
     public bool CanAct => World is not null && !IsDeleted && !IsBusy;
     public bool CanCopy => CanAct && !HasError;
@@ -234,8 +235,10 @@ public sealed partial class WorldViewModel(GameRunner runner, ShortcutService sh
             || EditHardcore != w.Hardcore;
     }
 
-    private void SyncEditFields()
+    private void SyncEditFields(bool force = false)
     {
+        if (!force && HasSettingsChanges)
+            return;
         _syncingEdit = true;
         try
         {
@@ -305,20 +308,23 @@ public sealed partial class WorldViewModel(GameRunner runner, ShortcutService sh
     // ── Refresh / Measure / Icon ─────────────────────────────────────────
 
     [RelayCommand]
-    public async Task RefreshAsync()
+    public Task RefreshAsync() => RefreshAsync(forceSyncEdit: false);
+
+    private async Task RefreshAsync(bool forceSyncEdit)
     {
         if (_store is not { } store || _detached)
             return;
+        var generation = ++_refreshGeneration;
         IsLoading = true;
         Error = null;
         try
         {
             var info = await Task.Run(() => store.Find(WorldFolder));
-            if (_detached)
+            if (_detached || generation != _refreshGeneration)
                 return;
             World = info;
             IsDeleted = info is null;
-            SyncEditFields();
+            SyncEditFields(force: forceSyncEdit);
             if (info is not null)
             {
                 _ = LoadIconAsync(info.IconPath);
@@ -336,11 +342,13 @@ public sealed partial class WorldViewModel(GameRunner runner, ShortcutService sh
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Error = ex.Message;
+            if (generation == _refreshGeneration)
+                Error = ex.Message;
         }
         finally
         {
-            IsLoading = false;
+            if (generation == _refreshGeneration)
+                IsLoading = false;
         }
     }
 
@@ -416,8 +424,9 @@ public sealed partial class WorldViewModel(GameRunner runner, ShortcutService sh
     {
         if (_store is not { } store || _detached)
             return;
+        var generation = ++_backupsGeneration;
         var list = await Task.Run(() => store.GetBackups(WorldFolder));
-        if (_detached)
+        if (_detached || generation != _backupsGeneration)
             return;
         Backups.Clear();
         foreach (var b in list)
@@ -474,7 +483,7 @@ public sealed partial class WorldViewModel(GameRunner runner, ShortcutService sh
         try
         {
             await Task.Run(() => WorldStore.Rename(world, name));
-            await RefreshAsync();
+            await RefreshAsync(forceSyncEdit: true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {
@@ -589,7 +598,7 @@ public sealed partial class WorldViewModel(GameRunner runner, ShortcutService sh
                 Hardcore = EditHardcore,
             };
             await Task.Run(() => WorldStore.UpdateSettings(world, update));
-            await RefreshAsync();
+            await RefreshAsync(forceSyncEdit: true);
             SettingsStatus = Loc.Get("Settings_Saved");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
@@ -605,34 +614,42 @@ public sealed partial class WorldViewModel(GameRunner runner, ShortcutService sh
     [RelayCommand]
     private void ResetSettings()
     {
-        SyncEditFields();
+        SyncEditFields(force: true);
         SettingsStatus = null;
     }
 
     public async Task DeleteWorldAsync(bool permanent = false)
     {
-        if (World is not { } world || !EnsureNotRunning())
+        if (World is not { } world || IsBusy || !EnsureNotRunning())
             return;
-        if (await StashAsync(world.Path, permanent) is not { } stash)
-            return;
-        var worldName = world.Name;
-        Status = null;
-        Error = null;
-        await RefreshAsync();
-        OfferUndo(new UndoOffer(UndoOffer.RemovedText([worldName], permanent), async () =>
+        IsBusy = true;
+        try
         {
-            var allBack = await Task.Run(stash.Restore);
-            await RefreshAsync();
-            if (!allBack)
-                Error = Loc.Get("Undo_NotAllBack");
-        }, stash.Commit));
+            if (await StashAsync(world.Path, permanent) is not { } stash)
+                return;
+            var worldName = world.Name;
+            Status = null;
+            Error = null;
+            await RefreshAsync(forceSyncEdit: true);
+            OfferUndo(new UndoOffer(UndoOffer.RemovedText([worldName], permanent), async () =>
+            {
+                var allBack = await Task.Run(stash.Restore);
+                await RefreshAsync(forceSyncEdit: true);
+                if (!allBack)
+                    Error = Loc.Get("Undo_NotAllBack");
+            }, stash.Commit));
+        }
+        finally
+        {
+            IsBusy = false;
+        }
     }
 
     // ── Backups ──────────────────────────────────────────────────────────
 
     public async Task RestoreBackupAsync(WorldBackupItem item)
     {
-        if (_store is not { } store)
+        if (_store is not { } store || Instance is not { } instance || IsBusy)
             return;
         var backup = item.Backup;
         var existing = store.Find(backup.WorldFolder);
@@ -644,13 +661,31 @@ public sealed partial class WorldViewModel(GameRunner runner, ShortcutService sh
                 Dialogs.Text(Loc.Format("Worlds_RestoreBody", item.Title)),
                 primary: Loc.Get("Worlds_RestoreReplace"),
                 secondary: Loc.Get("Worlds_RestoreAsCopy"));
+            void SyncReplaceEnabled(object? _, System.ComponentModel.PropertyChangedEventArgs e)
+            {
+                if (e.PropertyName is nameof(CanModify) or nameof(IsGameRunning) or nameof(IsDeleted) or nameof(IsBusy))
+                    dialog.IsPrimaryButtonEnabled = CanModify;
+            }
             dialog.IsPrimaryButtonEnabled = CanModify;
-            var result = await Dialogs.ShowAsync(dialog);
+            PropertyChanged += SyncReplaceEnabled;
+            ContentDialogResult result;
+            try
+            {
+                result = await Dialogs.ShowAsync(dialog);
+            }
+            finally
+            {
+                PropertyChanged -= SyncReplaceEnabled;
+            }
             if (result == ContentDialogResult.None)
                 return;
             asCopy = result == ContentDialogResult.Secondary;
+            if (!asCopy && !EnsureNotRunning())
+                return;
         }
 
+        if (IsBusy)
+            return;
         Status = null;
         Error = null;
         IsBusy = true;
@@ -667,24 +702,44 @@ public sealed partial class WorldViewModel(GameRunner runner, ShortcutService sh
                 {
                     var copyFolder = WorldStore.AvailableName(store.SavesDirectory, backup.WorldFolder, "");
                     var path = store.Restore(backup, copyFolder);
-                    WorldStore.Rename(WorldInfo.Read(path), $"{existing.Name} ({backup.Created.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)})");
+                    try
+                    {
+                        WorldStore.Rename(WorldInfo.Read(path), $"{existing.Name} ({backup.Created.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)})");
+                    }
+                    catch
+                    {
+                        TryDeleteDirectory(path);
+                        throw;
+                    }
                     return;
                 }
+                // Replace: extract next to it first, stash the current world for rollback, move the new one in, then recycle the old one.
                 var staging = WorldStore.AvailableName(store.SavesDirectory, backup.WorldFolder + " restoring", "");
                 var staged = store.Restore(backup, staging);
+                RemovalStash stash;
                 try
                 {
-                    RecycleBin.Send(existing.Path);
+                    stash = RemovalStash.Create(instance.GameDirectory, [existing.Path]);
                 }
                 catch
                 {
-                    Directory.Delete(staged, recursive: true);
+                    TryDeleteDirectory(staged);
                     throw;
                 }
-                Directory.Move(staged, existing.Path);
+                try
+                {
+                    Directory.Move(staged, existing.Path);
+                }
+                catch
+                {
+                    TryDeleteDirectory(staged);
+                    stash.Restore();
+                    throw;
+                }
+                stash.Commit();
             });
             Status = Loc.Format("Worlds_Restored", item.Title);
-            await RefreshAsync();
+            await RefreshAsync(forceSyncEdit: true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.ComponentModel.Win32Exception)
         {
@@ -700,6 +755,7 @@ public sealed partial class WorldViewModel(GameRunner runner, ShortcutService sh
     {
         if (await StashAsync(item.Backup.Path, permanent) is not { } stash)
             return;
+        _backupsGeneration++;
         Backups.Remove(item);
         HasNoBackups = Backups.Count == 0;
         BackupCountText = Formats.Count(Backups.Count);
@@ -711,6 +767,18 @@ public sealed partial class WorldViewModel(GameRunner runner, ShortcutService sh
             if (!allBack)
                 Error = Loc.Get("Undo_NotAllBack");
         }, stash.Commit));
+    }
+
+    private static void TryDeleteDirectory(string path)
+    {
+        try
+        {
+            if (Directory.Exists(path))
+                Directory.Delete(path, recursive: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+        }
     }
 
     // ── Folders & helpers ────────────────────────────────────────────────

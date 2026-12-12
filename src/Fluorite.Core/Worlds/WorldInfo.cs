@@ -119,11 +119,13 @@ public sealed record WorldInfo
             ? TryReadDataCompound(System.IO.Path.Combine(directory, "data", "minecraft", "world_gen_settings.dat"))
             : null;
         var worldGen = data.GetCompound("WorldGenSettings") ?? externalWorldGen;
-        var dayTime = data.GetLong("DayTime") is { } dt and >= 0
-            ? dt
-            : TryReadDataCompound(System.IO.Path.Combine(directory, "data", "minecraft", "world_clocks.dat"))
+        var overworldClockTicks = data.GetLong("DayTime") is null || data.GetLong("Time") is null
+            ? TryReadDataCompound(System.IO.Path.Combine(directory, "data", "minecraft", "world_clocks.dat"))
                 ?.GetCompound("minecraft:overworld")
-                ?.GetLong("total_ticks") is { } clockTicks and >= 0 ? clockTicks : (long?)null;
+                ?.GetLong("total_ticks") is { } clockTicks and >= 0 ? clockTicks : (long?)null
+            : null;
+        var worldTicks = data.GetLong("Time") is { } wt and >= 0 ? wt : overworldClockTicks;
+        var dayTime = data.GetLong("DayTime") is { } dt and >= 0 ? dt : overworldClockTicks;
 
         return new WorldInfo
         {
@@ -136,7 +138,7 @@ public sealed record WorldInfo
             DifficultyLocked = difficultyLocked,
             Hardcore = hardcore,
             CheatsEnabled = data.GetBool("allowCommands") == true,
-            WorldTicks = data.GetLong("Time") is { } wt and >= 0 ? wt : null,
+            WorldTicks = worldTicks,
             DayTime = dayTime,
             Spawn = spawn,
             SpawnDimension = spawnDimension,

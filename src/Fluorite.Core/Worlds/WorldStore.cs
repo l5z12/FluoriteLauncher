@@ -150,9 +150,19 @@ public sealed partial class WorldStore(string gameDirectory)
     {
         Directory.CreateDirectory(BackupsDirectory);
         var stamp = DateTime.Now.ToString(TimestampFormat, CultureInfo.InvariantCulture);
-        var path = AvailablePath(BackupsDirectory, $"{stamp}_{world.FolderName}", ".zip");
-        WriteWorldZip(world, path, automatic ? AutomaticBackupComment : null, progress, ct);
-        return new WorldBackup(path, world.FolderName, DateTimeOffset.Now, new FileInfo(path).Length) { IsAutomatic = automatic };
+        var baseName = $"{stamp}_{world.FolderName}";
+        var temp = Path.Combine(BackupsDirectory, $".backup-{Guid.NewGuid():N}.partial");
+        try
+        {
+            WriteWorldZipToFile(world, temp, automatic ? AutomaticBackupComment : null, progress, ct);
+            var path = MoveToAvailablePath(temp, BackupsDirectory, baseName, ".zip");
+            return new WorldBackup(path, world.FolderName, DateTimeOffset.Now, new FileInfo(path).Length) { IsAutomatic = automatic };
+        }
+        catch
+        {
+            TryDelete(temp);
+            throw;
+        }
     }
 
     /// <summary>
@@ -161,47 +171,65 @@ public sealed partial class WorldStore(string gameDirectory)
     /// </summary>
     public static void ExportZip(WorldInfo world, string destinationZipPath, IProgress<double>? progress = null, CancellationToken ct = default)
     {
-        var dir = Path.GetDirectoryName(Path.GetFullPath(destinationZipPath));
+        var fullDest = Path.GetFullPath(destinationZipPath);
+        var dir = Path.GetDirectoryName(fullDest);
         if (!string.IsNullOrEmpty(dir))
             Directory.CreateDirectory(dir);
-        WriteWorldZip(world, destinationZipPath, comment: null, progress, ct);
-    }
-
-    private static void WriteWorldZip(WorldInfo world, string destinationZipPath, string? comment, IProgress<double>? progress, CancellationToken ct)
-    {
-        var temp = destinationZipPath + ".partial";
-        var root = new DirectoryInfo(world.Path);
-        var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
-        var files = root.EnumerateFiles("*", options).Where(f => !IsSessionLock(root, f)).ToList();
-        var total = Math.Max(1, files.Sum(f => f.Length));
-        long done = 0;
+        var temp = $"{fullDest}.{Guid.NewGuid():N}.partial";
         try
         {
-            using (var fs = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
-            using (var zip = new ZipArchive(fs, ZipArchiveMode.Create))
-            {
-                if (comment is not null)
-                    zip.Comment = comment;
-                foreach (var dir in root.EnumerateDirectories("*", options).Where(d => !d.EnumerateFileSystemInfos().Any()))
-                    zip.CreateEntry($"{world.FolderName}/{Relative(root, dir.FullName)}/");
-                foreach (var file in files)
-                {
-                    ct.ThrowIfCancellationRequested();
-                    var entry = zip.CreateEntry($"{world.FolderName}/{Relative(root, file.FullName)}", CompressionLevel.Fastest);
-                    entry.LastWriteTime = file.LastWriteTime;
-                    using (var src = new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-                    using (var dst = entry.Open())
-                        src.CopyTo(dst);
-                    done += file.Length;
-                    progress?.Report((double)done / total);
-                }
-            }
-            File.Move(temp, destinationZipPath, overwrite: true);
+            WriteWorldZipToFile(world, temp, comment: null, progress, ct);
+            File.Move(temp, fullDest, overwrite: true);
         }
         catch
         {
             TryDelete(temp);
             throw;
+        }
+    }
+
+    private static string MoveToAvailablePath(string tempFile, string directory, string baseName, string extension)
+    {
+        var safe = SafeFileName(baseName);
+        for (var i = 0; ; i++)
+        {
+            var candidate = i == 0 ? safe : $"{safe} ({i.ToString(CultureInfo.InvariantCulture)})";
+            var path = Path.Combine(directory, candidate + extension);
+            try
+            {
+                File.Move(tempFile, path, overwrite: false);
+                return path;
+            }
+            catch (IOException) when (File.Exists(path) || Directory.Exists(path))
+            {
+                // Another concurrent backup claimed this name first; try the next suffix.
+            }
+        }
+    }
+
+    private static void WriteWorldZipToFile(WorldInfo world, string tempPath, string? comment, IProgress<double>? progress, CancellationToken ct)
+    {
+        var root = new DirectoryInfo(world.Path);
+        var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = false, AttributesToSkip = FileAttributes.ReparsePoint };
+        var files = root.EnumerateFiles("*", options).Where(f => !IsSessionLock(root, f)).ToList();
+        var total = Math.Max(1, files.Sum(f => f.Length));
+        long done = 0;
+        using var fs = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        using var zip = new ZipArchive(fs, ZipArchiveMode.Create);
+        if (comment is not null)
+            zip.Comment = comment;
+        foreach (var dir in root.EnumerateDirectories("*", options).Where(d => !d.EnumerateFileSystemInfos().Any()))
+            zip.CreateEntry($"{world.FolderName}/{Relative(root, dir.FullName)}/");
+        foreach (var file in files)
+        {
+            ct.ThrowIfCancellationRequested();
+            var entry = zip.CreateEntry($"{world.FolderName}/{Relative(root, file.FullName)}", CompressionLevel.Fastest);
+            entry.LastWriteTime = file.LastWriteTime;
+            using (var src = new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            using (var dst = entry.Open())
+                src.CopyTo(dst);
+            done += file.Length;
+            progress?.Report((double)done / total);
         }
     }
 
@@ -447,9 +475,6 @@ public sealed partial class WorldStore(string gameDirectory)
                 return candidate;
         }
     }
-
-    private static string AvailablePath(string directory, string name, string extension) =>
-        Path.Combine(directory, AvailableName(directory, name, extension) + extension);
 
     /// <summary>Makes a world name usable as a Windows folder name.</summary>
     public static string SafeFileName(string name)

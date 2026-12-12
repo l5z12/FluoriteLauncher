@@ -350,6 +350,47 @@ public sealed class WorldTests : IDisposable
     }
 
     [Fact]
+    public void Reads_Minecraft26ClockFallback_WhenLevelDatHasNoTime()
+    {
+        var dir = Path.Combine(_game, "saves", "World26NoTime");
+        Directory.CreateDirectory(Path.Combine(dir, "data", "minecraft"));
+        var levelData = new NbtCompound();
+        levelData.Set("LevelName", "Clock Only");
+        var levelRoot = new NbtCompound();
+        levelRoot["Data"] = levelData;
+        NbtFile.Write(Path.Combine(dir, "level.dat"), levelRoot, NbtCompression.GZip);
+
+        var clockOverworld = new NbtCompound();
+        clockOverworld.Set("total_ticks", 96_000L);
+        var clockData = new NbtCompound();
+        clockData["minecraft:overworld"] = clockOverworld;
+        var clockRoot = new NbtCompound();
+        clockRoot["data"] = clockData;
+        NbtFile.Write(Path.Combine(dir, "data", "minecraft", "world_clocks.dat"), clockRoot, NbtCompression.GZip);
+
+        var w = WorldInfo.Read(dir);
+        Assert.Equal(96_000L, w.WorldTicks);
+        Assert.Equal(96_000L, w.DayTime);
+    }
+
+    [Fact]
+    public async Task ConcurrentBackups_DoNotCollide()
+    {
+        MakeWorld("World");
+        var store = new WorldStore(_game);
+        var world = store.Find("World")!;
+
+        var tasks = Enumerable.Range(0, 4)
+            .Select(i => Task.Run(() => store.Backup(world, automatic: i % 2 == 0, ct: Ct), Ct))
+            .ToArray();
+        var results = await Task.WhenAll(tasks);
+
+        Assert.Equal(4, results.Select(r => r.Path).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        Assert.Equal(4, store.GetBackups("World").Count);
+        Assert.Empty(Directory.EnumerateFiles(store.BackupsDirectory, "*.partial"));
+    }
+
+    [Fact]
     public void Lists_BrokenWorlds_WithAnError()
     {
         var dir = Path.Combine(_game, "saves", "Broken");
