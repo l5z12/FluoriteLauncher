@@ -1022,6 +1022,79 @@
   <data name="Worlds_BackingUp" xml:space="preserve"><value>Backing up {0}…</value></data>
   <data name="Worlds_AutoBackedUp" xml:space="preserve"><value>Backed up world {0}.</value></data>
   <data name="Worlds_AutoBackupFailed" xml:space="preserve"><value>Automatic world backup failed: {0}</value></data>
+  <data name="World_HardcoreBadge.Text" xml:space="preserve"><value>Hardcore</value></data>
+  <data name="World_SnapshotBadge.Text" xml:space="preserve"><value>Snapshot</value></data>
+  <data name="World_PlayButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Play this world</value></data>
+  <data name="World_BackUp.Text" xml:space="preserve"><value>Back up</value></data>
+  <data name="World_ExportItem.Text" xml:space="preserve"><value>Export as .zip…</value></data>
+  <data name="World_RestoreOldLevelDat.Content" xml:space="preserve"><value>Restore level.dat_old</value></data>
+  <data name="World_TabOverview.Text" xml:space="preserve"><value>Overview</value></data>
+  <data name="World_TabBackups.Text" xml:space="preserve"><value>Backups</value></data>
+  <data name="World_TabDataPacks.Text" xml:space="preserve"><value>Data packs</value></data>
+  <data name="World_TabSettings.Text" xml:space="preserve"><value>Settings</value></data>
+  <data name="World_StatWorldTime.Text" xml:space="preserve"><value>Time in world</value></data>
+  <data name="World_StatBackupsButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Backups</value></data>
+  <data name="World_StatBackups.Text" xml:space="preserve"><value>Backups</value></data>
+  <data name="World_Seed.Text" xml:space="preserve"><value>Seed</value></data>
+  <data name="World_CopySeedButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Copy seed</value></data>
+  <data name="World_CopySeedButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Copy seed</value></data>
+  <data name="World_GameMode.Text" xml:space="preserve"><value>Game mode</value></data>
+  <data name="World_Difficulty.Text" xml:space="preserve"><value>Difficulty</value></data>
+  <data name="World_CheatsLabel.Text" xml:space="preserve"><value>Cheats</value></data>
+  <data name="World_Version.Text" xml:space="preserve"><value>Minecraft version</value></data>
+  <data name="World_Spawn.Text" xml:space="preserve"><value>Spawn</value></data>
+  <data name="World_CopySpawnButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Copy spawn coordinates</value></data>
+  <data name="World_CopySpawnButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Copy spawn coordinates</value></data>
+  <data name="World_Generator.Text" xml:space="preserve"><value>World type</value></data>
+  <data name="World_Dimensions.Text" xml:space="preserve"><value>Dimensions</value></data>
+  <data name="World_Operations.Text" xml:space="preserve"><value>Operations</value></data>
+  <data name="Worlds_RenameText.Text" xml:space="preserve"><value>Rename</value></data>
+  <data name="World_DuplicateText.Text" xml:space="preserve"><value>Make a copy</value></data>
+  <data name="World_ExportText.Text" xml:space="preserve"><value>Export .zip</value></data>
+  <data name="World_ShortcutText.Text" xml:space="preserve"><value>Create shortcut</value></data>
+  <data name="World_DeleteButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Delete (hold Shift to delete permanently)</value></data>
+  <data name="World_DeleteText.Text" xml:space="preserve"><value>Delete</value></data>
+  <data name="Worlds_BackUpNowText.Text" xml:space="preserve"><value>Back up now</value></data>
+  <data name="World_SettingsHint.Text" xml:space="preserve"><value>Changes are written to level.dat (the previous file is kept as level.dat_old). Close the game before editing.</value></data>
+  <data name="World_SettingsName.Header" xml:space="preserve"><value>World name</value></data>
+  <data name="World_SettingsGameMode.Header" xml:space="preserve"><value>Default game mode</value></data>
+  <data name="World_ModeSurvivalItem.Content" xml:space="preserve"><value>Survival</value></data>
+  <data name="World_ModeCreativeItem.Content" xml:space="preserve"><value>Creative</value></data>
+  <data name="World_ModeAdventureItem.Content" xml:space="preserve"><value>Adventure</value></data>
+  <data name="World_ModeSpectatorItem.Content" xml:space="preserve"><value>Spectator</value></data>
+  <data name="World_SettingsDifficulty.Header" xml:space="preserve"><value>Difficulty</value></data>
+  <data name="World_DifficultyPeacefulItem.Content" xml:space="preserve"><value>Peaceful</value></data>
+  <data name="World_DifficultyEasyItem.Content" xml:space="preserve"><value>Easy</value></data>
+  <data name="World_DifficultyNormalItem.Content" xml:space="preserve"><value>Normal</value></data>
+  <data name="World_DifficultyHardItem.Content" xml:space="preserve"><value>Hard</value></data>
+  <data name="World_SettingsDifficultyLocked.Header" xml:space="preserve"><value>Lock difficulty</value></data>
+  <data name="World_SettingsCheats.Header" xml:space="preserve"><value>Allow cheats</value></data>
+  <data name="World_SettingsHardcore.Header" xml:space="preserve"><value>Hardcore mode</value></data>
+  <data name="World_ResetChanges.Content" xml:space="preserve"><value>Reset</value></data>
+  <data name="World_LessThanMinute" xml:space="preserve"><value>&lt; 1 min</value></data>
+  <data name="World_InGameDay" xml:space="preserve"><value>Day {0}</value></data>
+  <data name="World_DifficultyPeaceful" xml:space="preserve"><value>Peaceful</value></data>
+  <data name="World_DifficultyEasy" xml:space="preserve"><value>Easy</value></data>
+  <data name="World_DifficultyNormal" xml:space="preserve"><value>Normal</value></data>
+  <data name="World_DifficultyHard" xml:space="preserve"><value>Hard</value></data>
+  <data name="World_DifficultyLockedFormat" xml:space="preserve"><value>{0} (locked)</value></data>
+  <data name="World_CheatsOn" xml:space="preserve"><value>Allowed</value></data>
+  <data name="World_CheatsOff" xml:space="preserve"><value>Off</value></data>
+  <data name="World_VersionWithData" xml:space="preserve"><value>{0} (data version {1})</value></data>
+  <data name="World_DataVersionOnly" xml:space="preserve"><value>Data version {0}</value></data>
+  <data name="World_GeneratorDefault" xml:space="preserve"><value>Default</value></data>
+  <data name="World_GeneratorFlat" xml:space="preserve"><value>Superflat</value></data>
+  <data name="World_GeneratorLargeBiomes" xml:space="preserve"><value>Large Biomes</value></data>
+  <data name="World_GeneratorAmplified" xml:space="preserve"><value>Amplified</value></data>
+  <data name="World_GeneratorSingleBiome" xml:space="preserve"><value>Single Biome</value></data>
+  <data name="World_GeneratorDebug" xml:space="preserve"><value>Debug</value></data>
+  <data name="World_DimensionOverworld" xml:space="preserve"><value>Overworld</value></data>
+  <data name="World_DimensionNether" xml:space="preserve"><value>Nether</value></data>
+  <data name="World_DimensionEnd" xml:space="preserve"><value>The End</value></data>
+  <data name="World_Exported" xml:space="preserve"><value>Exported to {0}.</value></data>
+  <data name="World_ExportFailed" xml:space="preserve"><value>Couldn't export the world: {0}</value></data>
+  <data name="World_RestoredOldLevelDat" xml:space="preserve"><value>Restored level.dat from level.dat_old.</value></data>
+  <data name="World_RestoreOldLevelDatFailed" xml:space="preserve"><value>Couldn't restore level.dat_old: {0}</value></data>
   <data name="JumpList_RecentWorlds" xml:space="preserve"><value>Recent worlds</value></data>
   <data name="JumpList_PlayWorld" xml:space="preserve"><value>Play {0} in {1}</value></data>
   <data name="Servers_AddButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Add server</value></data>
@@ -1287,7 +1360,7 @@
   <data name="Account_OfflineBadChar" xml:space="preserve"><value>“{0}” can&apos;t be in a player name.</value></data>
   <data name="Accounts_OfflineName.Description" xml:space="preserve"><value>3–16 letters, numbers or underscores</value></data>
   <data name="Common_Copied" xml:space="preserve"><value>Copied</value></data>
-  <data name="Worlds_PlayButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Play this world (Enter)</value></data>
+  <data name="Worlds_PlayButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Play this world (Ctrl+Enter)</value></data>
   <data name="Servers_JoinButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Join server (Enter)</value></data>
   <data name="Library_Ungrouped" xml:space="preserve"><value>Ungrouped</value></data>
   <data name="Library_GroupExpanded" xml:space="preserve"><value>{0}, {1} instances, expanded</value></data>

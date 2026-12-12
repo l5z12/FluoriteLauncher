@@ -30,14 +30,17 @@ public sealed partial class WorldsPanel : UserControl
     /// <summary>Right-click or the menu key on a row opens its "…" menu; on no world, the list's own menu.</summary>
     private void Rows_ContextRequested(UIElement sender, ContextRequestedEventArgs args) => ItemKeys.ShowRowMenu((ListViewBase)sender, args);
 
-    /// <summary>The keys shown in a world's menu, plus Enter (or Ctrl+Enter) to play and Ctrl+B to back up.</summary>
+    /// <summary>The keys shown in a world's menu, plus Enter to open, Ctrl+Enter to play and Ctrl+B to back up.</summary>
     private void List_KeyDown(object sender, KeyRoutedEventArgs e)
     {
         if (ItemKeys.FocusedRow(List) is not { } row || Bind.ItemOf<WorldItemViewModel>(row) is not { } world)
             return;
         switch (ItemKeys.Chord(e))
         {
-            case ItemKeys.Open or ItemKeys.Play when world.CanPlay:
+            case ItemKeys.Open:
+                OpenWorld(world);
+                break;
+            case ItemKeys.Play when world.CanPlay:
                 Play_Click(row, e);
                 break;
             case ItemKeys.Backup when !world.IsBusy:
@@ -96,27 +99,33 @@ public sealed partial class WorldsPanel : UserControl
             _ = item.LoadIconAsync();
     }
 
+    private void List_ItemClick(object sender, ItemClickEventArgs e)
+    {
+        if (e.ClickedItem is WorldItemViewModel world)
+            OpenWorld(world);
+    }
+
+    private void Open_Click(object sender, RoutedEventArgs e)
+    {
+        if (Bind.ItemOf<WorldItemViewModel>(sender) is { } world)
+            OpenWorld(world);
+    }
+
+    private void OpenWorld(WorldItemViewModel world)
+    {
+        if (ViewModel?.Instance is { } instance)
+            App.Window?.NavigateToWorld(new WorldNavigation(instance, world.Info.FolderName));
+    }
+
     private void Play_Click(object sender, RoutedEventArgs e)
     {
         if (ViewModel is { } vm && Bind.ItemOf<WorldItemViewModel>(sender) is { } world)
             vm.Play(world);
     }
 
-    private void World_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
-    {
-        if (ViewModel is { } vm && Bind.ItemOf<WorldItemViewModel>(sender) is { CanPlay: true } world)
-            vm.Play(world);
-    }
-
     private async void Backup_Click(object sender, RoutedEventArgs e)
     {
         if (ViewModel is { } vm && Bind.ItemOf<WorldItemViewModel>(sender) is { } world)
-            await vm.BackupAsync(world);
-    }
-
-    private async void BackupSelected_Click(object sender, RoutedEventArgs e)
-    {
-        if (ViewModel is { SelectedWorld: { } world } vm)
             await vm.BackupAsync(world);
     }
 

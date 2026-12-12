@@ -110,19 +110,35 @@
                 </ItemsRepeater.ItemTemplate>
             </ItemsRepeater>
 
-            <!-- The worlds played last: straight into one (Quick Play). -->
+            <!-- The worlds played last: click to open its page, or Play straight into one (Quick Play). -->
             <StackPanel Spacing="8" Visibility="{x:Bind local:Bind.Visible(ViewModel.HasRecentWorlds), Mode=OneWay, FallbackValue=Collapsed}">
                 <Grid>
                     <TextBlock x:Uid="Overview_RecentWorlds" Style="{StaticResource SectionHeaderStyle}" AutomationProperties.HeadingLevel="Level2" />
                     <HyperlinkButton x:Uid="Overview_AllWorlds" Tag="Worlds" Click="ShowTab_Click" HorizontalAlignment="Right" />
                 </Grid>
-                <ItemsRepeater ItemsSource="{x:Bind ViewModel.RecentWorlds, Mode=OneWay}">
+                <ItemsRepeater ItemsSource="{x:Bind ViewModel.RecentWorlds, Mode=OneWay}" TabFocusNavigation="Once" XYFocusKeyboardNavigation="Enabled">
                     <ItemsRepeater.Layout>
                         <StackLayout Spacing="4" />
                     </ItemsRepeater.Layout>
                     <ItemsRepeater.ItemTemplate>
                         <DataTemplate x:DataType="vm:WorldItemViewModel">
-                            <Border Style="{StaticResource CardBorderStyle}" Padding="12,10">
+                            <Button Padding="12,10" CornerRadius="8" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                    Tag="{x:Bind}" Click="OpenWorld_Click" PreviewKeyDown="WorldCard_PreviewKeyDown"
+                                    AutomationProperties.Name="{x:Bind Name, Mode=OneWay}">
+                                <Button.ContextFlyout>
+                                    <MenuFlyout>
+                                        <MenuFlyoutItem x:Uid="Menu_Open" Tag="{x:Bind}" Click="OpenWorld_Click" KeyboardAcceleratorTextOverride="Enter">
+                                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8A7;" /></MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                        <MenuFlyoutItem x:Uid="Menu_Play" Tag="{x:Bind}" Click="PlayWorld_Click" KeyboardAcceleratorTextOverride="Ctrl+Enter"
+                                                        IsEnabled="{x:Bind CanPlay, Mode=OneWay}">
+                                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE768;" /></MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                        <MenuFlyoutItem x:Uid="Content_ShowInFolder" Tag="{x:Bind}" Click="ShowWorldInFolder_Click" KeyboardAcceleratorTextOverride="Ctrl+Shift+O">
+                                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8B7;" /></MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                    </MenuFlyout>
+                                </Button.ContextFlyout>
                                 <Grid ColumnSpacing="12">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="40" />
@@ -142,6 +158,7 @@
                                         </TextBlock>
                                     </StackPanel>
                                     <Button Grid.Column="2" Tag="{x:Bind}" Click="PlayWorld_Click" Style="{StaticResource AccentButtonStyle}" VerticalAlignment="Center"
+                                            IsTabStop="False"
                                             AutomationProperties.Name="{x:Bind local:OverviewPanel.PlayWorldName(Name), Mode=OneWay}"
                                             Visibility="{x:Bind local:Bind.Visible(CanPlay), Mode=OneWay}">
                                         <StackPanel Orientation="Horizontal" Spacing="6">
@@ -150,7 +167,7 @@
                                         </StackPanel>
                                     </Button>
                                 </Grid>
-                            </Border>
+                            </Button>
                         </DataTemplate>
                     </ItemsRepeater.ItemTemplate>
                 </ItemsRepeater>

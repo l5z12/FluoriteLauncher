@@ -113,8 +113,15 @@ public sealed class WorldTests : IDisposable
         data.Set("LevelName", levelName);
         data.Set("LastPlayed", lastPlayed);
         data.Set("GameType", 1);
+        data["Difficulty"] = new NbtByte(3);
+        data.Set("DifficultyLocked", true);
         data.Set("hardcore", true);
         data.Set("allowCommands", false);
+        data.Set("Time", 144_000L);
+        data.Set("DayTime", 48_000L);
+        data.Set("SpawnX", 10);
+        data.Set("SpawnY", 72);
+        data.Set("SpawnZ", -25);
         data.Set("DataVersion", 4189);
         var version = new NbtCompound();
         version.Set("Name", "1.21.4");
@@ -123,6 +130,14 @@ public sealed class WorldTests : IDisposable
         data["Version"] = version;
         var gen = new NbtCompound();
         gen.Set("seed", -42L);
+        var generator = new NbtCompound();
+        generator.Set("type", "minecraft:noise");
+        generator.Set("settings", "minecraft:overworld");
+        var overworld = new NbtCompound();
+        overworld["generator"] = generator;
+        var dimensions = new NbtCompound();
+        dimensions["minecraft:overworld"] = overworld;
+        gen["dimensions"] = dimensions;
         data["WorldGenSettings"] = gen;
         data.Set("CustomModTag", "kept");
         var root = new NbtCompound { };
@@ -142,12 +157,196 @@ public sealed class WorldTests : IDisposable
         Assert.Equal("My World", w.Name);
         Assert.Equal(DateTimeOffset.FromUnixTimeMilliseconds(1_700_000_000_000), w.LastPlayed);
         Assert.Equal(GameMode.Creative, w.GameMode);
+        Assert.Equal(WorldDifficulty.Hard, w.Difficulty);
+        Assert.True(w.DifficultyLocked);
         Assert.True(w.Hardcore);
         Assert.False(w.CheatsEnabled);
+        Assert.Equal(144_000L, w.WorldTicks);
+        Assert.Equal(48_000L, w.DayTime);
+        Assert.Equal(new WorldPoint(10, 72, -25), w.Spawn);
+        Assert.Equal("overworld", w.Generator);
         Assert.Equal("1.21.4", w.VersionName);
         Assert.Equal(4189, w.DataVersion);
         Assert.Equal(-42L, w.Seed);
+        Assert.False(w.HasOldLevelDat);
         Assert.Null(w.Error);
+    }
+
+    [Fact]
+    public void Reads_ModernSpawnCompound_AndLegacyGenerator()
+    {
+        var dir = Path.Combine(_game, "saves", "ModernSpawn");
+        Directory.CreateDirectory(dir);
+        var data = new NbtCompound();
+        data.Set("LevelName", "Spawn Test");
+        data.Set("generatorName", "flat");
+        var spawn = new NbtCompound();
+        spawn["pos"] = new NbtIntArray(new[] { 100, 64, -200 });
+        spawn.Set("dimension", "minecraft:the_nether");
+        data["spawn"] = spawn;
+        var root = new NbtCompound();
+        root["Data"] = data;
+        NbtFile.Write(Path.Combine(dir, "level.dat"), root, NbtCompression.GZip);
+
+        var w = WorldInfo.Read(dir);
+        Assert.Equal(new WorldPoint(100, 64, -200), w.Spawn);
+        Assert.Equal("minecraft:the_nether", w.SpawnDimension);
+        Assert.Equal("flat", w.Generator);
+    }
+
+    [Fact]
+    public void UpdateSettings_UpdatesLevelDat_KeepingUnknownTags()
+    {
+        MakeWorld("World");
+        var store = new WorldStore(_game);
+        var world = store.Find("World")!;
+
+        WorldStore.UpdateSettings(world, new WorldSettingsUpdate
+        {
+            Name = "Updated World",
+            GameMode = GameMode.Survival,
+            Difficulty = WorldDifficulty.Normal,
+            DifficultyLocked = false,
+            CheatsEnabled = true,
+            Hardcore = false,
+        });
+
+        var after = WorldInfo.Read(world.Path);
+        Assert.Equal("Updated World", after.Name);
+        Assert.Equal(GameMode.Survival, after.GameMode);
+        Assert.Equal(WorldDifficulty.Normal, after.Difficulty);
+        Assert.False(after.DifficultyLocked);
+        Assert.True(after.CheatsEnabled);
+        Assert.False(after.Hardcore);
+        Assert.True(after.HasOldLevelDat);
+        Assert.Equal("kept", NbtFile.Read(Path.Combine(world.Path, "level.dat")).GetCompound("Data")!.GetString("CustomModTag"));
+    }
+
+    [Fact]
+    public void ExportZip_CreatesValidArchive_WithoutSessionLock()
+    {
+        MakeWorld("World");
+        var store = new WorldStore(_game);
+        var world = store.Find("World")!;
+        var exportPath = Path.Combine(_game, "exports", "World.zip");
+
+        WorldStore.ExportZip(world, exportPath, ct: Ct);
+
+        Assert.True(File.Exists(exportPath));
+        using var zip = ZipFile.OpenRead(exportPath);
+        Assert.All(zip.Entries, e => Assert.StartsWith("World/", e.FullName, StringComparison.Ordinal));
+        Assert.DoesNotContain(zip.Entries, e => e.Name == "session.lock");
+        Assert.Contains(zip.Entries, e => e.FullName == "World/level.dat");
+        Assert.Contains(zip.Entries, e => e.FullName == "World/region/r.0.0.mca");
+    }
+
+    [Fact]
+    public void GetDimensions_MeasuresPresentDimensions()
+    {
+        var dir = MakeWorld("World");
+        Directory.CreateDirectory(Path.Combine(dir, "DIM-1", "region"));
+        File.WriteAllBytes(Path.Combine(dir, "DIM-1", "region", "r.0.0.mca"), new byte[1200]);
+
+        var dims = WorldStore.GetDimensions(dir);
+        Assert.Equal(2, dims.Count);
+        Assert.Equal(("overworld", 5000L), (dims[0].Id, dims[0].Size));
+        Assert.Equal(("nether", 1200L), (dims[1].Id, dims[1].Size));
+    }
+
+    [Fact]
+    public void RestoreOldLevelDat_RecoversBrokenWorld()
+    {
+        var dir = MakeWorld("World");
+        File.Copy(Path.Combine(dir, "level.dat"), Path.Combine(dir, "level.dat_old"));
+        File.WriteAllText(Path.Combine(dir, "level.dat"), "corrupted");
+
+        var broken = WorldInfo.Read(dir);
+        Assert.NotNull(broken.Error);
+        Assert.True(broken.HasOldLevelDat);
+
+        WorldStore.RestoreOldLevelDat(broken);
+
+        var recovered = WorldInfo.Read(dir);
+        Assert.Null(recovered.Error);
+        Assert.Equal("My World", recovered.Name);
+    }
+
+    [Fact]
+    public void ReadsAndUpdates_Minecraft26Format()
+    {
+        var dir = Path.Combine(_game, "saves", "World26");
+        Directory.CreateDirectory(Path.Combine(dir, "data", "minecraft"));
+        Directory.CreateDirectory(Path.Combine(dir, "dimensions", "minecraft", "overworld", "region"));
+        Directory.CreateDirectory(Path.Combine(dir, "dimensions", "minecraft", "the_nether", "region"));
+        Directory.CreateDirectory(Path.Combine(dir, "dimensions", "minecraft", "the_end", "region"));
+        File.WriteAllBytes(Path.Combine(dir, "dimensions", "minecraft", "overworld", "region", "r.0.0.mca"), new byte[3000]);
+        File.WriteAllBytes(Path.Combine(dir, "dimensions", "minecraft", "the_nether", "region", "r.0.0.mca"), new byte[800]);
+        File.WriteAllBytes(Path.Combine(dir, "dimensions", "minecraft", "the_end", "region", "r.0.0.mca"), new byte[400]);
+
+        var levelData = new NbtCompound();
+        levelData.Set("LevelName", "World 26");
+        levelData.Set("GameType", 1);
+        levelData.Set("allowCommands", true);
+        levelData.Set("Time", 1601161L);
+        var diffSettings = new NbtCompound();
+        diffSettings.Set("difficulty", "normal");
+        diffSettings.Set("locked", false);
+        diffSettings.Set("hardcore", false);
+        levelData["difficulty_settings"] = diffSettings;
+        var levelRoot = new NbtCompound();
+        levelRoot["Data"] = levelData;
+        NbtFile.Write(Path.Combine(dir, "level.dat"), levelRoot, NbtCompression.GZip);
+
+        var genData = new NbtCompound();
+        genData.Set("seed", 1010397442662892L);
+        var overworldGen = new NbtCompound();
+        overworldGen.Set("type", "minecraft:noise");
+        overworldGen.Set("settings", "minecraft:overworld");
+        var overworld = new NbtCompound();
+        overworld["generator"] = overworldGen;
+        var dims = new NbtCompound();
+        dims["minecraft:overworld"] = overworld;
+        genData["dimensions"] = dims;
+        var genRoot = new NbtCompound();
+        genRoot["data"] = genData;
+        NbtFile.Write(Path.Combine(dir, "data", "minecraft", "world_gen_settings.dat"), genRoot, NbtCompression.GZip);
+
+        var clockOverworld = new NbtCompound();
+        clockOverworld.Set("total_ticks", 72_000L);
+        var clockData = new NbtCompound();
+        clockData["minecraft:overworld"] = clockOverworld;
+        var clockRoot = new NbtCompound();
+        clockRoot["data"] = clockData;
+        NbtFile.Write(Path.Combine(dir, "data", "minecraft", "world_clocks.dat"), clockRoot, NbtCompression.GZip);
+
+        var w = WorldInfo.Read(dir);
+        Assert.Equal(1010397442662892L, w.Seed);
+        Assert.Equal(WorldDifficulty.Normal, w.Difficulty);
+        Assert.False(w.DifficultyLocked);
+        Assert.False(w.Hardcore);
+        Assert.Equal("overworld", w.Generator);
+        Assert.Equal(72_000L, w.DayTime);
+
+        var dimensions = WorldStore.GetDimensions(dir);
+        Assert.Equal(3, dimensions.Count);
+        Assert.Equal(("overworld", 3000L), (dimensions[0].Id, dimensions[0].Size));
+        Assert.Equal(("nether", 800L), (dimensions[1].Id, dimensions[1].Size));
+        Assert.Equal(("the_end", 400L), (dimensions[2].Id, dimensions[2].Size));
+
+        WorldStore.UpdateSettings(w, new WorldSettingsUpdate
+        {
+            Difficulty = WorldDifficulty.Hard,
+            DifficultyLocked = true,
+            Hardcore = true,
+        });
+
+        var updated = WorldInfo.Read(dir);
+        Assert.Equal(WorldDifficulty.Hard, updated.Difficulty);
+        Assert.True(updated.DifficultyLocked);
+        Assert.True(updated.Hardcore);
+        var raw = NbtFile.Read(Path.Combine(dir, "level.dat")).GetCompound("Data")!;
+        Assert.False(raw.Contains("Difficulty"));
+        Assert.Equal("hard", raw.GetCompound("difficulty_settings")!.GetString("difficulty"));
     }
 
     [Fact]

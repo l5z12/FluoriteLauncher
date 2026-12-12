@@ -133,15 +133,10 @@ public sealed partial class WorldsViewModel(GameRunner runner, ShortcutService s
     [NotifyPropertyChangedFor(nameof(CanModify))]
     public partial bool IsGameRunning { get; set; }
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSelection), nameof(BackupsHeader))]
-    public partial WorldItemViewModel? SelectedWorld { get; set; }
-
     [ObservableProperty] public partial bool HasNoBackups { get; set; }
 
     public bool CanModify => !IsGameRunning;
-    public bool HasSelection => SelectedWorld is not null;
-    public string BackupsHeader => SelectedWorld is { } w ? Loc.Format("Worlds_BackupsOf", w.Name) : Loc.Get("Worlds_Backups");
+    public string BackupsHeader => Loc.Get("Worlds_Backups");
 
     public async Task InitializeAsync(GameInstance instance)
     {
@@ -184,8 +179,6 @@ public sealed partial class WorldsViewModel(GameRunner runner, ShortcutService s
         return false;
     }
 
-    partial void OnSelectedWorldChanged(WorldItemViewModel? value) => _ = LoadBackupsAsync();
-
     private void ApplyFilter()
     {
         var f = Filter.Trim();
@@ -202,7 +195,6 @@ public sealed partial class WorldsViewModel(GameRunner runner, ShortcutService s
             return;
         IsLoading = true;
         Error = null;
-        var selected = SelectedWorld?.Info.FolderName;
         try
         {
             var infos = await Task.Run(store.GetWorlds);
@@ -221,7 +213,6 @@ public sealed partial class WorldsViewModel(GameRunner runner, ShortcutService s
             foreach (var w in _all)
                 w.CanPlay = CanOpenWorlds && !w.HasError;
             ApplyFilter();
-            SelectedWorld = _all.FirstOrDefault(w => string.Equals(w.Info.FolderName, selected, StringComparison.OrdinalIgnoreCase));
             await LoadBackupsAsync();
             _ = ComputeSizesAsync();
         }
@@ -255,10 +246,7 @@ public sealed partial class WorldsViewModel(GameRunner runner, ShortcutService s
     {
         if (_store is not { } store)
             return;
-        var folder = SelectedWorld?.Info.FolderName;
-        var list = await Task.Run(() => store.GetBackups(folder));
-        if (folder != SelectedWorld?.Info.FolderName)
-            return; // The selection moved on meanwhile.
+        var list = await Task.Run(() => store.GetBackups());
         Backups.Clear();
         foreach (var b in list)
             Backups.Add(new WorldBackupItem(b));
@@ -279,7 +267,6 @@ public sealed partial class WorldsViewModel(GameRunner runner, ShortcutService s
             var info = world.Info;
             var backup = await Task.Run(() => store.Backup(info));
             Status = Loc.Format("Worlds_BackedUp", world.Name, backup.FileName);
-            SelectedWorld = world;
             await LoadBackupsAsync();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -318,19 +305,19 @@ public sealed partial class WorldsViewModel(GameRunner runner, ShortcutService s
         IsLoading = true;
         try
         {
-            var folder = await Task.Run(() =>
+            await Task.Run(() =>
             {
                 if (existing is null)
                 {
                     store.Restore(backup, backup.WorldFolder);
-                    return backup.WorldFolder;
+                    return;
                 }
                 if (asCopy)
                 {
                     var copyFolder = WorldStore.AvailableName(store.SavesDirectory, backup.WorldFolder, "");
                     var path = store.Restore(backup, copyFolder);
                     WorldStore.Rename(WorldInfo.Read(path), $"{existing.Name} ({backup.Created.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)})");
-                    return copyFolder;
+                    return;
                 }
                 // Replace: extract next to it first, so a bad zip never costs the current world.
                 var staging = WorldStore.AvailableName(store.SavesDirectory, backup.WorldFolder + " restoring", "");
@@ -345,11 +332,9 @@ public sealed partial class WorldsViewModel(GameRunner runner, ShortcutService s
                     throw;
                 }
                 Directory.Move(staged, existing.Path);
-                return backup.WorldFolder;
             });
             Status = Loc.Format("Worlds_Restored", item.Title);
             await RefreshAsync();
-            SelectedWorld = _all.FirstOrDefault(w => string.Equals(w.Info.FolderName, folder, StringComparison.OrdinalIgnoreCase));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.ComponentModel.Win32Exception)
         {
@@ -435,10 +420,9 @@ public sealed partial class WorldsViewModel(GameRunner runner, ShortcutService s
         try
         {
             var info = world.Info;
-            var folder = await Task.Run(() => store.Copy(info, name));
+            await Task.Run(() => store.Copy(info, name));
             Status = Loc.Format("Worlds_Copied", name);
             await RefreshAsync();
-            SelectedWorld = _all.FirstOrDefault(w => w.Info.FolderName == folder);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {
@@ -500,7 +484,6 @@ public sealed partial class WorldsViewModel(GameRunner runner, ShortcutService s
         {
             Status = Loc.Format(added.Count == 1 ? "Worlds_ImportedOne" : "Worlds_Imported", added.Count);
             await RefreshAsync();
-            SelectedWorld = _all.FirstOrDefault(w => w.Info.FolderName == added[^1]);
         }
     }
 
