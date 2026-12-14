@@ -355,5 +355,11 @@ public sealed partial class InstancePage : Page
             ShowTab("Sessions");
     }
 
+    private void ShortcutFlyout_Opening(object sender, object e)
+    {
+        if (sender is MenuFlyout menu)
+            ShortcutMenu.Fill(menu.Items, location => ViewModel.CreateShortcutAtAsync(location));
+    }
+
     private void RunningBadge_Click(object sender, RoutedEventArgs e) => ShowTab("Sessions");
 }

@@ -119,7 +119,7 @@
                                 <Button Style="{StaticResource SubtleButtonStyle}" x:Uid="Content_MoreButton">
                                     <FontIcon Glyph="&#xE712;" FontSize="14" />
                                     <Button.Flyout>
-                                        <MenuFlyout>
+                                        <MenuFlyout Opening="RowMenu_Opening">
                                             <MenuFlyoutItem x:Uid="Menu_Open" Tag="{x:Bind}" Click="Open_Click" KeyboardAcceleratorTextOverride="Enter">
                                                 <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8A7;" /></MenuFlyoutItem.Icon>
                                             </MenuFlyoutItem>
@@ -136,9 +136,10 @@
                                             <MenuFlyoutItem x:Uid="Worlds_CopySeedItem" Tag="{x:Bind}" Click="CopySeed_Click" IsEnabled="{x:Bind HasSeed, Mode=OneWay}">
                                                 <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8C8;" /></MenuFlyoutItem.Icon>
                                             </MenuFlyoutItem>
-                                            <MenuFlyoutItem x:Uid="Worlds_ShortcutItem" Tag="{x:Bind}" Click="Shortcut_Click" IsEnabled="{x:Bind CanPlay, Mode=OneWay}">
-                                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE71B;" /></MenuFlyoutItem.Icon>
-                                            </MenuFlyoutItem>
+                                            <MenuFlyoutSubItem x:Uid="Worlds_ShortcutItem" AutomationProperties.AutomationId="Shortcut" Tag="{x:Bind}" IsEnabled="{x:Bind CanPlay, Mode=OneWay}">
+                                                <MenuFlyoutSubItem.Icon><FontIcon Glyph="&#xE71B;" /></MenuFlyoutSubItem.Icon>
+                                                <MenuFlyoutItem Text="…" IsEnabled="False" />
+                                            </MenuFlyoutSubItem>
                                             <MenuFlyoutItem x:Uid="Content_ShowInFolder" Tag="{x:Bind}" Click="ShowInFolder_Click" KeyboardAcceleratorTextOverride="Ctrl+Shift+O">
                                                 <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8B7;" /></MenuFlyoutItem.Icon>
                                             </MenuFlyoutItem>

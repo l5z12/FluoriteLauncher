@@ -559,12 +559,22 @@ public sealed partial class WorldViewModel(GameRunner runner, ShortcutService sh
     }
 
     [RelayCommand]
-    private void CreateShortcut()
+    private Task CreateShortcutAsync() => CreateShortcutAtAsync(null);
+
+    public async Task CreateShortcutAtAsync(Core.Settings.ShortcutLocation? location)
     {
         if (Instance is not { } instance || World is not { } world || !CanPlay)
             return;
-        shortcuts.CreateDesktopShortcut(instance, new QuickPlay(QuickPlayKind.Singleplayer, world.FolderName), $"{world.Name} - {instance.Name}");
-        Status = Loc.Format("Shortcut_Created", world.Name);
+        Error = null;
+        try
+        {
+            if (await shortcuts.CreateShortcutAsync(instance, new QuickPlay(QuickPlayKind.Singleplayer, world.FolderName), $"{world.Name} - {instance.Name}", location) is { } created)
+                Status = ShortcutService.FormatCreated(world.Name, created);
+        }
+        catch (Exception ex) when (ShortcutService.IsWriteError(ex))
+        {
+            Error = Loc.Format("Shortcut_Failed", ex.Message);
+        }
     }
 
     [RelayCommand]

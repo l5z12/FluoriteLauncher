@@ -388,12 +388,20 @@ public sealed partial class InstanceViewModel(
     }
 
     [RelayCommand]
-    private void CreateShortcut()
+    private Task CreateShortcutAsync() => CreateShortcutAtAsync(null);
+
+    public async Task CreateShortcutAtAsync(Core.Settings.ShortcutLocation? location)
     {
-        if (Instance is not null)
+        if (Instance is not { } instance)
+            return;
+        try
         {
-            shortcuts.CreateDesktopShortcut(Instance);
-            SaveStatus = Loc.Format("Shortcut_Created", Instance.Name);
+            if (await shortcuts.CreateShortcutAsync(instance, locationOverride: location) is { } created)
+                SaveStatus = ShortcutService.FormatCreated(instance.Name, created);
+        }
+        catch (Exception ex) when (ShortcutService.IsWriteError(ex))
+        {
+            SaveStatus = Loc.Format("Shortcut_Failed", ex.Message);
         }
     }
 

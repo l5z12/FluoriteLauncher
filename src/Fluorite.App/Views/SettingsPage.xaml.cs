@@ -216,6 +216,18 @@ public sealed partial class SettingsPage : Page
             ViewModel.ChangeDataRoot(folder.Path);
     }
 
+    private async void ChangeShortcutFolder_Click(object sender, RoutedEventArgs e)
+    {
+        if (App.Window is not { } window)
+            return;
+        var picker = new Microsoft.Windows.Storage.Pickers.FolderPicker(window.AppWindow.Id)
+        {
+            SuggestedStartLocation = Microsoft.Windows.Storage.Pickers.PickerLocationId.Desktop,
+        };
+        if ((await picker.PickSingleFolderAsync())?.Path is { } path)
+            ViewModel.SetShortcutFolder(path);
+    }
+
     private async void CloneRepo_Click(object sender, RoutedEventArgs e)
     {
         try

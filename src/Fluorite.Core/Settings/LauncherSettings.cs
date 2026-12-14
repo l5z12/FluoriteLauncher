@@ -78,6 +78,47 @@ public enum PermanentDeleteConfirm
     TypeSentence,
 }
 
+/// <summary>Where shortcuts created for instances, worlds and servers are stored (Settings › Shortcut location).</summary>
+public enum ShortcutLocation
+{
+    /// <summary>The user's Desktop folder.</summary>
+    Desktop,
+
+    /// <summary>A Fluorite Launcher folder in the user's Start Menu Programs folder.</summary>
+    StartMenu,
+
+    /// <summary>A folder chosen by the user (<see cref="LauncherSettings.ShortcutFolder"/>).</summary>
+    CustomFolder,
+
+    /// <summary>Ask where to save each time a shortcut is created.</summary>
+    AskEachTime,
+}
+
+public static class ShortcutPaths
+{
+    public const string StartMenuFolderName = "Fluorite Launcher";
+
+    /// <summary>Trims a user-configured shortcut folder path; blank becomes null.</summary>
+    public static string? NormalizeFolder(string? path) =>
+        string.IsNullOrWhiteSpace(path) ? null : path.Trim();
+
+    /// <summary>
+    /// Resolves the target directory for <paramref name="location"/>, or <c>null</c> when the user should be asked
+    /// (<see cref="ShortcutLocation.AskEachTime"/>, or <see cref="ShortcutLocation.CustomFolder"/> with no folder set).
+    /// </summary>
+    public static string? ResolveFolder(ShortcutLocation location, string? customFolder, string desktopFolder, string startMenuProgramsFolder) =>
+        location switch
+        {
+            ShortcutLocation.Desktop => desktopFolder,
+            ShortcutLocation.StartMenu => string.IsNullOrWhiteSpace(startMenuProgramsFolder)
+                ? desktopFolder
+                : Path.Combine(startMenuProgramsFolder, StartMenuFolderName),
+            ShortcutLocation.CustomFolder => NormalizeFolder(customFolder),
+            ShortcutLocation.AskEachTime => null,
+            _ => desktopFolder,
+        };
+}
+
 public enum LibrarySort
 {
     LastPlayed,
@@ -231,6 +272,12 @@ public sealed class LauncherSettings
 
     /// <summary>What deleting an instance for good asks to be typed first.</summary>
     public PermanentDeleteConfirm ConfirmPermanentDelete { get; set; } = PermanentDeleteConfirm.None;
+
+    /// <summary>Where shortcuts created for instances, worlds and servers are stored.</summary>
+    public ShortcutLocation ShortcutLocation { get; set; } = ShortcutLocation.Desktop;
+
+    /// <summary>Folder used when <see cref="ShortcutLocation"/> is <see cref="Settings.ShortcutLocation.CustomFolder"/>.</summary>
+    public string? ShortcutFolder { get; set; }
 
     public const int DefaultLogRetentionDays = 14;
 

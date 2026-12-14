@@ -359,6 +359,15 @@
   <data name="Settings_DataRoot.Header" xml:space="preserve"><value>Data folder</value></data>
   <data name="Settings_OpenFolder.Content" xml:space="preserve"><value>Open</value></data>
   <data name="Settings_ChangeFolder.Content" xml:space="preserve"><value>Change…</value></data>
+  <data name="Settings_ShortcutLocation.Header" xml:space="preserve"><value>Shortcut location</value></data>
+  <data name="Settings_ShortcutLocation.Description" xml:space="preserve"><value>Where shortcuts for instances, worlds and servers are saved.</value></data>
+  <data name="Settings_ShortcutLocationDesktop.Content" xml:space="preserve"><value>Desktop</value></data>
+  <data name="Settings_ShortcutLocationStartMenu.Content" xml:space="preserve"><value>Start menu</value></data>
+  <data name="Settings_ShortcutLocationCustom.Content" xml:space="preserve"><value>Custom folder</value></data>
+  <data name="Settings_ShortcutLocationAsk.Content" xml:space="preserve"><value>Ask every time</value></data>
+  <data name="Settings_ShortcutFolder.Header" xml:space="preserve"><value>Folder</value></data>
+  <data name="Settings_ShortcutFolderNotSet" xml:space="preserve"><value>No folder chosen yet. You'll be asked where to save until you pick one.</value></data>
+  <data name="Settings_ShortcutFolderAskHint" xml:space="preserve"><value>Chosen each time you create a shortcut.</value></data>
   <data name="Settings_LogRetention.Header" xml:space="preserve"><value>Days to keep Fluorite's logs</value></data>
   <data name="Settings_LogRetention.Description" xml:space="preserve"><value>Older logs are deleted automatically. The game's own logs in each instance aren't affected.</value></data>
   <data name="Settings_LogRetentionBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Days to keep logs</value></data>
@@ -437,7 +446,7 @@
   <data name="IconColor_Transparent" xml:space="preserve"><value>Transparent</value></data>
   <data name="IconColor_Custom" xml:space="preserve"><value>Custom ({0})</value></data>
   <data name="Menu_Duplicate.Text" xml:space="preserve"><value>Duplicate</value></data>
-  <data name="Menu_Shortcut.Text" xml:space="preserve"><value>Create desktop shortcut</value></data>
+  <data name="Menu_Shortcut.Text" xml:space="preserve"><value>Create shortcut</value></data>
   <data name="Menu_OpenFolder.Text" xml:space="preserve"><value>Open folder</value></data>
   <data name="Menu_Delete.Text" xml:space="preserve"><value>Delete</value></data>
   <data name="RenameDialog.Title" xml:space="preserve"><value>Rename instance</value></data>
@@ -454,11 +463,18 @@
   <data name="Delete_ConfirmPrompt" xml:space="preserve"><value>To confirm, type {0} below.</value></data>
   <data name="Delete_ConfirmSentence" xml:space="preserve"><value>I want to delete this permanently</value></data>
   <data name="Duplicate_Suffix" xml:space="preserve"><value>{0} (copy)</value></data>
-  <data name="Shortcut_Created" xml:space="preserve"><value>Created a desktop shortcut for "{0}".</value></data>
+  <data name="Shortcut_CreatedDesktop" xml:space="preserve"><value>Created a desktop shortcut for "{0}".</value></data>
+  <data name="Shortcut_CreatedStartMenu" xml:space="preserve"><value>Created a Start menu shortcut for "{0}".</value></data>
+  <data name="Shortcut_CreatedIn" xml:space="preserve"><value>Created a shortcut for "{0}" in {1}.</value></data>
+  <data name="Shortcut_Failed" xml:space="preserve"><value>Couldn't create the shortcut: {0}</value></data>
+  <data name="Shortcut_UrlFileType" xml:space="preserve"><value>Internet Shortcut</value></data>
+  <data name="Shortcut_MenuCustomFolder" xml:space="preserve"><value>Custom folder ({0})</value></data>
+  <data name="Shortcut_MenuChooseLocation" xml:space="preserve"><value>Choose location…</value></data>
+  <data name="Shortcut_MenuSettings" xml:space="preserve"><value>Shortcut settings…</value></data>
   <!-- Instance -->
   <data name="Instance_CrashBar.Title" xml:space="preserve"><value>The game stopped unexpectedly</value></data>
   <data name="Instance_Account.Header" xml:space="preserve"><value>Account</value></data>
-  <data name="Instance_CreateShortcut.Content" xml:space="preserve"><value>Create desktop shortcut</value></data>
+  <data name="Instance_CreateShortcut.Content" xml:space="preserve"><value>Create shortcut</value></data>
   <data name="Account_UseSelected" xml:space="preserve"><value>Use the selected account</value></data>
   <!-- Settings: behaviour and language -->
   <data name="Settings_GroupBehavior.Text" xml:space="preserve"><value>Behavior</value></data>
@@ -982,7 +998,7 @@
   <data name="Worlds_CopyItem.Text" xml:space="preserve"><value>Make a copy</value></data>
   <data name="Worlds_DataPacksItem.Text" xml:space="preserve"><value>Data packs</value></data>
   <data name="Worlds_CopySeedItem.Text" xml:space="preserve"><value>Copy seed</value></data>
-  <data name="Worlds_ShortcutItem.Text" xml:space="preserve"><value>Create desktop shortcut</value></data>
+  <data name="Worlds_ShortcutItem.Text" xml:space="preserve"><value>Create shortcut</value></data>
   <data name="Worlds_Empty.Text" xml:space="preserve"><value>No worlds yet. Create one in game, or drop a world .zip or folder here.</value></data>
   <data name="Worlds_BackUpNow.Content" xml:space="preserve"><value>Back up now</value></data>
   <data name="Worlds_Restore.Content" xml:space="preserve"><value>Restore</value></data>

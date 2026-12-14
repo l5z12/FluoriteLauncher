@@ -359,6 +359,15 @@
   <data name="Settings_DataRoot.Header" xml:space="preserve"><value>数据文件夹</value></data>
   <data name="Settings_OpenFolder.Content" xml:space="preserve"><value>打开</value></data>
   <data name="Settings_ChangeFolder.Content" xml:space="preserve"><value>更改…</value></data>
+  <data name="Settings_ShortcutLocation.Header" xml:space="preserve"><value>快捷方式位置</value></data>
+  <data name="Settings_ShortcutLocation.Description" xml:space="preserve"><value>保存实例、世界和服务器快捷方式的位置。</value></data>
+  <data name="Settings_ShortcutLocationDesktop.Content" xml:space="preserve"><value>桌面</value></data>
+  <data name="Settings_ShortcutLocationStartMenu.Content" xml:space="preserve"><value>开始菜单</value></data>
+  <data name="Settings_ShortcutLocationCustom.Content" xml:space="preserve"><value>自定义文件夹</value></data>
+  <data name="Settings_ShortcutLocationAsk.Content" xml:space="preserve"><value>每次询问</value></data>
+  <data name="Settings_ShortcutFolder.Header" xml:space="preserve"><value>文件夹</value></data>
+  <data name="Settings_ShortcutFolderNotSet" xml:space="preserve"><value>尚未选择文件夹。在选择之前，创建快捷方式时会询问保存位置。</value></data>
+  <data name="Settings_ShortcutFolderAskHint" xml:space="preserve"><value>每次创建快捷方式时选择。</value></data>
   <data name="Settings_LogRetention.Header" xml:space="preserve"><value>Fluorite 日志保留天数</value></data>
   <data name="Settings_LogRetention.Description" xml:space="preserve"><value>更早的日志会被自动删除。各实例中游戏自己的日志不受影响。</value></data>
   <data name="Settings_LogRetentionBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>日志保留天数</value></data>
@@ -437,7 +446,7 @@
   <data name="IconColor_Transparent" xml:space="preserve"><value>透明</value></data>
   <data name="IconColor_Custom" xml:space="preserve"><value>自定义（{0}）</value></data>
   <data name="Menu_Duplicate.Text" xml:space="preserve"><value>创建副本</value></data>
-  <data name="Menu_Shortcut.Text" xml:space="preserve"><value>创建桌面快捷方式</value></data>
+  <data name="Menu_Shortcut.Text" xml:space="preserve"><value>创建快捷方式</value></data>
   <data name="Menu_OpenFolder.Text" xml:space="preserve"><value>打开文件夹</value></data>
   <data name="Menu_Delete.Text" xml:space="preserve"><value>删除</value></data>
   <data name="RenameDialog.Title" xml:space="preserve"><value>重命名实例</value></data>
@@ -454,11 +463,18 @@
   <data name="Delete_ConfirmPrompt" xml:space="preserve"><value>请在下方输入 {0} 以确认。</value></data>
   <data name="Delete_ConfirmSentence" xml:space="preserve"><value>我要永久删除</value></data>
   <data name="Duplicate_Suffix" xml:space="preserve"><value>{0}（副本）</value></data>
-  <data name="Shortcut_Created" xml:space="preserve"><value>已为“{0}”创建桌面快捷方式。</value></data>
+  <data name="Shortcut_CreatedDesktop" xml:space="preserve"><value>已为“{0}”创建桌面快捷方式。</value></data>
+  <data name="Shortcut_CreatedStartMenu" xml:space="preserve"><value>已为“{0}”创建开始菜单快捷方式。</value></data>
+  <data name="Shortcut_CreatedIn" xml:space="preserve"><value>已在 {1} 为“{0}”创建快捷方式。</value></data>
+  <data name="Shortcut_Failed" xml:space="preserve"><value>无法创建快捷方式：{0}</value></data>
+  <data name="Shortcut_UrlFileType" xml:space="preserve"><value>Internet 快捷方式</value></data>
+  <data name="Shortcut_MenuCustomFolder" xml:space="preserve"><value>自定义文件夹（{0}）</value></data>
+  <data name="Shortcut_MenuChooseLocation" xml:space="preserve"><value>选择位置…</value></data>
+  <data name="Shortcut_MenuSettings" xml:space="preserve"><value>快捷方式设置…</value></data>
   <!-- 实例 -->
   <data name="Instance_CrashBar.Title" xml:space="preserve"><value>游戏意外退出</value></data>
   <data name="Instance_Account.Header" xml:space="preserve"><value>账户</value></data>
-  <data name="Instance_CreateShortcut.Content" xml:space="preserve"><value>创建桌面快捷方式</value></data>
+  <data name="Instance_CreateShortcut.Content" xml:space="preserve"><value>创建快捷方式</value></data>
   <data name="Account_UseSelected" xml:space="preserve"><value>使用当前选择的账户</value></data>
   <!-- 设置：行为与语言 -->
   <data name="Settings_GroupBehavior.Text" xml:space="preserve"><value>行为</value></data>
@@ -982,7 +998,7 @@
   <data name="Worlds_CopyItem.Text" xml:space="preserve"><value>创建副本</value></data>
   <data name="Worlds_DataPacksItem.Text" xml:space="preserve"><value>数据包</value></data>
   <data name="Worlds_CopySeedItem.Text" xml:space="preserve"><value>复制种子</value></data>
-  <data name="Worlds_ShortcutItem.Text" xml:space="preserve"><value>创建桌面快捷方式</value></data>
+  <data name="Worlds_ShortcutItem.Text" xml:space="preserve"><value>创建快捷方式</value></data>
   <data name="Worlds_Empty.Text" xml:space="preserve"><value>还没有世界。可以在游戏中创建，或将世界 .zip 文件或文件夹拖到这里。</value></data>
   <data name="Worlds_BackUpNow.Content" xml:space="preserve"><value>立即备份</value></data>
   <data name="Worlds_Restore.Content" xml:space="preserve"><value>还原</value></data>

@@ -153,10 +153,15 @@ public sealed partial class WorldsPanel : UserControl
             vm.CopySeed(world);
     }
 
-    private void Shortcut_Click(object sender, RoutedEventArgs e)
+    private void RowMenu_Opening(object sender, object e)
     {
-        if (ViewModel is { } vm && Bind.ItemOf<WorldItemViewModel>(sender) is { } world)
-            vm.CreateShortcut(world);
+        if (ViewModel is not { } vm || sender is not MenuFlyout menu)
+            return;
+        if (menu.Items.FirstOrDefault(i => Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(i) == "Shortcut") is MenuFlyoutSubItem shortcut
+            && Bind.ItemOf<WorldItemViewModel>(shortcut) is { } world)
+        {
+            ShortcutMenu.Fill(shortcut.Items, location => vm.CreateShortcutAsync(world, location));
+        }
     }
 
     private void ShowInFolder_Click(object sender, RoutedEventArgs e)

@@ -267,7 +267,11 @@
                 </TextBox>
                 <StackPanel Orientation="Horizontal" Spacing="12">
                     <Button x:Uid="Common_Save" Style="{StaticResource AccentButtonStyle}" Command="{x:Bind ViewModel.SaveSettingsCommand}" />
-                    <Button x:Uid="Instance_CreateShortcut" Command="{x:Bind ViewModel.CreateShortcutCommand}" />
+                    <SplitButton x:Uid="Instance_CreateShortcut" Command="{x:Bind ViewModel.CreateShortcutCommand}">
+                        <SplitButton.Flyout>
+                            <MenuFlyout Opening="ShortcutFlyout_Opening" />
+                        </SplitButton.Flyout>
+                    </SplitButton>
                     <TextBlock Text="{x:Bind ViewModel.SaveStatus, Mode=OneWay}" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </StackPanel>
             </StackPanel>

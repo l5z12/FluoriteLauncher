@@ -352,12 +352,20 @@ public sealed partial class ServersViewModel(ServerPinger pinger, GameRunner run
         Status = Loc.Format("Servers_AddressCopied", item.Address);
     }
 
-    public void CreateShortcut(ServerItemViewModel item)
+    public async Task CreateShortcutAsync(ServerItemViewModel item, Core.Settings.ShortcutLocation? location = null)
     {
-        if (Instance is null)
+        if (Instance is not { } instance)
             return;
-        shortcuts.CreateDesktopShortcut(Instance, new QuickPlay(QuickPlayKind.Multiplayer, item.Address), $"{item.Name} - {Instance.Name}");
-        Status = Loc.Format("Shortcut_Created", item.Name);
+        Error = null;
+        try
+        {
+            if (await shortcuts.CreateShortcutAsync(instance, new QuickPlay(QuickPlayKind.Multiplayer, item.Address), $"{item.Name} - {instance.Name}", location) is { } created)
+                Status = ShortcutService.FormatCreated(item.Name, created);
+        }
+        catch (Exception ex) when (ShortcutService.IsWriteError(ex))
+        {
+            Error = Loc.Format("Shortcut_Failed", ex.Message);
+        }
     }
 
     /// <summary>Name, address and resource-pack choice; edits <paramref name="entry"/> in place on OK.</summary>

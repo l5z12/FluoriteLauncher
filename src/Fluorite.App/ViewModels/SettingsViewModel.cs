@@ -47,6 +47,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         HomeLoadingIndex = (int)s.HomeLoading;
         VersionCardClickIndex = (int)s.VersionCardClick;
         ConfirmPermanentDeleteIndex = (int)s.ConfirmPermanentDelete;
+        ShortcutLocationIndex = Math.Clamp((int)s.ShortcutLocation, 0, 3);
+        ShortcutFolder = Core.Settings.ShortcutPaths.NormalizeFolder(s.ShortcutFolder);
         LauncherWindowIndex = (int)s.LauncherWindow;
         LauncherWidth = s.LauncherWidth == DefaultLauncherWidth ? double.NaN : s.LauncherWidth;
         LauncherHeight = s.LauncherHeight == DefaultLauncherHeight ? double.NaN : s.LauncherHeight;
@@ -558,5 +560,64 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         AppPaths.SetDataRoot(path);
         RestartRequired = true;
+    }
+
+    // ── Shortcut location ────────────────────────────────────────────────
+
+    /// <summary>Settings › Shortcut location, in <see cref="Core.Settings.ShortcutLocation"/>'s order.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsCustomShortcutFolder))]
+    [NotifyPropertyChangedFor(nameof(ShortcutFolderDisplay))]
+    [NotifyPropertyChangedFor(nameof(CanOpenShortcutFolder))]
+    public partial int ShortcutLocationIndex { get; set; }
+
+    /// <summary>Custom shortcut folder; kept while another choice is active so switching back finds it.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShortcutFolderDisplay))]
+    [NotifyPropertyChangedFor(nameof(CanOpenShortcutFolder))]
+    public partial string? ShortcutFolder { get; set; }
+
+    public bool IsCustomShortcutFolder => ShortcutLocationIndex == (int)Core.Settings.ShortcutLocation.CustomFolder;
+
+    private Core.Settings.ShortcutLocation CurrentShortcutLocation =>
+        (Core.Settings.ShortcutLocation)Math.Clamp(ShortcutLocationIndex, 0, 3);
+
+    private string? ResolvedShortcutFolder => ShortcutService.ResolveFolder(CurrentShortcutLocation, ShortcutFolder);
+
+    public bool CanOpenShortcutFolder => !string.IsNullOrEmpty(ResolvedShortcutFolder);
+
+    public string ShortcutFolderDisplay => CurrentShortcutLocation switch
+    {
+        Core.Settings.ShortcutLocation.AskEachTime => Loc.Get("Settings_ShortcutFolderAskHint"),
+        Core.Settings.ShortcutLocation.CustomFolder when string.IsNullOrEmpty(ShortcutFolder) => Loc.Get("Settings_ShortcutFolderNotSet"),
+        _ => ResolvedShortcutFolder ?? "",
+    };
+
+    partial void OnShortcutLocationIndexChanged(int value) =>
+        Persist(s => s.ShortcutLocation = (Core.Settings.ShortcutLocation)Math.Clamp(value, 0, 3));
+
+    public void SetShortcutFolder(string path)
+    {
+        var normalized = Core.Settings.ShortcutPaths.NormalizeFolder(path);
+        ShortcutFolder = normalized;
+        Persist(s => s.ShortcutFolder = normalized);
+        if (normalized is not null && !IsCustomShortcutFolder)
+            ShortcutLocationIndex = (int)Core.Settings.ShortcutLocation.CustomFolder;
+    }
+
+    [RelayCommand]
+    private void OpenShortcutFolder()
+    {
+        if (ResolvedShortcutFolder is not { } folder)
+            return;
+        try
+        {
+            Directory.CreateDirectory(folder);
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(folder) { UseShellExecute = true });
+        }
+        catch (Exception ex) when (ShortcutService.IsWriteError(ex) || ex is System.ComponentModel.Win32Exception)
+        {
+            // The folder couldn't be created or opened (e.g. disconnected drive).
+        }
     }
 }

@@ -751,10 +751,18 @@ public sealed partial class LibraryViewModel(
 
     private static bool IsRemoveError(Exception ex) => ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception;
 
-    public void CreateShortcut(InstanceItem item)
+    public async Task CreateShortcutAsync(InstanceItem item, Core.Settings.ShortcutLocation? location = null)
     {
-        shortcuts.CreateDesktopShortcut(item.Instance);
-        StatusMessage = Loc.Format("Shortcut_Created", item.Name);
+        ErrorMessage = null;
+        try
+        {
+            if (await shortcuts.CreateShortcutAsync(item.Instance, locationOverride: location) is { } created)
+                StatusMessage = ShortcutService.FormatCreated(item.Name, created);
+        }
+        catch (Exception ex) when (ShortcutService.IsWriteError(ex))
+        {
+            ErrorMessage = Loc.Format("Shortcut_Failed", ex.Message);
+        }
     }
 
     [RelayCommand]

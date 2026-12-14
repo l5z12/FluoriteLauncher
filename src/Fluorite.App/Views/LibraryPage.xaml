@@ -66,9 +66,11 @@
             <MenuFlyoutItem x:Uid="Menu_Export" AutomationProperties.AutomationId="Export" Click="Export_Click">
                 <MenuFlyoutItem.Icon><FontIcon Glyph="&#xEDE1;" /></MenuFlyoutItem.Icon>
             </MenuFlyoutItem>
-            <MenuFlyoutItem x:Uid="Menu_Shortcut" Click="Shortcut_Click">
-                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE71B;" /></MenuFlyoutItem.Icon>
-            </MenuFlyoutItem>
+            <!-- Filled with shortcut destinations when the menu opens (ShortcutMenu). -->
+            <MenuFlyoutSubItem x:Uid="Menu_Shortcut" AutomationProperties.AutomationId="Shortcut">
+                <MenuFlyoutSubItem.Icon><FontIcon Glyph="&#xE71B;" /></MenuFlyoutSubItem.Icon>
+                <MenuFlyoutItem Text="…" IsEnabled="False" />
+            </MenuFlyoutSubItem>
             <MenuFlyoutItem x:Uid="Menu_OpenFolder" Click="OpenFolder_Click" KeyboardAcceleratorTextOverride="Ctrl+Shift+O">
                 <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8B7;" /></MenuFlyoutItem.Icon>
             </MenuFlyoutItem>

@@ -375,6 +375,25 @@
                     <Button x:Uid="Settings_ChangeFolder" Click="ChangeDataRoot_Click" />
                 </StackPanel>
             </toolkit:SettingsCard>
+            <toolkit:SettingsExpander x:Uid="Settings_ShortcutLocation" IsExpanded="{x:Bind ViewModel.IsCustomShortcutFolder, Mode=OneWay}">
+                <toolkit:SettingsExpander.HeaderIcon><FontIcon Glyph="&#xE71B;" /></toolkit:SettingsExpander.HeaderIcon>
+                <!-- In ShortcutLocation's order. -->
+                <ComboBox SelectedIndex="{x:Bind ViewModel.ShortcutLocationIndex, Mode=TwoWay}" MinWidth="200">
+                    <ComboBoxItem x:Uid="Settings_ShortcutLocationDesktop" />
+                    <ComboBoxItem x:Uid="Settings_ShortcutLocationStartMenu" />
+                    <ComboBoxItem x:Uid="Settings_ShortcutLocationCustom" />
+                    <ComboBoxItem x:Uid="Settings_ShortcutLocationAsk" />
+                </ComboBox>
+                <toolkit:SettingsExpander.Items>
+                    <toolkit:SettingsCard x:Uid="Settings_ShortcutFolder" Description="{x:Bind ViewModel.ShortcutFolderDisplay, Mode=OneWay}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button x:Uid="Settings_OpenFolder" Command="{x:Bind ViewModel.OpenShortcutFolderCommand}"
+                                    IsEnabled="{x:Bind ViewModel.CanOpenShortcutFolder, Mode=OneWay}" />
+                            <Button x:Uid="Settings_ChangeFolder" Click="ChangeShortcutFolder_Click" />
+                        </StackPanel>
+                    </toolkit:SettingsCard>
+                </toolkit:SettingsExpander.Items>
+            </toolkit:SettingsExpander>
             <toolkit:SettingsCard x:Uid="Settings_LogRetention">
                 <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE8A5;" /></toolkit:SettingsCard.HeaderIcon>
                 <StackPanel Orientation="Horizontal" Spacing="8">

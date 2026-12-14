@@ -390,6 +390,9 @@ public sealed partial class LibraryPage : Page
                 case "Group" when entry is MenuFlyoutSubItem groups:
                     FillGroupMenu(groups.Items, item);
                     break;
+                case "Shortcut" when entry is MenuFlyoutSubItem shortcut:
+                    ShortcutMenu.Fill(shortcut.Items, location => ViewModel.CreateShortcutAsync(item, location));
+                    break;
                 case "Hide" when entry is MenuFlyoutItem hide:
                     hide.Text = item.HideText;
                     hide.Icon = new FontIcon { Glyph = Bind.HideGlyph(item.IsHidden) };
@@ -594,12 +597,6 @@ public sealed partial class LibraryPage : Page
     {
         if (Bind.ItemOf<InstanceItem>(sender) is { } item)
             await Packs.ExportAsync(item.Instance);
-    }
-
-    private void Shortcut_Click(object sender, RoutedEventArgs e)
-    {
-        if (Bind.ItemOf<InstanceItem>(sender) is { } item)
-            ViewModel.CreateShortcut(item);
     }
 
     /// <summary>With Shift (Shift+Del, or Shift held while clicking): asked as, and done as, deleting for good.</summary>
