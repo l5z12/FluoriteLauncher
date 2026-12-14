@@ -27,14 +27,20 @@ public static class ShellIntegration
         command.SetValue("", $"\"{exePath}\" \"%1\"");
     }
 
-    /// <summary>Writes an Internet Shortcut (.url) — works for packaged apps, unlike .lnk files pointing into WindowsApps.</summary>
+    /// <summary>Turns a display label into a valid Windows shortcut file stem (without <c>.url</c>).</summary>
+    public static string SafeShortcutFileName(string displayName) => FileNames.Safe(displayName, "Shortcut");
+
+    /// <summary>Writes an Internet Shortcut (.url) into <paramref name="folder"/> — works for packaged apps, unlike .lnk files pointing into WindowsApps.</summary>
     /// <returns>The path of the created file.</returns>
-    public static string CreateUrlShortcut(string folder, string displayName, Uri target, string? iconPath)
+    public static string CreateUrlShortcut(string folder, string displayName, Uri target, string? iconPath) =>
+        CreateUrlShortcutAt(Path.Combine(folder, SafeShortcutFileName(displayName) + ".url"), target, iconPath);
+
+    /// <summary>Writes an Internet Shortcut (.url) to <paramref name="filePath"/>, creating its folder if needed.</summary>
+    /// <returns>The path of the created file.</returns>
+    public static string CreateUrlShortcutAt(string filePath, Uri target, string? iconPath)
     {
-        var safe = new StringBuilder();
-        foreach (var c in displayName)
-            safe.Append(Path.GetInvalidFileNameChars().Contains(c) ? '_' : c);
-        var path = Path.Combine(folder, safe.ToString().Trim() + ".url");
+        if (Path.GetDirectoryName(filePath) is { Length: > 0 } dir)
+            Directory.CreateDirectory(dir);
 
         var sb = new StringBuilder();
         sb.AppendLine("[InternetShortcut]");
@@ -44,7 +50,7 @@ public static class ShellIntegration
             sb.Append("IconFile=").AppendLine(iconPath);
             sb.AppendLine("IconIndex=0");
         }
-        AtomicFile.WriteAllText(path, sb.ToString(), Encoding.UTF8);
-        return path;
+        AtomicFile.WriteAllText(filePath, sb.ToString(), Encoding.UTF8);
+        return filePath;
     }
 }

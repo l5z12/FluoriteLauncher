@@ -47,6 +47,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         HomeLoadingIndex = (int)s.HomeLoading;
         VersionCardClickIndex = (int)s.VersionCardClick;
         ConfirmPermanentDeleteIndex = (int)s.ConfirmPermanentDelete;
+        SyncShortcutSettingsFromCurrent();
         LauncherWindowIndex = (int)s.LauncherWindow;
         LauncherWidth = s.LauncherWidth == DefaultLauncherWidth ? double.NaN : s.LauncherWidth;
         LauncherHeight = s.LauncherHeight == DefaultLauncherHeight ? double.NaN : s.LauncherHeight;
@@ -513,13 +514,18 @@ public sealed partial class SettingsViewModel : ObservableObject
     partial void OnIconColorIndexChanged(int value) => SaveIconColor();
 
     /// <summary>Saves the choice; every tile showing repaints. The picker calls it once it closes, not on every move.</summary>
-    public void SaveIconColor() => Persist(s => s.IconColor = IconColorIndex switch
+    public void SaveIconColor()
     {
-        1 => Core.Instances.IconColors.Accent,
-        2 => Core.Instances.IconColors.Transparent,
-        3 => IconCustomColor,
-        _ => null,
-    });
+        Persist(s => s.IconColor = IconColorIndex switch
+        {
+            1 => Core.Instances.IconColors.Accent,
+            2 => Core.Instances.IconColors.Transparent,
+            3 => IconCustomColor,
+            _ => null,
+        });
+        if (!_loading)
+            _ = RefreshShortcutIconPreviewAsync();
+    }
 
     private void Persist(Action<Core.Settings.LauncherSettings> apply, bool restart = false)
     {
@@ -558,5 +564,310 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         AppPaths.SetDataRoot(path);
         RestartRequired = true;
+    }
+
+    // ── Shortcut location ────────────────────────────────────────────────
+
+    /// <summary>Settings › Shortcut location, in <see cref="Core.Settings.ShortcutLocation"/>'s order.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsCustomShortcutFolder))]
+    [NotifyPropertyChangedFor(nameof(ShortcutFolderDisplay))]
+    [NotifyPropertyChangedFor(nameof(CanOpenShortcutFolder))]
+    public partial int ShortcutLocationIndex { get; set; }
+
+    /// <summary>Custom shortcut folder; kept while another choice is active so switching back finds it.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShortcutFolderDisplay))]
+    [NotifyPropertyChangedFor(nameof(CanOpenShortcutFolder))]
+    public partial string? ShortcutFolder { get; set; }
+
+    public bool IsCustomShortcutFolder => ShortcutLocationIndex == (int)Core.Settings.ShortcutLocation.CustomFolder;
+
+    private Core.Settings.ShortcutLocation CurrentShortcutLocation =>
+        (Core.Settings.ShortcutLocation)Math.Clamp(ShortcutLocationIndex, 0, 3);
+
+    private string? ResolvedShortcutFolder => ShortcutService.ResolveFolder(CurrentShortcutLocation, ShortcutFolder);
+
+    public bool CanOpenShortcutFolder => !string.IsNullOrEmpty(ResolvedShortcutFolder);
+
+    public string ShortcutFolderDisplay => ShortcutService.FormatFolderDisplay(CurrentShortcutLocation, ShortcutFolder);
+
+    partial void OnShortcutLocationIndexChanged(int value) =>
+        Persist(s => s.ShortcutLocation = (Core.Settings.ShortcutLocation)Math.Clamp(value, 0, 3));
+
+    public void SetShortcutFolder(string path)
+    {
+        var normalized = Core.Settings.ShortcutPaths.NormalizeFolder(path);
+        ShortcutFolder = normalized;
+        Persist(s => s.ShortcutFolder = normalized);
+        if (normalized is not null && !IsCustomShortcutFolder)
+            ShortcutLocationIndex = (int)Core.Settings.ShortcutLocation.CustomFolder;
+    }
+
+    [RelayCommand]
+    private void OpenShortcutFolder()
+    {
+        if (ResolvedShortcutFolder is not { } folder)
+            return;
+        try
+        {
+            Directory.CreateDirectory(folder);
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(folder) { UseShellExecute = true });
+        }
+        catch (Exception ex) when (ShortcutService.IsWriteError(ex) || ex is System.ComponentModel.Win32Exception)
+        {
+            // The folder couldn't be created or opened (e.g. disconnected drive).
+        }
+    }
+
+    // ── Shortcut icon ────────────────────────────────────────────────────
+
+    /// <summary>Settings › Shortcut icon, in <see cref="Core.Settings.ShortcutIconKind"/>'s order.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsItemShortcutIcon))]
+    [NotifyPropertyChangedFor(nameof(IsLauncherShortcutIcon))]
+    [NotifyPropertyChangedFor(nameof(IsCustomShortcutIcon))]
+    [NotifyPropertyChangedFor(nameof(ShortcutIconDisplay))]
+    public partial int ShortcutIconIndex { get; set; }
+
+    /// <summary>Custom shortcut icon file; kept while another choice is active so switching back finds it.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasCustomShortcutIcon))]
+    [NotifyPropertyChangedFor(nameof(ShortcutIconDisplay))]
+    public partial string? ShortcutIconPath { get; set; }
+
+    /// <summary>Built-in icon key when no custom file is picked.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasCustomShortcutIcon))]
+    [NotifyPropertyChangedFor(nameof(ShortcutIconDisplay))]
+    public partial string? ShortcutIconKey { get; set; }
+
+    /// <summary>0 = Letter tile, 1 = Fluorite Launcher (when an item and its instance have no icon).</summary>
+    [ObservableProperty] public partial int ShortcutIconFallbackIndex { get; set; }
+
+    /// <summary>0 = Original, 1 = Rounded square, 2 = Circle.</summary>
+    [ObservableProperty] public partial int ShortcutIconShapeIndex { get; set; }
+
+    /// <summary>0 = Transparent, 1 = Fluorite green, 2 = Windows accent, 3 = Custom.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsCustomShortcutIconBackground))]
+    public partial int ShortcutIconBackgroundIndex { get; set; }
+
+    /// <summary>Custom background colour (<c>#RRGGBB</c>); kept when switching away so switching back finds it.</summary>
+    [ObservableProperty] public partial string ShortcutIconCustomBackground { get; set; } = DefaultCustomIconColor;
+
+    /// <summary>Inset padding percentage (0–25).</summary>
+    [ObservableProperty] public partial double ShortcutIconPadding { get; set; }
+
+    /// <summary>Draw a small Fluorite emblem in the bottom-right corner of non-launcher shortcut icons.</summary>
+    [ObservableProperty] public partial bool ShortcutIconBadge { get; set; }
+
+    [ObservableProperty] public partial Microsoft.UI.Xaml.Media.ImageSource? ShortcutIconPreview { get; set; }
+    [ObservableProperty] public partial Microsoft.UI.Xaml.Media.ImageSource? ShortcutIconFallbackPreview { get; set; }
+
+    public bool IsItemShortcutIcon => ShortcutIconIndex == (int)Core.Settings.ShortcutIconKind.ItemIcon;
+    public bool IsLauncherShortcutIcon => ShortcutIconIndex == (int)Core.Settings.ShortcutIconKind.LauncherIcon;
+    public bool IsCustomShortcutIcon => ShortcutIconIndex == (int)Core.Settings.ShortcutIconKind.CustomIcon;
+    public bool HasCustomShortcutIcon => !string.IsNullOrEmpty(ShortcutIconPath) || !string.IsNullOrEmpty(ShortcutIconKey);
+    public bool IsCustomShortcutIconBackground => ShortcutIconBackgroundIndex == 3;
+
+    public string ShortcutIconDisplay => ShortcutService.FormatCustomIconDisplay(ShortcutIconPath, ShortcutIconKey);
+
+    partial void OnShortcutIconIndexChanged(int value)
+    {
+        Persist(s => s.ShortcutIcon = (Core.Settings.ShortcutIconKind)Math.Clamp(value, 0, 2));
+        if (!_loading)
+            _ = RefreshShortcutIconPreviewAsync();
+    }
+
+    partial void OnShortcutIconFallbackIndexChanged(int value)
+    {
+        Persist(s => s.ShortcutIconFallback = (Core.Settings.ShortcutIconFallback)Math.Clamp(value, 0, 1));
+        if (!_loading)
+            _ = RefreshShortcutIconPreviewAsync();
+    }
+
+    partial void OnShortcutIconShapeIndexChanged(int value)
+    {
+        Persist(s => s.ShortcutIconShape = (Core.Settings.ShortcutIconShape)Math.Clamp(value, 0, 2));
+        if (!_loading)
+            _ = RefreshShortcutIconPreviewAsync();
+    }
+
+    partial void OnShortcutIconBackgroundIndexChanged(int value) => SaveShortcutIconBackground();
+
+    public void SaveShortcutIconBackground()
+    {
+        Persist(s => s.ShortcutIconBackground = ShortcutIconBackgroundIndex switch
+        {
+            1 => Core.Instances.IconColors.Brand,
+            2 => Core.Instances.IconColors.Accent,
+            3 => ShortcutIconCustomBackground,
+            _ => null,
+        });
+        if (!_loading)
+            _ = RefreshShortcutIconPreviewAsync();
+    }
+
+    partial void OnShortcutIconPaddingChanged(double value)
+    {
+        if (double.IsNaN(value))
+        {
+            ShortcutIconPadding = 0;
+            return;
+        }
+        var pad = Math.Clamp((int)Math.Round(value, MidpointRounding.AwayFromZero), 0, Core.Settings.LauncherSettings.MaxShortcutIconPadding);
+        if (value != pad)
+        {
+            ShortcutIconPadding = pad;
+            return;
+        }
+        Persist(s => s.ShortcutIconPadding = pad);
+        if (!_loading)
+            _ = RefreshShortcutIconPreviewAsync();
+    }
+
+    partial void OnShortcutIconBadgeChanged(bool value)
+    {
+        Persist(s => s.ShortcutIconBadge = value);
+        if (!_loading)
+            _ = RefreshShortcutIconPreviewAsync();
+    }
+
+    public void SetShortcutIcon(string path)
+    {
+        var normalized = Core.Settings.ShortcutPaths.NormalizeIconPath(path);
+        ShortcutIconPath = normalized;
+        ShortcutIconKey = null;
+        Persist(s =>
+        {
+            s.ShortcutIconPath = normalized;
+            s.ShortcutIconKey = null;
+        });
+        if (normalized is not null && !IsCustomShortcutIcon)
+            ShortcutIconIndex = (int)Core.Settings.ShortcutIconKind.CustomIcon;
+        else
+            _ = RefreshShortcutIconPreviewAsync();
+    }
+
+    public void SetShortcutIconKey(string key)
+    {
+        ShortcutIconPath = null;
+        ShortcutIconKey = key;
+        Persist(s =>
+        {
+            s.ShortcutIconPath = null;
+            s.ShortcutIconKey = key;
+        });
+        if (!IsCustomShortcutIcon)
+            ShortcutIconIndex = (int)Core.Settings.ShortcutIconKind.CustomIcon;
+        else
+            _ = RefreshShortcutIconPreviewAsync();
+    }
+
+    [RelayCommand]
+    private void ClearShortcutIcon()
+    {
+        ShortcutIconPath = null;
+        ShortcutIconKey = null;
+        Persist(s =>
+        {
+            s.ShortcutIconPath = null;
+            s.ShortcutIconKey = null;
+        });
+        _ = RefreshShortcutIconPreviewAsync();
+    }
+
+    private int _shortcutPreviewGeneration;
+
+    /// <summary>Loads shortcut settings from <see cref="SettingsService.Current"/> without re-saving.</summary>
+    public void SyncShortcutSettingsFromCurrent()
+    {
+        var wasLoading = _loading;
+        _loading = true;
+        try
+        {
+            var s = _settings.Current;
+            ShortcutLocationIndex = Math.Clamp((int)s.ShortcutLocation, 0, 3);
+            ShortcutFolder = Core.Settings.ShortcutPaths.NormalizeFolder(s.ShortcutFolder);
+            ShortcutIconIndex = Math.Clamp((int)s.ShortcutIcon, 0, 2);
+            ShortcutIconPath = Core.Settings.ShortcutPaths.NormalizeIconPath(s.ShortcutIconPath);
+            ShortcutIconKey = string.IsNullOrWhiteSpace(s.ShortcutIconKey) ? null : s.ShortcutIconKey.Trim();
+            ShortcutIconFallbackIndex = Math.Clamp((int)s.ShortcutIconFallback, 0, 1);
+            ShortcutIconShapeIndex = Math.Clamp((int)s.ShortcutIconShape, 0, 2);
+            var shortcutBg = Core.Instances.IconColors.Normalize(s.ShortcutIconBackground);
+            ShortcutIconBackgroundIndex = shortcutBg switch
+            {
+                null or Core.Instances.IconColors.Transparent => 0,
+                Core.Instances.IconColors.Brand => 1,
+                Core.Instances.IconColors.Accent => 2,
+                _ => 3,
+            };
+            if (ShortcutIconBackgroundIndex == 3)
+                ShortcutIconCustomBackground = shortcutBg!;
+            ShortcutIconPadding = Math.Clamp(s.ShortcutIconPadding, 0, Core.Settings.LauncherSettings.MaxShortcutIconPadding);
+            ShortcutIconBadge = s.ShortcutIconBadge;
+        }
+        finally
+        {
+            _loading = wasLoading;
+        }
+    }
+
+    /// <summary>Re-renders the live shortcut icon preview(s) through the same compositor used to build <c>.ico</c> files.</summary>
+    public async Task RefreshShortcutIconPreviewAsync()
+    {
+        var generation = ++_shortcutPreviewGeneration;
+        var s = _settings.Current;
+        var itemStyle = ShortcutIconBuilder.StyleFrom(s, allowBadge: true);
+        var launcherStyle = ShortcutIconBuilder.StyleFrom(s, allowBadge: false);
+
+        Microsoft.UI.Xaml.Media.ImageSource? primary;
+        Microsoft.UI.Xaml.Media.ImageSource? fallback = null;
+
+        switch (s.ShortcutIcon)
+        {
+            case Core.Settings.ShortcutIconKind.LauncherIcon:
+                primary = await ShortcutIconBuilder.RenderFilePreviewAsync(ShortcutIconBuilder.LauncherSvgPath, launcherStyle);
+                break;
+
+            case Core.Settings.ShortcutIconKind.CustomIcon:
+                if (Core.Settings.ShortcutPaths.NormalizeIconPath(s.ShortcutIconPath) is { } file && File.Exists(file))
+                    primary = await ShortcutIconBuilder.RenderFilePreviewAsync(file, itemStyle);
+                else if (InstanceItem.BuiltInIconPath(s.ShortcutIconKey) is { } builtIn && File.Exists(builtIn))
+                    primary = await ShortcutIconBuilder.RenderFilePreviewAsync(builtIn, itemStyle);
+                else
+                    primary = await ShortcutIconBuilder.RenderFilePreviewAsync(ShortcutIconBuilder.LauncherSvgPath, launcherStyle);
+                break;
+
+            case Core.Settings.ShortcutIconKind.ItemIcon:
+            default:
+                var sample = InstanceItem.BuiltInIconPath("grass") ?? ShortcutIconBuilder.LauncherSvgPath;
+                primary = await ShortcutIconBuilder.RenderFilePreviewAsync(sample, itemStyle);
+                if (s.ShortcutIconFallback == Core.Settings.ShortcutIconFallback.LetterTile)
+                {
+                    var tileColor = ShortcutIconBuilder.ResolveColor(Core.Instances.IconColors.Effective(null, s.IconColor));
+                    fallback = await ShortcutIconBuilder.RenderLetterTilePreviewAsync("F", tileColor, itemStyle);
+                }
+                else
+                {
+                    fallback = await ShortcutIconBuilder.RenderFilePreviewAsync(ShortcutIconBuilder.LauncherSvgPath, launcherStyle);
+                }
+                break;
+        }
+
+        if (generation != _shortcutPreviewGeneration)
+        {
+            ImageLoader.Release(primary);
+            ImageLoader.Release(fallback);
+            return;
+        }
+
+        var oldPrimary = ShortcutIconPreview;
+        var oldFallback = ShortcutIconFallbackPreview;
+        ShortcutIconPreview = primary;
+        ShortcutIconFallbackPreview = fallback;
+        ImageLoader.Release(oldPrimary);
+        ImageLoader.Release(oldFallback);
     }
 }

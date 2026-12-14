@@ -160,6 +160,12 @@ public sealed partial class InstanceItem(GameInstance instance) : ObservableObje
     public static Uri? BuiltInIcon(string? key) =>
         key is not null && s_builtIn.Value.TryGetValue(key, out var file) ? new Uri("ms-appx:///Assets/InstanceIcons/" + file) : null;
 
+    /// <summary>Filesystem path to a built-in icon under <c>Assets/InstanceIcons/</c>, or null.</summary>
+    public static string? BuiltInIconPath(string? key) =>
+        key is not null && s_builtIn.Value.TryGetValue(key, out var file)
+            ? Path.Combine(AppContext.BaseDirectory, "Assets", "InstanceIcons", file)
+            : null;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PlayLabel))]
     public partial bool IsRunning { get; set; }

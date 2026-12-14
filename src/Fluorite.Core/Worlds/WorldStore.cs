@@ -477,20 +477,7 @@ public sealed partial class WorldStore(string gameDirectory)
     }
 
     /// <summary>Makes a world name usable as a Windows folder name.</summary>
-    public static string SafeFileName(string name)
-    {
-        var invalid = Path.GetInvalidFileNameChars();
-        var chars = name.Trim().Select(c => invalid.Contains(c) ? '_' : c).ToArray();
-        var safe = new string(chars).TrimEnd('.', ' ');
-        if (safe.Length == 0)
-            safe = "World";
-        if (ReservedNameRegex().IsMatch(safe))
-            safe = "_" + safe + "_";
-        return safe.Length > 120 ? safe[..120] : safe;
-    }
-
-    [GeneratedRegex(@"^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\..*)?$", RegexOptions.IgnoreCase)]
-    private static partial Regex ReservedNameRegex();
+    public static string SafeFileName(string name) => FileNames.Safe(name, "World");
 
     private static bool TryDelete(string path)
     {

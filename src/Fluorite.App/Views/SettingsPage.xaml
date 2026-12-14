@@ -375,6 +375,147 @@
                     <Button x:Uid="Settings_ChangeFolder" Click="ChangeDataRoot_Click" />
                 </StackPanel>
             </toolkit:SettingsCard>
+            <toolkit:SettingsExpander x:Uid="Settings_ShortcutLocation" IsExpanded="{x:Bind ViewModel.IsCustomShortcutFolder, Mode=OneWay}">
+                <toolkit:SettingsExpander.HeaderIcon><FontIcon Glyph="&#xE71B;" /></toolkit:SettingsExpander.HeaderIcon>
+                <!-- In ShortcutLocation's order. -->
+                <ComboBox SelectedIndex="{x:Bind ViewModel.ShortcutLocationIndex, Mode=TwoWay}" MinWidth="200">
+                    <ComboBoxItem x:Uid="Settings_ShortcutLocationDesktop" />
+                    <ComboBoxItem x:Uid="Settings_ShortcutLocationStartMenu" />
+                    <ComboBoxItem x:Uid="Settings_ShortcutLocationCustom" />
+                    <ComboBoxItem x:Uid="Settings_ShortcutLocationAsk" />
+                </ComboBox>
+                <toolkit:SettingsExpander.Items>
+                    <toolkit:SettingsCard x:Uid="Settings_ShortcutFolder" Description="{x:Bind ViewModel.ShortcutFolderDisplay, Mode=OneWay}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button x:Uid="Settings_OpenFolder" Command="{x:Bind ViewModel.OpenShortcutFolderCommand}"
+                                    IsEnabled="{x:Bind ViewModel.CanOpenShortcutFolder, Mode=OneWay}" />
+                            <Button x:Uid="Settings_ChangeFolder" Click="ChangeShortcutFolder_Click" />
+                        </StackPanel>
+                    </toolkit:SettingsCard>
+                </toolkit:SettingsExpander.Items>
+            </toolkit:SettingsExpander>
+            <toolkit:SettingsExpander x:Uid="Settings_ShortcutIcon" IsExpanded="{x:Bind ViewModel.IsCustomShortcutIcon, Mode=OneWay}">
+                <toolkit:SettingsExpander.HeaderIcon><FontIcon Glyph="&#xE91B;" /></toolkit:SettingsExpander.HeaderIcon>
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <Image Source="{x:Bind ViewModel.ShortcutIconPreview, Mode=OneWay}" Width="28" Height="28" Stretch="Uniform" VerticalAlignment="Center"
+                           Visibility="{x:Bind local:Bind.VisibleIfNotNull(ViewModel.ShortcutIconPreview), Mode=OneWay, FallbackValue=Collapsed}" />
+                    <!-- In ShortcutIconKind's order. -->
+                    <ComboBox SelectedIndex="{x:Bind ViewModel.ShortcutIconIndex, Mode=TwoWay}" MinWidth="200">
+                        <ComboBoxItem x:Uid="Settings_ShortcutIconItem" />
+                        <ComboBoxItem x:Uid="Settings_ShortcutIconLauncher" />
+                        <ComboBoxItem x:Uid="Settings_ShortcutIconCustom" />
+                    </ComboBox>
+                </StackPanel>
+                <toolkit:SettingsExpander.Items>
+                    <toolkit:SettingsCard x:Uid="Settings_ShortcutIconPreview">
+                        <StackPanel Orientation="Horizontal" Spacing="16">
+                            <StackPanel Spacing="4" HorizontalAlignment="Center">
+                                <Border Width="52" Height="52" Padding="2" CornerRadius="8" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
+                                    <Image Source="{x:Bind ViewModel.ShortcutIconPreview, Mode=OneWay}" Width="48" Height="48" Stretch="Uniform" />
+                                </Border>
+                                <TextBlock x:Uid="Settings_ShortcutIconPreviewItem" Style="{StaticResource CaptionTextBlockStyle}"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Center"
+                                           Visibility="{x:Bind local:Bind.Visible(ViewModel.IsItemShortcutIcon), Mode=OneWay}" />
+                            </StackPanel>
+                            <StackPanel Spacing="4" HorizontalAlignment="Center"
+                                        Visibility="{x:Bind local:Bind.Visible(ViewModel.IsItemShortcutIcon), Mode=OneWay}">
+                                <Border Width="52" Height="52" Padding="2" CornerRadius="8" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
+                                    <Image Source="{x:Bind ViewModel.ShortcutIconFallbackPreview, Mode=OneWay}" Width="48" Height="48" Stretch="Uniform" />
+                                </Border>
+                                <TextBlock x:Uid="Settings_ShortcutIconPreviewFallback" Style="{StaticResource CaptionTextBlockStyle}"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Center" />
+                            </StackPanel>
+                        </StackPanel>
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard x:Uid="Settings_ShortcutIconFallback"
+                                          Visibility="{x:Bind local:Bind.Visible(ViewModel.IsItemShortcutIcon), Mode=OneWay}">
+                        <!-- In ShortcutIconFallback's order. -->
+                        <ComboBox SelectedIndex="{x:Bind ViewModel.ShortcutIconFallbackIndex, Mode=TwoWay}" MinWidth="200">
+                            <ComboBoxItem x:Uid="Settings_ShortcutIconFallbackTile" />
+                            <ComboBoxItem x:Uid="Settings_ShortcutIconFallbackLauncher" />
+                        </ComboBox>
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard x:Uid="Settings_ShortcutIconFile" Description="{x:Bind ViewModel.ShortcutIconDisplay, Mode=OneWay}"
+                                          Visibility="{x:Bind local:Bind.Visible(ViewModel.IsCustomShortcutIcon), Mode=OneWay}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button x:Uid="Settings_ClearShortcutIcon" Command="{x:Bind ViewModel.ClearShortcutIconCommand}"
+                                    Visibility="{x:Bind local:Bind.Visible(ViewModel.HasCustomShortcutIcon), Mode=OneWay}" />
+                            <Button x:Uid="Settings_ShortcutIconBuiltIn">
+                                <Button.Flyout>
+                                    <Flyout x:Name="BuiltInIconFlyout" Opening="BuiltInIconFlyout_Opening">
+                                        <GridView x:Name="BuiltInIconGrid" Width="360" MaxHeight="264" SelectionMode="None"
+                                                  IsItemClickEnabled="True" ItemClick="BuiltInIconGrid_ItemClick" />
+                                    </Flyout>
+                                </Button.Flyout>
+                            </Button>
+                            <Button x:Uid="Settings_ShortcutIconBrowse" Click="ChangeShortcutIcon_Click" />
+                        </StackPanel>
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard x:Uid="Settings_ShortcutIconShape">
+                        <!-- In ShortcutIconShape's order. -->
+                        <ComboBox SelectedIndex="{x:Bind ViewModel.ShortcutIconShapeIndex, Mode=TwoWay}" MinWidth="200">
+                            <ComboBoxItem x:Uid="Settings_ShortcutIconShapeOriginal" />
+                            <ComboBoxItem x:Uid="Settings_ShortcutIconShapeRounded" />
+                            <ComboBoxItem x:Uid="Settings_ShortcutIconShapeCircle" />
+                        </ComboBox>
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard x:Uid="Settings_ShortcutIconBackground">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button x:Uid="Settings_IconColorPick" Padding="6" VerticalAlignment="Center"
+                                    Visibility="{x:Bind local:Bind.Visible(ViewModel.IsCustomShortcutIconBackground), Mode=OneWay}">
+                                <Border Style="{StaticResource IconColorSwatchStyle}" Width="28" Height="20">
+                                    <local:LetterTile Color="{x:Bind ViewModel.ShortcutIconCustomBackground, Mode=OneWay}" />
+                                </Border>
+                                <Button.Flyout>
+                                    <Flyout Opening="ShortcutBgFlyout_Opening" Closed="ShortcutBgFlyout_Closed">
+                                        <ColorPicker x:Name="ShortcutBgColorPicker" IsAlphaEnabled="False" IsMoreButtonVisible="False"
+                                                     IsColorChannelTextInputVisible="False" IsHexInputVisible="True"
+                                                     ColorChanged="ShortcutBgColorPicker_ColorChanged" />
+                                    </Flyout>
+                                </Button.Flyout>
+                            </Button>
+                            <ComboBox SelectedIndex="{x:Bind ViewModel.ShortcutIconBackgroundIndex, Mode=TwoWay}" MinWidth="200">
+                                <ComboBoxItem>
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <Border Style="{StaticResource IconColorSwatchStyle}" Width="16" Height="16"><local:LetterTile Color="transparent" /></Border>
+                                        <TextBlock x:Uid="Settings_IconColorTransparent" />
+                                    </StackPanel>
+                                </ComboBoxItem>
+                                <ComboBoxItem>
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <Border Style="{StaticResource IconColorSwatchStyle}" Width="16" Height="16"><local:LetterTile Color="brand" /></Border>
+                                        <TextBlock x:Uid="Settings_IconColorBrand" />
+                                    </StackPanel>
+                                </ComboBoxItem>
+                                <ComboBoxItem>
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <Border Style="{StaticResource IconColorSwatchStyle}" Width="16" Height="16"><local:LetterTile Color="accent" /></Border>
+                                        <TextBlock x:Uid="Settings_IconColorAccent" />
+                                    </StackPanel>
+                                </ComboBoxItem>
+                                <ComboBoxItem>
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <Border Style="{StaticResource IconColorSwatchStyle}" Width="16" Height="16"><local:LetterTile Color="{x:Bind ViewModel.ShortcutIconCustomBackground, Mode=OneWay}" /></Border>
+                                        <TextBlock x:Uid="Settings_IconColorCustom" />
+                                    </StackPanel>
+                                </ComboBoxItem>
+                            </ComboBox>
+                        </StackPanel>
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard x:Uid="Settings_ShortcutIconPadding">
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <Slider Width="180" Margin="4,0" Minimum="0" Maximum="25" StepFrequency="1" Value="{x:Bind ViewModel.ShortcutIconPadding, Mode=TwoWay}" />
+                            <NumberBox x:Uid="Settings_ShortcutIconPaddingBox" Width="80" Minimum="0" Maximum="25" SpinButtonPlacementMode="Hidden"
+                                       Value="{x:Bind ViewModel.ShortcutIconPadding, Mode=TwoWay}" />
+                            <TextBlock Text="%" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard x:Uid="Settings_ShortcutIconBadge"
+                                          IsEnabled="{x:Bind local:Bind.Not(ViewModel.IsLauncherShortcutIcon), Mode=OneWay}">
+                        <ToggleSwitch IsOn="{x:Bind ViewModel.ShortcutIconBadge, Mode=TwoWay}" />
+                    </toolkit:SettingsCard>
+                </toolkit:SettingsExpander.Items>
+            </toolkit:SettingsExpander>
             <toolkit:SettingsCard x:Uid="Settings_LogRetention">
                 <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE8A5;" /></toolkit:SettingsCard.HeaderIcon>
                 <StackPanel Orientation="Horizontal" Spacing="8">

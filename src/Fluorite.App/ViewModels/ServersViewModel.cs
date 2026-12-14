@@ -25,6 +25,9 @@ public sealed partial class ServerItemViewModel : ObservableObject
 
     public ServerEntry Entry { get; }
 
+    /// <summary>Latest base64-encoded PNG icon (from the live ping, or saved in <c>servers.dat</c>).</summary>
+    public string? IconBase64 => _shownIcon ?? Entry.IconBase64;
+
     [ObservableProperty] public partial string Name { get; set; }
     [ObservableProperty] public partial string Address { get; set; }
     [ObservableProperty] public partial bool IsPinging { get; set; }
@@ -352,12 +355,30 @@ public sealed partial class ServersViewModel(ServerPinger pinger, GameRunner run
         Status = Loc.Format("Servers_AddressCopied", item.Address);
     }
 
-    public void CreateShortcut(ServerItemViewModel item)
+    public Task CreateShortcutAsync(ServerItemViewModel item, Core.Settings.ShortcutLocation? location = null) =>
+        RunShortcutAsync(item, (instance, quickPlay, label, icon) => shortcuts.CreateShortcutAsync(instance, quickPlay, label, location, icon), item.Name);
+
+    public Task CreateShortcutAdvancedAsync(ServerItemViewModel item) =>
+        RunShortcutAsync(item, (instance, quickPlay, label, icon) => shortcuts.CreateShortcutInteractiveAsync(instance, quickPlay, label, icon));
+
+    private async Task RunShortcutAsync(
+        ServerItemViewModel item,
+        Func<GameInstance, QuickPlay, string, ShortcutIconSource?, Task<ShortcutResult?>> create,
+        string? subject = null)
     {
-        if (Instance is null)
+        if (Instance is not { } instance)
             return;
-        shortcuts.CreateDesktopShortcut(Instance, new QuickPlay(QuickPlayKind.Multiplayer, item.Address), $"{item.Name} - {Instance.Name}");
-        Status = Loc.Format("Shortcut_Created", item.Name);
+        Error = null;
+        try
+        {
+            var qp = new QuickPlay(QuickPlayKind.Multiplayer, item.Address);
+            if (await create(instance, qp, $"{item.Name} - {instance.Name}", ShortcutIconSource.FromBase64(item.IconBase64)) is { } created)
+                Status = ShortcutService.FormatCreated(subject ?? created.Label, created);
+        }
+        catch (Exception ex) when (ShortcutService.IsWriteError(ex))
+        {
+            Error = Loc.Format("Shortcut_Failed", ex.Message);
+        }
     }
 
     /// <summary>Name, address and resource-pack choice; edits <paramref name="entry"/> in place on OK.</summary>

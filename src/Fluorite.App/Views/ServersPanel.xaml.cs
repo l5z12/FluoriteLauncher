@@ -100,10 +100,10 @@ public sealed partial class ServersPanel : UserControl
             vm.CopyAddress(server);
     }
 
-    private void Shortcut_Click(object sender, RoutedEventArgs e)
+    private void RowMenu_Opening(object sender, object e)
     {
-        if (ViewModel is { } vm && Bind.ItemOf<ServerItemViewModel>(sender) is { } server)
-            vm.CreateShortcut(server);
+        if (ViewModel is { } vm)
+            ShortcutMenu.FillRowMenu<ServerItemViewModel>(sender, vm.CreateShortcutAsync, vm.CreateShortcutAdvancedAsync);
     }
 
     private void Delete_Click(object sender, RoutedEventArgs e)

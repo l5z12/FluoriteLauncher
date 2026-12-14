@@ -487,12 +487,30 @@ public sealed partial class WorldsViewModel(GameRunner runner, ShortcutService s
         }
     }
 
-    public void CreateShortcut(WorldItemViewModel world)
+    public Task CreateShortcutAsync(WorldItemViewModel world, Core.Settings.ShortcutLocation? location = null) =>
+        RunShortcutAsync(world, (instance, quickPlay, label, icon) => shortcuts.CreateShortcutAsync(instance, quickPlay, label, location, icon), world.Name);
+
+    public Task CreateShortcutAdvancedAsync(WorldItemViewModel world) =>
+        RunShortcutAsync(world, (instance, quickPlay, label, icon) => shortcuts.CreateShortcutInteractiveAsync(instance, quickPlay, label, icon));
+
+    private async Task RunShortcutAsync(
+        WorldItemViewModel world,
+        Func<GameInstance, QuickPlay, string, ShortcutIconSource?, Task<ShortcutResult?>> create,
+        string? subject = null)
     {
-        if (Instance is null)
+        if (Instance is not { } instance)
             return;
-        shortcuts.CreateDesktopShortcut(Instance, new QuickPlay(QuickPlayKind.Singleplayer, world.Info.FolderName), $"{world.Name} - {Instance.Name}");
-        Status = Loc.Format("Shortcut_Created", world.Name);
+        Error = null;
+        try
+        {
+            var qp = new QuickPlay(QuickPlayKind.Singleplayer, world.Info.FolderName);
+            if (await create(instance, qp, $"{world.Name} - {instance.Name}", ShortcutIconSource.FromFile(world.Info.IconPath)) is { } created)
+                Status = ShortcutService.FormatCreated(subject ?? created.Label, created);
+        }
+        catch (Exception ex) when (ShortcutService.IsWriteError(ex))
+        {
+            Error = Loc.Format("Shortcut_Failed", ex.Message);
+        }
     }
 
     public void CopySeed(WorldItemViewModel world)

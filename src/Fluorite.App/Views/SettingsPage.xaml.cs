@@ -61,6 +61,8 @@ public sealed partial class SettingsPage : Page
         }
         if (ViewModel.JavaChoices.Count == 0)
             await ViewModel.ScanJavaAsync();
+        ViewModel.SyncShortcutSettingsFromCurrent();
+        await ViewModel.RefreshShortcutIconPreviewAsync();
     }
 
     /// <summary>
@@ -215,6 +217,45 @@ public sealed partial class SettingsPage : Page
         if (folder is not null)
             ViewModel.ChangeDataRoot(folder.Path);
     }
+
+    private async void ChangeShortcutFolder_Click(object sender, RoutedEventArgs e)
+    {
+        if (await ShortcutMenu.PickFolderAsync() is { } path)
+            ViewModel.SetShortcutFolder(path);
+    }
+
+    private async void ChangeShortcutIcon_Click(object sender, RoutedEventArgs e)
+    {
+        if (await ShortcutMenu.PickIconFileAsync() is { } path)
+            ViewModel.SetShortcutIcon(path);
+    }
+
+    private void BuiltInIconFlyout_Opening(object? sender, object e) => ShortcutMenu.PopulateBuiltInIcons(BuiltInIconGrid);
+
+    private void BuiltInIconGrid_ItemClick(object sender, ItemClickEventArgs e)
+    {
+        if (ShortcutMenu.ClickedBuiltInIconKey(e) is not { } key)
+            return;
+        ViewModel.SetShortcutIconKey(key);
+        BuiltInIconFlyout.Hide();
+    }
+
+    private bool _shortcutBgOpening;
+
+    private void ShortcutBgFlyout_Opening(object? sender, object e)
+    {
+        _shortcutBgOpening = true;
+        ShortcutBgColorPicker.Color = IconPicker.ToColor(ViewModel.ShortcutIconCustomBackground);
+        _shortcutBgOpening = false;
+    }
+
+    private void ShortcutBgColorPicker_ColorChanged(ColorPicker sender, ColorChangedEventArgs args)
+    {
+        if (!_shortcutBgOpening)
+            ViewModel.ShortcutIconCustomBackground = Core.Instances.IconColors.ToHex((args.NewColor.R, args.NewColor.G, args.NewColor.B));
+    }
+
+    private void ShortcutBgFlyout_Closed(object? sender, object e) => ViewModel.SaveShortcutIconBackground();
 
     private async void CloneRepo_Click(object sender, RoutedEventArgs e)
     {

@@ -77,7 +77,7 @@
                 <Button x:Uid="Content_MoreButton">
                     <FontIcon Glyph="&#xE712;" FontSize="14" />
                     <Button.Flyout>
-                        <MenuFlyout Placement="BottomEdgeAlignedRight">
+                        <MenuFlyout Opening="MoreMenu_Opening" Placement="BottomEdgeAlignedRight">
                             <MenuFlyoutItem x:Uid="Worlds_RenameItem" Command="{x:Bind ViewModel.RenameCommand}" IsEnabled="{x:Bind ViewModel.CanEditSettings, Mode=OneWay}" KeyboardAcceleratorTextOverride="F2">
                                 <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8AC;" /></MenuFlyoutItem.Icon>
                             </MenuFlyoutItem>
@@ -87,9 +87,10 @@
                             <MenuFlyoutItem x:Uid="World_ExportItem" Click="Export_Click" IsEnabled="{x:Bind ViewModel.CanAct, Mode=OneWay}">
                                 <MenuFlyoutItem.Icon><FontIcon Glyph="&#xEDE1;" /></MenuFlyoutItem.Icon>
                             </MenuFlyoutItem>
-                            <MenuFlyoutItem x:Uid="Worlds_ShortcutItem" Command="{x:Bind ViewModel.CreateShortcutCommand}" IsEnabled="{x:Bind ViewModel.CanPlay, Mode=OneWay}">
-                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE71B;" /></MenuFlyoutItem.Icon>
-                            </MenuFlyoutItem>
+                            <MenuFlyoutSubItem x:Name="ShortcutMenuItem" x:Uid="Worlds_ShortcutItem" IsEnabled="{x:Bind ViewModel.CanPlay, Mode=OneWay}">
+                                <MenuFlyoutSubItem.Icon><FontIcon Glyph="&#xE71B;" /></MenuFlyoutSubItem.Icon>
+                                <MenuFlyoutItem Text="…" IsEnabled="False" />
+                            </MenuFlyoutSubItem>
                             <MenuFlyoutItem x:Uid="Menu_Refresh" Command="{x:Bind ViewModel.RefreshCommand}" KeyboardAcceleratorTextOverride="F5">
                                 <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE72C;" /></MenuFlyoutItem.Icon>
                             </MenuFlyoutItem>
@@ -341,12 +342,15 @@
                                     <TextBlock x:Uid="World_ExportText" />
                                 </StackPanel>
                             </Button>
-                            <Button Command="{x:Bind ViewModel.CreateShortcutCommand}" IsEnabled="{x:Bind ViewModel.CanPlay, Mode=OneWay}">
+                            <SplitButton Command="{x:Bind ViewModel.CreateShortcutCommand}" IsEnabled="{x:Bind ViewModel.CanPlay, Mode=OneWay}">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <FontIcon Glyph="&#xE71B;" FontSize="14" />
                                     <TextBlock x:Uid="World_ShortcutText" />
                                 </StackPanel>
-                            </Button>
+                                <SplitButton.Flyout>
+                                    <MenuFlyout Opening="ShortcutFlyout_Opening" />
+                                </SplitButton.Flyout>
+                            </SplitButton>
                             <Button Click="DeleteWorld_Click" IsEnabled="{x:Bind ViewModel.CanModify, Mode=OneWay}" x:Uid="World_DeleteButton">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <FontIcon Glyph="&#xE74D;" FontSize="14" Foreground="{ThemeResource SystemFillColorCriticalBrush}" />

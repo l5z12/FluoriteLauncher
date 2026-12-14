@@ -559,12 +559,31 @@ public sealed partial class WorldViewModel(GameRunner runner, ShortcutService sh
     }
 
     [RelayCommand]
-    private void CreateShortcut()
+    private Task CreateShortcutAsync() => CreateShortcutAtAsync(null);
+
+    public Task CreateShortcutAtAsync(Core.Settings.ShortcutLocation? location) =>
+        RunShortcutAsync((instance, quickPlay, label, icon) => shortcuts.CreateShortcutAsync(instance, quickPlay, label, location, icon), useWorldName: true);
+
+    public Task CreateShortcutAdvancedAsync() =>
+        RunShortcutAsync((instance, quickPlay, label, icon) => shortcuts.CreateShortcutInteractiveAsync(instance, quickPlay, label, icon), useWorldName: false);
+
+    private async Task RunShortcutAsync(
+        Func<GameInstance, QuickPlay, string, ShortcutIconSource?, Task<ShortcutResult?>> create,
+        bool useWorldName)
     {
         if (Instance is not { } instance || World is not { } world || !CanPlay)
             return;
-        shortcuts.CreateDesktopShortcut(instance, new QuickPlay(QuickPlayKind.Singleplayer, world.FolderName), $"{world.Name} - {instance.Name}");
-        Status = Loc.Format("Shortcut_Created", world.Name);
+        Error = null;
+        try
+        {
+            var qp = new QuickPlay(QuickPlayKind.Singleplayer, world.FolderName);
+            if (await create(instance, qp, $"{world.Name} - {instance.Name}", ShortcutIconSource.FromFile(world.IconPath)) is { } created)
+                Status = ShortcutService.FormatCreated(useWorldName ? world.Name : created.Label, created);
+        }
+        catch (Exception ex) when (ShortcutService.IsWriteError(ex))
+        {
+            Error = Loc.Format("Shortcut_Failed", ex.Message);
+        }
     }
 
     [RelayCommand]
