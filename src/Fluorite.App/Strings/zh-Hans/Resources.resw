@@ -368,6 +368,36 @@
   <data name="Settings_ShortcutFolder.Header" xml:space="preserve"><value>文件夹</value></data>
   <data name="Settings_ShortcutFolderNotSet" xml:space="preserve"><value>尚未选择文件夹。在选择之前，创建快捷方式时会询问保存位置。</value></data>
   <data name="Settings_ShortcutFolderAskHint" xml:space="preserve"><value>每次创建快捷方式时选择。</value></data>
+  <data name="Settings_ShortcutIcon.Header" xml:space="preserve"><value>快捷方式图标</value></data>
+  <data name="Settings_ShortcutIcon.Description" xml:space="preserve"><value>自定义快捷方式图标的来源、形状、背景、边距和角标。</value></data>
+  <data name="Settings_ShortcutIconItem.Content" xml:space="preserve"><value>实例、世界或服务器</value></data>
+  <data name="Settings_ShortcutIconLauncher.Content" xml:space="preserve"><value>Fluorite Launcher</value></data>
+  <data name="Settings_ShortcutIconCustom.Content" xml:space="preserve"><value>自定义图标</value></data>
+  <data name="Settings_ShortcutIconPreview.Header" xml:space="preserve"><value>预览</value></data>
+  <data name="Settings_ShortcutIconPreview.Description" xml:space="preserve"><value>按当前设置创建的新快捷方式图标效果。</value></data>
+  <data name="Settings_ShortcutIconPreviewItem.Text" xml:space="preserve"><value>有图标</value></data>
+  <data name="Settings_ShortcutIconPreviewFallback.Text" xml:space="preserve"><value>无图标</value></data>
+  <data name="Settings_ShortcutIconFallback.Header" xml:space="preserve"><value>实例没有图标时</value></data>
+  <data name="Settings_ShortcutIconFallback.Description" xml:space="preserve"><value>当实例没有自定义或内置图标时显示的内容。</value></data>
+  <data name="Settings_ShortcutIconFallbackTile.Content" xml:space="preserve"><value>字母磁贴</value></data>
+  <data name="Settings_ShortcutIconFallbackLauncher.Content" xml:space="preserve"><value>Fluorite Launcher</value></data>
+  <data name="Settings_ShortcutIconFile.Header" xml:space="preserve"><value>图标</value></data>
+  <data name="Settings_ShortcutIconBuiltIn.Content" xml:space="preserve"><value>内置图标…</value></data>
+  <data name="Settings_ShortcutIconBrowse.Content" xml:space="preserve"><value>浏览…</value></data>
+  <data name="Settings_ShortcutIconBuiltInNamed" xml:space="preserve"><value>内置图标：{0}</value></data>
+  <data name="Settings_ShortcutIconNotSet" xml:space="preserve"><value>尚未选择图标。在选择之前，将使用 Fluorite 的图标。</value></data>
+  <data name="Settings_ClearShortcutIcon.Content" xml:space="preserve"><value>清除</value></data>
+  <data name="Settings_ShortcutIconShape.Header" xml:space="preserve"><value>形状</value></data>
+  <data name="Settings_ShortcutIconShape.Description" xml:space="preserve"><value>将快捷方式图标裁剪为指定形状，或保留原始轮廓。</value></data>
+  <data name="Settings_ShortcutIconShapeOriginal.Content" xml:space="preserve"><value>原始</value></data>
+  <data name="Settings_ShortcutIconShapeRounded.Content" xml:space="preserve"><value>圆角方形</value></data>
+  <data name="Settings_ShortcutIconShapeCircle.Content" xml:space="preserve"><value>圆形</value></data>
+  <data name="Settings_ShortcutIconBackground.Header" xml:space="preserve"><value>背景</value></data>
+  <data name="Settings_ShortcutIconBackground.Description" xml:space="preserve"><value>透明图标背后的可选底色。</value></data>
+  <data name="Settings_ShortcutIconPadding.Header" xml:space="preserve"><value>内边距</value></data>
+  <data name="Settings_ShortcutIconPadding.Description" xml:space="preserve"><value>图标与边缘之间的留白比例。</value></data>
+  <data name="Settings_ShortcutIconBadge.Header" xml:space="preserve"><value>Fluorite 角标</value></data>
+  <data name="Settings_ShortcutIconBadge.Description" xml:space="preserve"><value>在项目或自定义图标的右下角显示 Fluorite 小徽标。</value></data>
   <data name="Settings_LogRetention.Header" xml:space="preserve"><value>Fluorite 日志保留天数</value></data>
   <data name="Settings_LogRetention.Description" xml:space="preserve"><value>更早的日志会被自动删除。各实例中游戏自己的日志不受影响。</value></data>
   <data name="Settings_LogRetentionBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>日志保留天数</value></data>

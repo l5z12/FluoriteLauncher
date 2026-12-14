@@ -25,6 +25,9 @@ public sealed partial class ServerItemViewModel : ObservableObject
 
     public ServerEntry Entry { get; }
 
+    /// <summary>Latest base64-encoded PNG icon (from the live ping, or saved in <c>servers.dat</c>).</summary>
+    public string? IconBase64 => _shownIcon ?? Entry.IconBase64;
+
     [ObservableProperty] public partial string Name { get; set; }
     [ObservableProperty] public partial string Address { get; set; }
     [ObservableProperty] public partial bool IsPinging { get; set; }
@@ -359,7 +362,7 @@ public sealed partial class ServersViewModel(ServerPinger pinger, GameRunner run
         Error = null;
         try
         {
-            if (await shortcuts.CreateShortcutAsync(instance, new QuickPlay(QuickPlayKind.Multiplayer, item.Address), $"{item.Name} - {instance.Name}", location) is { } created)
+            if (await shortcuts.CreateShortcutAsync(instance, new QuickPlay(QuickPlayKind.Multiplayer, item.Address), $"{item.Name} - {instance.Name}", location, ShortcutIconSource.FromBase64(item.IconBase64)) is { } created)
                 Status = ShortcutService.FormatCreated(item.Name, created);
         }
         catch (Exception ex) when (ShortcutService.IsWriteError(ex))

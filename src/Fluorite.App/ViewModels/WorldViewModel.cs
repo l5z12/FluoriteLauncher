@@ -568,7 +568,7 @@ public sealed partial class WorldViewModel(GameRunner runner, ShortcutService sh
         Error = null;
         try
         {
-            if (await shortcuts.CreateShortcutAsync(instance, new QuickPlay(QuickPlayKind.Singleplayer, world.FolderName), $"{world.Name} - {instance.Name}", location) is { } created)
+            if (await shortcuts.CreateShortcutAsync(instance, new QuickPlay(QuickPlayKind.Singleplayer, world.FolderName), $"{world.Name} - {instance.Name}", location, ShortcutIconSource.FromFile(world.IconPath)) is { } created)
                 Status = ShortcutService.FormatCreated(world.Name, created);
         }
         catch (Exception ex) when (ShortcutService.IsWriteError(ex))

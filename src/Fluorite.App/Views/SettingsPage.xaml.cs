@@ -61,6 +61,7 @@ public sealed partial class SettingsPage : Page
         }
         if (ViewModel.JavaChoices.Count == 0)
             await ViewModel.ScanJavaAsync();
+        await ViewModel.RefreshShortcutIconPreviewAsync();
     }
 
     /// <summary>
@@ -227,6 +228,65 @@ public sealed partial class SettingsPage : Page
         if ((await picker.PickSingleFolderAsync())?.Path is { } path)
             ViewModel.SetShortcutFolder(path);
     }
+
+    private async void ChangeShortcutIcon_Click(object sender, RoutedEventArgs e)
+    {
+        if (App.Window is not { } window)
+            return;
+        var picker = new Microsoft.Windows.Storage.Pickers.FileOpenPicker(window.AppWindow.Id)
+        {
+            SuggestedStartLocation = Microsoft.Windows.Storage.Pickers.PickerLocationId.PicturesLibrary,
+        };
+        foreach (var ext in Core.Instances.InstanceIcons.Extensions)
+            picker.FileTypeFilter.Add(ext);
+        if ((await picker.PickSingleFileAsync())?.Path is { } path)
+            ViewModel.SetShortcutIcon(path);
+    }
+
+    private void BuiltInIconFlyout_Opening(object? sender, object e)
+    {
+        if (BuiltInIconGrid.Items.Count > 0)
+            return;
+        foreach (var key in InstanceItem.BuiltInIcons)
+        {
+            var name = key.Replace('_', ' ');
+            var cell = new GridViewItem
+            {
+                Tag = key,
+                Content = new Image { Width = 40, Height = 40, Source = InstanceItem.LoadIcon(InstanceItem.BuiltInIcon(key)!) },
+            };
+            ToolTipService.SetToolTip(cell, name);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(cell, name);
+            BuiltInIconGrid.Items.Add(cell);
+        }
+    }
+
+    private void BuiltInIconGrid_ItemClick(object sender, ItemClickEventArgs e)
+    {
+        var key = (e.ClickedItem as GridViewItem)?.Tag as string
+            ?? ((e.ClickedItem as FrameworkElement)?.Parent as GridViewItem)?.Tag as string;
+        if (key is null)
+            return;
+        ViewModel.SetShortcutIconKey(key);
+        BuiltInIconFlyout.Hide();
+    }
+
+    private bool _shortcutBgOpening;
+
+    private void ShortcutBgFlyout_Opening(object? sender, object e)
+    {
+        _shortcutBgOpening = true;
+        ShortcutBgColorPicker.Color = IconPicker.ToColor(ViewModel.ShortcutIconCustomBackground);
+        _shortcutBgOpening = false;
+    }
+
+    private void ShortcutBgColorPicker_ColorChanged(ColorPicker sender, ColorChangedEventArgs args)
+    {
+        if (!_shortcutBgOpening)
+            ViewModel.ShortcutIconCustomBackground = Core.Instances.IconColors.ToHex((args.NewColor.R, args.NewColor.G, args.NewColor.B));
+    }
+
+    private void ShortcutBgFlyout_Closed(object? sender, object e) => ViewModel.SaveShortcutIconBackground();
 
     private async void CloneRepo_Click(object sender, RoutedEventArgs e)
     {

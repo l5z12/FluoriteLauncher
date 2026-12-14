@@ -94,12 +94,52 @@ public enum ShortcutLocation
     AskEachTime,
 }
 
+/// <summary>Which icon shortcuts created for instances, worlds and servers use (Settings › Shortcut icon).</summary>
+public enum ShortcutIconKind
+{
+    /// <summary>The world, server or instance icon when available; otherwise Fluorite's icon.</summary>
+    ItemIcon,
+
+    /// <summary>Fluorite Launcher's own icon.</summary>
+    LauncherIcon,
+
+    /// <summary>A custom image or <c>.ico</c> file chosen by the user (<see cref="LauncherSettings.ShortcutIconPath"/>).</summary>
+    CustomIcon,
+}
+
+/// <summary>What an item shortcut uses when neither the item nor its instance has an icon.</summary>
+public enum ShortcutIconFallback
+{
+    /// <summary>Render the instance's letter tile (its initial and colour, as in the Library).</summary>
+    LetterTile,
+
+    /// <summary>Use Fluorite Launcher's icon.</summary>
+    LauncherIcon,
+}
+
+/// <summary>Mask / frame shape applied to generated shortcut icons (Settings › Shortcut icon › Shape).</summary>
+public enum ShortcutIconShape
+{
+    /// <summary>No clipping mask; the icon keeps its original outline.</summary>
+    Original,
+
+    /// <summary>Rounded square with smooth corners.</summary>
+    RoundedSquare,
+
+    /// <summary>Circular crop.</summary>
+    Circle,
+}
+
 public static class ShortcutPaths
 {
     public const string StartMenuFolderName = "Fluorite Launcher";
 
     /// <summary>Trims a user-configured shortcut folder path; blank becomes null.</summary>
     public static string? NormalizeFolder(string? path) =>
+        string.IsNullOrWhiteSpace(path) ? null : path.Trim();
+
+    /// <summary>Trims a user-configured custom shortcut icon path; blank becomes null.</summary>
+    public static string? NormalizeIconPath(string? path) =>
         string.IsNullOrWhiteSpace(path) ? null : path.Trim();
 
     /// <summary>
@@ -278,6 +318,32 @@ public sealed class LauncherSettings
 
     /// <summary>Folder used when <see cref="ShortcutLocation"/> is <see cref="Settings.ShortcutLocation.CustomFolder"/>.</summary>
     public string? ShortcutFolder { get; set; }
+
+    /// <summary>Which icon shortcuts created for instances, worlds and servers use.</summary>
+    public ShortcutIconKind ShortcutIcon { get; set; } = ShortcutIconKind.ItemIcon;
+
+    /// <summary>Image or <c>.ico</c> file used when <see cref="ShortcutIcon"/> is <see cref="ShortcutIconKind.CustomIcon"/>.</summary>
+    public string? ShortcutIconPath { get; set; }
+
+    /// <summary>Built-in icon key used when <see cref="ShortcutIcon"/> is <see cref="ShortcutIconKind.CustomIcon"/> and no file is chosen.</summary>
+    public string? ShortcutIconKey { get; set; }
+
+    /// <summary>What an item shortcut uses when neither the item nor its instance has an icon.</summary>
+    public ShortcutIconFallback ShortcutIconFallback { get; set; } = ShortcutIconFallback.LetterTile;
+
+    /// <summary>Mask / frame shape applied to generated shortcut icons.</summary>
+    public ShortcutIconShape ShortcutIconShape { get; set; } = ShortcutIconShape.Original;
+
+    /// <summary>Background tile colour behind the shortcut icon (see <see cref="Instances.IconColors"/>); null or transparent for none.</summary>
+    public string? ShortcutIconBackground { get; set; }
+
+    public const int MaxShortcutIconPadding = 25;
+
+    /// <summary>Inset padding around the icon inside the tile, as a percentage of icon size (0–25).</summary>
+    public int ShortcutIconPadding { get; set; }
+
+    /// <summary>Draw a small Fluorite Launcher badge in the bottom-right corner of non-launcher shortcut icons.</summary>
+    public bool ShortcutIconBadge { get; set; }
 
     public const int DefaultLogRetentionDays = 14;
 
