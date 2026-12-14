@@ -1,0 +1,91 @@
+name: prepare-release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      override_version:
+        description: "Optional explicit version to prepare (e.g. 0.1.0)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prepare-release
+  cancel-in-progress: false
+
+jobs:
+  prepare-release:
+    name: Prepare release PR
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      !contains(github.event.head_commit.message, 'chore: prepare release')
+    runs-on: ubuntu-latest
+    environment: bot
+    steps:
+      - name: Mint GitHub App token
+        id: app-token
+        if: vars.APP_CLIENT_ID != ''
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - if: steps.app-token.outputs.token != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          token: ${{ steps.app-token.outputs.token }}
+
+      - if: steps.app-token.outputs.token != ''
+        uses: knope-dev/action@19617851f9f13ab2f27a05989c55efb18aca3675 # v2.1.2
+        with:
+          version: 0.24.0
+          github-token: ${{ steps.app-token.outputs.token }}
+
+      - name: Prepare release
+        if: steps.app-token.outputs.token != ''
+        env:
+          OVERRIDE_VERSION: ${{ inputs.override_version }}
+        continue-on-error: ${{ github.event_name == 'push' }}
+        run: |
+          if [ -n "$OVERRIDE_VERSION" ]; then
+            knope prepare-release --verbose --override-version="$OVERRIDE_VERSION"
+          else
+            knope prepare-release --verbose
+          fi
+
+      - name: Extract release metadata
+        id: meta
+        if: steps.app-token.outputs.token != ''
+        run: |
+          if git diff HEAD --quiet Directory.Build.props; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          version=$(sed -nE 's/.*<VersionPrefix>([^<]+)<\/VersionPrefix>.*/\1/p' Directory.Build.props | head -n1)
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          {
+            echo "Merging this PR will publish release \`$version\`."
+            echo ""
+            awk '/^## /{if (n++) exit; next} n {print}' CHANGELOG.md
+          } > "$RUNNER_TEMP/release-body.md"
+
+      - name: Create release PR
+        if: steps.meta.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          branch: chore/release
+          sign-commits: true
+          commit-message: "chore: prepare release ${{ steps.meta.outputs.version }}"
+          title: "chore: prepare release ${{ steps.meta.outputs.version }}"
+          body-path: ${{ runner.temp }}/release-body.md
+          labels: release
+          delete-branch: true

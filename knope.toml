@@ -1,0 +1,54 @@
+[package]
+versioned_files = [
+  { path = "Directory.Build.props", regex = '<VersionPrefix>(?<version>\d+\.\d+\.\d+)</VersionPrefix>' },
+  { path = "src/Fluorite.App/Package.appxmanifest", regex = '<Identity[^>]+Version="(?<version>\d+\.\d+\.\d+)\.0"' },
+]
+changelog = "CHANGELOG.md"
+scopes = [
+  "accounts",
+  "app",
+  "auth",
+  "browse",
+  "cli",
+  "core",
+  "downloads",
+  "i18n",
+  "import",
+  "instances",
+  "java",
+  "launch",
+  "loaders",
+  "logs",
+  "mirrors",
+  "modding",
+  "modpacks",
+  "mods",
+  "platform",
+  "settings",
+  "skins",
+  "ui",
+  "worlds",
+]
+assets = "artifacts/*"
+
+[github]
+owner = "l5z12"
+repo = "FluoriteLauncher"
+
+[[workflows]]
+name = "document-change"
+
+[[workflows.steps]]
+type = "CreateChangeFile"
+
+[[workflows]]
+name = "prepare-release"
+
+[[workflows.steps]]
+type = "PrepareRelease"
+
+[[workflows]]
+name = "release"
+
+[[workflows.steps]]
+type = "Release"

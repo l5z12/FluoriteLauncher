@@ -1,0 +1,54 @@
+app:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "src/Fluorite.App/**"
+          - "src/Fluorite.Platform.Windows/**"
+
+core:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "src/Fluorite.Core/**"
+          - "tests/Fluorite.Core.Tests/**"
+
+auth:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "src/Fluorite.Auth/**"
+          - "tests/Fluorite.Auth.Tests/**"
+
+modding:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "src/Fluorite.Modding/**"
+          - "tests/Fluorite.Modding.Tests/**"
+
+i18n:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "src/Fluorite.App/Strings/**"
+          - "website/src/i18n/**"
+          - "README.zh-Hans.md"
+
+website:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "website/**"
+
+ci:
+  - changed-files:
+      - any-glob-to-any-file:
+          - ".github/**"
+          - "tools/**"
+          - "knope.toml"
+          - "Directory.*.props"
+          - "FluoriteLauncher.slnx"
+          - "global.json"
+
+documentation:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "**/*.md"
+
+release:
+  - head-branch:
+      - "^chore/release$"
