@@ -61,6 +61,7 @@ public sealed partial class SettingsPage : Page
         }
         if (ViewModel.JavaChoices.Count == 0)
             await ViewModel.ScanJavaAsync();
+        ViewModel.SyncShortcutSettingsFromCurrent();
         await ViewModel.RefreshShortcutIconPreviewAsync();
     }
 

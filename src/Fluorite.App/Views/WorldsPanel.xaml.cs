@@ -160,7 +160,10 @@ public sealed partial class WorldsPanel : UserControl
         if (menu.Items.FirstOrDefault(i => Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(i) == "Shortcut") is MenuFlyoutSubItem shortcut
             && Bind.ItemOf<WorldItemViewModel>(shortcut) is { } world)
         {
-            ShortcutMenu.Fill(shortcut.Items, location => vm.CreateShortcutAsync(world, location));
+            ShortcutMenu.Fill(
+                shortcut.Items,
+                location => vm.CreateShortcutAsync(world, location),
+                () => vm.CreateShortcutAdvancedAsync(world));
         }
     }
 

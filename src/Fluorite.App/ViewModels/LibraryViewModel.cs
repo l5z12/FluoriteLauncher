@@ -757,7 +757,21 @@ public sealed partial class LibraryViewModel(
         try
         {
             if (await shortcuts.CreateShortcutAsync(item.Instance, locationOverride: location) is { } created)
-                StatusMessage = ShortcutService.FormatCreated(item.Name, created);
+                StatusMessage = ShortcutService.FormatCreated(created.Label, created);
+        }
+        catch (Exception ex) when (ShortcutService.IsWriteError(ex))
+        {
+            ErrorMessage = Loc.Format("Shortcut_Failed", ex.Message);
+        }
+    }
+
+    public async Task CreateShortcutAdvancedAsync(InstanceItem item)
+    {
+        ErrorMessage = null;
+        try
+        {
+            if (await shortcuts.CreateShortcutInteractiveAsync(item.Instance) is { } created)
+                StatusMessage = ShortcutService.FormatCreated(created.Label, created);
         }
         catch (Exception ex) when (ShortcutService.IsWriteError(ex))
         {

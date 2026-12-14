@@ -503,6 +503,22 @@ public sealed partial class WorldsViewModel(GameRunner runner, ShortcutService s
         }
     }
 
+    public async Task CreateShortcutAdvancedAsync(WorldItemViewModel world)
+    {
+        if (Instance is not { } instance)
+            return;
+        Error = null;
+        try
+        {
+            if (await shortcuts.CreateShortcutInteractiveAsync(instance, new QuickPlay(QuickPlayKind.Singleplayer, world.Info.FolderName), $"{world.Name} - {instance.Name}", ShortcutIconSource.FromFile(world.Info.IconPath)) is { } created)
+                Status = ShortcutService.FormatCreated(created.Label, created);
+        }
+        catch (Exception ex) when (ShortcutService.IsWriteError(ex))
+        {
+            Error = Loc.Format("Shortcut_Failed", ex.Message);
+        }
+    }
+
     public void CopySeed(WorldItemViewModel world)
     {
         if (world.Info.Seed is not { } seed)

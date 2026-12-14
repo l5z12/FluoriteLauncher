@@ -396,6 +396,7 @@
   <data name="Settings_ShortcutIconBackground.Description" xml:space="preserve"><value>透明图标背后的可选底色。</value></data>
   <data name="Settings_ShortcutIconPadding.Header" xml:space="preserve"><value>内边距</value></data>
   <data name="Settings_ShortcutIconPadding.Description" xml:space="preserve"><value>图标与边缘之间的留白比例。</value></data>
+  <data name="Settings_ShortcutIconPaddingBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>内边距百分比</value></data>
   <data name="Settings_ShortcutIconBadge.Header" xml:space="preserve"><value>Fluorite 角标</value></data>
   <data name="Settings_ShortcutIconBadge.Description" xml:space="preserve"><value>在项目或自定义图标的右下角显示 Fluorite 小徽标。</value></data>
   <data name="Settings_LogRetention.Header" xml:space="preserve"><value>Fluorite 日志保留天数</value></data>
@@ -500,7 +501,13 @@
   <data name="Shortcut_UrlFileType" xml:space="preserve"><value>Internet 快捷方式</value></data>
   <data name="Shortcut_MenuCustomFolder" xml:space="preserve"><value>自定义文件夹（{0}）</value></data>
   <data name="Shortcut_MenuChooseLocation" xml:space="preserve"><value>选择位置…</value></data>
+  <data name="Shortcut_MenuAdvanced" xml:space="preserve"><value>高级…</value></data>
   <data name="Shortcut_MenuSettings" xml:space="preserve"><value>快捷方式设置…</value></data>
+  <data name="ShortcutDialog_Title" xml:space="preserve"><value>创建快捷方式</value></data>
+  <data name="ShortcutDialog_Create" xml:space="preserve"><value>创建</value></data>
+  <data name="ShortcutDialog_Name" xml:space="preserve"><value>快捷方式名称</value></data>
+  <data name="ShortcutDialog_Location" xml:space="preserve"><value>位置</value></data>
+  <data name="ShortcutDialog_SaveDefaults" xml:space="preserve"><value>将这些设置保存为默认</value></data>
   <!-- 实例 -->
   <data name="Instance_CrashBar.Title" xml:space="preserve"><value>游戏意外退出</value></data>
   <data name="Instance_Account.Header" xml:space="preserve"><value>账户</value></data>

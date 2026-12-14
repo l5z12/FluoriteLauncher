@@ -577,6 +577,22 @@ public sealed partial class WorldViewModel(GameRunner runner, ShortcutService sh
         }
     }
 
+    public async Task CreateShortcutAdvancedAsync()
+    {
+        if (Instance is not { } instance || World is not { } world || !CanPlay)
+            return;
+        Error = null;
+        try
+        {
+            if (await shortcuts.CreateShortcutInteractiveAsync(instance, new QuickPlay(QuickPlayKind.Singleplayer, world.FolderName), $"{world.Name} - {instance.Name}", ShortcutIconSource.FromFile(world.IconPath)) is { } created)
+                Status = ShortcutService.FormatCreated(created.Label, created);
+        }
+        catch (Exception ex) when (ShortcutService.IsWriteError(ex))
+        {
+            Error = Loc.Format("Shortcut_Failed", ex.Message);
+        }
+    }
+
     [RelayCommand]
     private async Task RestoreOldLevelDatAsync()
     {

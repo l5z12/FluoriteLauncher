@@ -141,7 +141,21 @@ internal static class ShortcutIconBuilder
             if (!info.Exists || info.Length is 0 or > InstanceIcons.MaxBytes)
                 return null;
             var bytes = await File.ReadAllBytesAsync(filePath);
-            var isSvg = filePath.EndsWith(".svg", StringComparison.OrdinalIgnoreCase);
+            return await RenderBytesPreviewAsync(bytes, style, isSvg: filePath.EndsWith(".svg", StringComparison.OrdinalIgnoreCase), size);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Renders a live preview of raw image bytes (e.g. a server's PNG icon) with <paramref name="style"/> applied.</summary>
+    public static async Task<ImageSource?> RenderBytesPreviewAsync(byte[] bytes, ShortcutIconStyle style, bool isSvg = false, int size = 96)
+    {
+        try
+        {
+            if (bytes.Length == 0)
+                return null;
 
             byte[]? straight;
             if (isSvg)

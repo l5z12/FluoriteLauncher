@@ -679,9 +679,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] public partial string ShortcutIconCustomBackground { get; set; } = DefaultCustomIconColor;
 
     /// <summary>Inset padding percentage (0–25).</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShortcutIconPaddingText))]
-    public partial double ShortcutIconPadding { get; set; }
+    [ObservableProperty] public partial double ShortcutIconPadding { get; set; }
 
     /// <summary>Draw a small Fluorite emblem in the bottom-right corner of non-launcher shortcut icons.</summary>
     [ObservableProperty] public partial bool ShortcutIconBadge { get; set; }
@@ -694,7 +692,6 @@ public sealed partial class SettingsViewModel : ObservableObject
     public bool IsCustomShortcutIcon => ShortcutIconIndex == (int)Core.Settings.ShortcutIconKind.CustomIcon;
     public bool HasCustomShortcutIcon => !string.IsNullOrEmpty(ShortcutIconPath) || !string.IsNullOrEmpty(ShortcutIconKey);
     public bool IsCustomShortcutIconBackground => ShortcutIconBackgroundIndex == 3;
-    public string ShortcutIconPaddingText => $"{Math.Clamp((int)Math.Round(ShortcutIconPadding), 0, Core.Settings.LauncherSettings.MaxShortcutIconPadding)}%";
 
     public string ShortcutIconDisplay =>
         !string.IsNullOrEmpty(ShortcutIconPath) ? ShortcutIconPath
@@ -739,7 +736,17 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     partial void OnShortcutIconPaddingChanged(double value)
     {
-        var pad = double.IsNaN(value) ? 0 : Math.Clamp((int)Math.Round(value), 0, Core.Settings.LauncherSettings.MaxShortcutIconPadding);
+        if (double.IsNaN(value))
+        {
+            ShortcutIconPadding = 0;
+            return;
+        }
+        var pad = Math.Clamp((int)Math.Round(value, MidpointRounding.AwayFromZero), 0, Core.Settings.LauncherSettings.MaxShortcutIconPadding);
+        if (value != pad)
+        {
+            ShortcutIconPadding = pad;
+            return;
+        }
         Persist(s => s.ShortcutIconPadding = pad);
         if (!_loading)
             _ = RefreshShortcutIconPreviewAsync();
@@ -797,6 +804,39 @@ public sealed partial class SettingsViewModel : ObservableObject
     }
 
     private int _shortcutPreviewGeneration;
+
+    /// <summary>Reloads shortcut settings after the Advanced shortcut dialog saved new defaults.</summary>
+    public void SyncShortcutSettingsFromCurrent()
+    {
+        _loading = true;
+        try
+        {
+            var s = _settings.Current;
+            ShortcutLocationIndex = Math.Clamp((int)s.ShortcutLocation, 0, 3);
+            ShortcutFolder = Core.Settings.ShortcutPaths.NormalizeFolder(s.ShortcutFolder);
+            ShortcutIconIndex = Math.Clamp((int)s.ShortcutIcon, 0, 2);
+            ShortcutIconPath = Core.Settings.ShortcutPaths.NormalizeIconPath(s.ShortcutIconPath);
+            ShortcutIconKey = string.IsNullOrWhiteSpace(s.ShortcutIconKey) ? null : s.ShortcutIconKey.Trim();
+            ShortcutIconFallbackIndex = Math.Clamp((int)s.ShortcutIconFallback, 0, 1);
+            ShortcutIconShapeIndex = Math.Clamp((int)s.ShortcutIconShape, 0, 2);
+            var shortcutBg = Core.Instances.IconColors.Normalize(s.ShortcutIconBackground);
+            ShortcutIconBackgroundIndex = shortcutBg switch
+            {
+                null or Core.Instances.IconColors.Transparent => 0,
+                Core.Instances.IconColors.Brand => 1,
+                Core.Instances.IconColors.Accent => 2,
+                _ => 3,
+            };
+            if (ShortcutIconBackgroundIndex == 3)
+                ShortcutIconCustomBackground = shortcutBg!;
+            ShortcutIconPadding = Math.Clamp(s.ShortcutIconPadding, 0, Core.Settings.LauncherSettings.MaxShortcutIconPadding);
+            ShortcutIconBadge = s.ShortcutIconBadge;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
 
     /// <summary>Re-renders the live shortcut icon preview(s) through the same compositor used to build <c>.ico</c> files.</summary>
     public async Task RefreshShortcutIconPreviewAsync()

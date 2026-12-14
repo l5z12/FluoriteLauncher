@@ -371,6 +371,22 @@ public sealed partial class ServersViewModel(ServerPinger pinger, GameRunner run
         }
     }
 
+    public async Task CreateShortcutAdvancedAsync(ServerItemViewModel item)
+    {
+        if (Instance is not { } instance)
+            return;
+        Error = null;
+        try
+        {
+            if (await shortcuts.CreateShortcutInteractiveAsync(instance, new QuickPlay(QuickPlayKind.Multiplayer, item.Address), $"{item.Name} - {instance.Name}", ShortcutIconSource.FromBase64(item.IconBase64)) is { } created)
+                Status = ShortcutService.FormatCreated(created.Label, created);
+        }
+        catch (Exception ex) when (ShortcutService.IsWriteError(ex))
+        {
+            Error = Loc.Format("Shortcut_Failed", ex.Message);
+        }
+    }
+
     /// <summary>Name, address and resource-pack choice; edits <paramref name="entry"/> in place on OK.</summary>
     private static async Task<ServerEntry?> EditDialogAsync(string title, ServerEntry entry)
     {

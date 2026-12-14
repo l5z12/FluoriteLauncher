@@ -391,7 +391,10 @@ public sealed partial class LibraryPage : Page
                     FillGroupMenu(groups.Items, item);
                     break;
                 case "Shortcut" when entry is MenuFlyoutSubItem shortcut:
-                    ShortcutMenu.Fill(shortcut.Items, location => ViewModel.CreateShortcutAsync(item, location));
+                    ShortcutMenu.Fill(
+                        shortcut.Items,
+                        location => ViewModel.CreateShortcutAsync(item, location),
+                        () => ViewModel.CreateShortcutAdvancedAsync(item));
                     break;
                 case "Hide" when entry is MenuFlyoutItem hide:
                     hide.Text = item.HideText;

@@ -397,7 +397,22 @@ public sealed partial class InstanceViewModel(
         try
         {
             if (await shortcuts.CreateShortcutAsync(instance, locationOverride: location) is { } created)
-                SaveStatus = ShortcutService.FormatCreated(instance.Name, created);
+                SaveStatus = ShortcutService.FormatCreated(created.Label, created);
+        }
+        catch (Exception ex) when (ShortcutService.IsWriteError(ex))
+        {
+            SaveStatus = Loc.Format("Shortcut_Failed", ex.Message);
+        }
+    }
+
+    public async Task CreateShortcutAdvancedAsync()
+    {
+        if (Instance is not { } instance)
+            return;
+        try
+        {
+            if (await shortcuts.CreateShortcutInteractiveAsync(instance) is { } created)
+                SaveStatus = ShortcutService.FormatCreated(created.Label, created);
         }
         catch (Exception ex) when (ShortcutService.IsWriteError(ex))
         {

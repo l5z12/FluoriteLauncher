@@ -396,6 +396,7 @@
   <data name="Settings_ShortcutIconBackground.Description" xml:space="preserve"><value>Optional tile color behind transparent icons.</value></data>
   <data name="Settings_ShortcutIconPadding.Header" xml:space="preserve"><value>Padding</value></data>
   <data name="Settings_ShortcutIconPadding.Description" xml:space="preserve"><value>Space between the icon and the edge of the tile.</value></data>
+  <data name="Settings_ShortcutIconPaddingBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Padding percentage</value></data>
   <data name="Settings_ShortcutIconBadge.Header" xml:space="preserve"><value>Fluorite corner badge</value></data>
   <data name="Settings_ShortcutIconBadge.Description" xml:space="preserve"><value>Show a small Fluorite emblem in the bottom-right corner of item and custom icons.</value></data>
   <data name="Settings_LogRetention.Header" xml:space="preserve"><value>Days to keep Fluorite's logs</value></data>
@@ -500,7 +501,13 @@
   <data name="Shortcut_UrlFileType" xml:space="preserve"><value>Internet Shortcut</value></data>
   <data name="Shortcut_MenuCustomFolder" xml:space="preserve"><value>Custom folder ({0})</value></data>
   <data name="Shortcut_MenuChooseLocation" xml:space="preserve"><value>Choose location…</value></data>
+  <data name="Shortcut_MenuAdvanced" xml:space="preserve"><value>Advanced…</value></data>
   <data name="Shortcut_MenuSettings" xml:space="preserve"><value>Shortcut settings…</value></data>
+  <data name="ShortcutDialog_Title" xml:space="preserve"><value>Create shortcut</value></data>
+  <data name="ShortcutDialog_Create" xml:space="preserve"><value>Create</value></data>
+  <data name="ShortcutDialog_Name" xml:space="preserve"><value>Shortcut name</value></data>
+  <data name="ShortcutDialog_Location" xml:space="preserve"><value>Location</value></data>
+  <data name="ShortcutDialog_SaveDefaults" xml:space="preserve"><value>Save these settings as defaults</value></data>
   <!-- Instance -->
   <data name="Instance_CrashBar.Title" xml:space="preserve"><value>The game stopped unexpectedly</value></data>
   <data name="Instance_Account.Header" xml:space="preserve"><value>Account</value></data>

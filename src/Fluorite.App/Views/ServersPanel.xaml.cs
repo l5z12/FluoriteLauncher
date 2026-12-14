@@ -107,7 +107,10 @@ public sealed partial class ServersPanel : UserControl
         if (menu.Items.FirstOrDefault(i => Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(i) == "Shortcut") is MenuFlyoutSubItem shortcut
             && Bind.ItemOf<ServerItemViewModel>(shortcut) is { } server)
         {
-            ShortcutMenu.Fill(shortcut.Items, location => vm.CreateShortcutAsync(server, location));
+            ShortcutMenu.Fill(
+                shortcut.Items,
+                location => vm.CreateShortcutAsync(server, location),
+                () => vm.CreateShortcutAdvancedAsync(server));
         }
     }
 

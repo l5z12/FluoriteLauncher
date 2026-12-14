@@ -146,12 +146,18 @@ public sealed partial class WorldPage : Page
     }
 
     private void MoreMenu_Opening(object sender, object e) =>
-        ShortcutMenu.Fill(ShortcutMenuItem.Items, location => ViewModel.CreateShortcutAtAsync(location));
+        ShortcutMenu.Fill(
+            ShortcutMenuItem.Items,
+            location => ViewModel.CreateShortcutAtAsync(location),
+            () => ViewModel.CreateShortcutAdvancedAsync());
 
     private void ShortcutFlyout_Opening(object sender, object e)
     {
         if (sender is MenuFlyout menu)
-            ShortcutMenu.Fill(menu.Items, location => ViewModel.CreateShortcutAtAsync(location));
+            ShortcutMenu.Fill(
+                menu.Items,
+                location => ViewModel.CreateShortcutAtAsync(location),
+                () => ViewModel.CreateShortcutAdvancedAsync());
     }
 
     private async void BackupDelete_Click(object sender, RoutedEventArgs e)

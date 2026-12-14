@@ -504,9 +504,10 @@
                     </toolkit:SettingsCard>
                     <toolkit:SettingsCard x:Uid="Settings_ShortcutIconPadding">
                         <StackPanel Orientation="Horizontal" Spacing="12">
-                            <Slider Width="180" Minimum="0" Maximum="25" StepFrequency="1" Value="{x:Bind ViewModel.ShortcutIconPadding, Mode=TwoWay}" />
-                            <TextBlock Text="{x:Bind ViewModel.ShortcutIconPaddingText, Mode=OneWay}" Width="36" VerticalAlignment="Center"
-                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <Slider Width="180" Margin="4,0" Minimum="0" Maximum="25" StepFrequency="1" Value="{x:Bind ViewModel.ShortcutIconPadding, Mode=TwoWay}" />
+                            <NumberBox x:Uid="Settings_ShortcutIconPaddingBox" Width="80" Minimum="0" Maximum="25" SpinButtonPlacementMode="Hidden"
+                                       Value="{x:Bind ViewModel.ShortcutIconPadding, Mode=TwoWay}" />
+                            <TextBlock Text="%" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         </StackPanel>
                     </toolkit:SettingsCard>
                     <toolkit:SettingsCard x:Uid="Settings_ShortcutIconBadge"

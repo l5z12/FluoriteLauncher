@@ -5,12 +5,16 @@ using Microsoft.UI.Xaml.Controls;
 namespace Fluorite.App.Views;
 
 /// <summary>
-/// "Create shortcut" sub-items: Desktop, Start menu, the configured custom folder (when set), and "Choose location…",
-/// plus a link to Settings › Shortcut location. Filled each time the menu opens so it reflects current settings.
+/// "Create shortcut" sub-items: Desktop, Start menu, the configured custom folder (when set), "Choose location…", and
+/// "Advanced…" (opens the full shortcut dialog), plus a link to Settings › Shortcut location. Filled each time the
+/// menu opens so it reflects current settings.
 /// </summary>
 internal static class ShortcutMenu
 {
-    public static void Fill(IList<MenuFlyoutItemBase> items, Func<ShortcutLocation, Task> create)
+    public static void Fill(
+        IList<MenuFlyoutItemBase> items,
+        Func<ShortcutLocation, Task> create,
+        Func<Task> createAdvanced)
     {
         var current = App.Get<SettingsService>().Current;
         var customFolder = ShortcutPaths.NormalizeFolder(current.ShortcutFolder);
@@ -28,6 +32,14 @@ internal static class ShortcutMenu
             ToolTipService.SetToolTip(customItem, customFolder);
         }
         Add(items, Loc.Get("Shortcut_MenuChooseLocation"), "\uE792", ShortcutLocation.AskEachTime, create);
+
+        var advanced = new MenuFlyoutItem
+        {
+            Text = Loc.Get("Shortcut_MenuAdvanced"),
+            Icon = new FontIcon { Glyph = "\uE9E9" },
+        };
+        advanced.Click += async (_, _) => await createAdvanced();
+        items.Add(advanced);
 
         items.Add(new MenuFlyoutSeparator());
         var settingsItem = new MenuFlyoutItem
