@@ -161,11 +161,40 @@ public sealed class ShortcutService(SettingsService settings)
     }
 
     /// <summary>Renders a live preview of how a shortcut for <paramref name="instance"/> will look under <paramref name="options"/>.</summary>
-    public async Task<ImageSource?> RenderPreviewAsync(
+    public Task<ImageSource?> RenderPreviewAsync(
         GameInstance instance,
         ShortcutCreationOptions options,
         ShortcutIconSource? itemIcon = null,
-        int size = 96)
+        int size = 96) =>
+        ResolveIconAsync(
+            instance,
+            options,
+            itemIcon,
+            fromFile: (path, style) => ShortcutIconBuilder.RenderFilePreviewAsync(path, style, size),
+            fromBytes: (bytes, style) => ShortcutIconBuilder.RenderBytesPreviewAsync(bytes, style, size: size),
+            fromLetterTile: (initial, bg, style) => ShortcutIconBuilder.RenderLetterTilePreviewAsync(initial, bg, style, size),
+            fromLauncher: style => ShortcutIconBuilder.RenderFilePreviewAsync(ShortcutIconBuilder.LauncherSvgPath, style, size));
+
+    private async Task<string> ResolveIconPathAsync(GameInstance instance, ShortcutCreationOptions options, ShortcutIconSource? itemIcon) =>
+        await ResolveIconAsync<string>(
+            instance,
+            options,
+            itemIcon,
+            fromFile: ShortcutIconBuilder.BuildFromFileAsync,
+            fromBytes: (bytes, style) => ShortcutIconBuilder.BuildFromBytesAsync(bytes, style),
+            fromLetterTile: ShortcutIconBuilder.BuildLetterTileAsync,
+            fromLauncher: async style => await ResolveLauncherIconAsync(style))
+        ?? StableLauncherIconPath();
+
+    /// <summary>Single icon-resolution chain shared by both live previews and <c>.ico</c> generation so they never drift.</summary>
+    private async Task<T?> ResolveIconAsync<T>(
+        GameInstance instance,
+        ShortcutCreationOptions options,
+        ShortcutIconSource? itemIcon,
+        Func<string, ShortcutIconStyle, Task<T?>> fromFile,
+        Func<byte[], ShortcutIconStyle, Task<T?>> fromBytes,
+        Func<string, (byte R, byte G, byte B)?, ShortcutIconStyle, Task<T?>> fromLetterTile,
+        Func<ShortcutIconStyle, Task<T?>> fromLauncher) where T : class
     {
         var itemStyle = options.ToStyle(allowBadge: true);
         var launcherStyle = options.ToStyle(allowBadge: false);
@@ -173,89 +202,42 @@ public sealed class ShortcutService(SettingsService settings)
         switch (options.IconKind)
         {
             case ShortcutIconKind.LauncherIcon:
-                return await ShortcutIconBuilder.RenderFilePreviewAsync(ShortcutIconBuilder.LauncherSvgPath, launcherStyle, size);
+                return await fromLauncher(launcherStyle);
 
             case ShortcutIconKind.CustomIcon:
                 if (ShortcutPaths.NormalizeIconPath(options.CustomIconPath) is { } custom
-                    && await ShortcutIconBuilder.RenderFilePreviewAsync(custom, itemStyle, size) is { } customPreview)
-                    return customPreview;
+                    && await fromFile(custom, itemStyle) is { } customResult)
+                    return customResult;
                 if (InstanceItem.BuiltInIconPath(options.CustomIconKey) is { } customBuiltIn
-                    && await ShortcutIconBuilder.RenderFilePreviewAsync(customBuiltIn, itemStyle, size) is { } builtInPreview)
-                    return builtInPreview;
-                return await ShortcutIconBuilder.RenderFilePreviewAsync(ShortcutIconBuilder.LauncherSvgPath, launcherStyle, size);
+                    && await fromFile(customBuiltIn, itemStyle) is { } builtInResult)
+                    return builtInResult;
+                return await fromLauncher(launcherStyle);
 
             case ShortcutIconKind.ItemIcon:
             default:
                 if (itemIcon is { } src)
                 {
-                    var preview = src.FilePath is { } fp
-                        ? await ShortcutIconBuilder.RenderFilePreviewAsync(fp, itemStyle, size)
-                        : src.Bytes is { } b ? await ShortcutIconBuilder.RenderBytesPreviewAsync(b, itemStyle, size: size) : null;
-                    if (preview is not null)
-                        return preview;
+                    var itemResult = src.FilePath is { } fp
+                        ? await fromFile(fp, itemStyle)
+                        : src.Bytes is { } b ? await fromBytes(b, itemStyle) : null;
+                    if (itemResult is not null)
+                        return itemResult;
                 }
                 if (instance.Manifest.Icon is { } instanceIcon
-                    && await ShortcutIconBuilder.RenderFilePreviewAsync(instanceIcon, itemStyle, size) is { } instancePreview)
-                    return instancePreview;
+                    && await fromFile(instanceIcon, itemStyle) is { } instanceResult)
+                    return instanceResult;
                 if (InstanceItem.BuiltInIconPath(instance.Manifest.IconKey) is { } builtIn
-                    && await ShortcutIconBuilder.RenderFilePreviewAsync(builtIn, itemStyle, size) is { } biPreview)
-                    return biPreview;
+                    && await fromFile(builtIn, itemStyle) is { } biResult)
+                    return biResult;
                 if (options.IconFallback == ShortcutIconFallback.LetterTile)
                 {
                     var initial = string.IsNullOrEmpty(instance.Name) ? "?" : instance.Name[..1].ToUpperInvariant();
                     var colorName = IconColors.Effective(instance.Manifest.IconColor, settings.Current.IconColor);
                     var tileBg = ShortcutIconBuilder.ResolveColor(colorName);
-                    if (await ShortcutIconBuilder.RenderLetterTilePreviewAsync(initial, tileBg, itemStyle, size) is { } tilePreview)
-                        return tilePreview;
+                    if (await fromLetterTile(initial, tileBg, itemStyle) is { } tileResult)
+                        return tileResult;
                 }
-                return await ShortcutIconBuilder.RenderFilePreviewAsync(ShortcutIconBuilder.LauncherSvgPath, launcherStyle, size);
-        }
-    }
-
-    private async Task<string> ResolveIconPathAsync(GameInstance instance, ShortcutCreationOptions options, ShortcutIconSource? itemIcon)
-    {
-        var itemStyle = options.ToStyle(allowBadge: true);
-        var launcherStyle = options.ToStyle(allowBadge: false);
-
-        switch (options.IconKind)
-        {
-            case ShortcutIconKind.LauncherIcon:
-                return await ResolveLauncherIconAsync(launcherStyle);
-
-            case ShortcutIconKind.CustomIcon:
-                if (ShortcutPaths.NormalizeIconPath(options.CustomIconPath) is { } custom
-                    && await ShortcutIconBuilder.BuildFromFileAsync(custom, itemStyle) is { } customIco)
-                    return customIco;
-                if (InstanceItem.BuiltInIconPath(options.CustomIconKey) is { } customBuiltIn
-                    && await ShortcutIconBuilder.BuildFromFileAsync(customBuiltIn, itemStyle) is { } customBuiltInIco)
-                    return customBuiltInIco;
-                return await ResolveLauncherIconAsync(launcherStyle);
-
-            case ShortcutIconKind.ItemIcon:
-            default:
-                if (itemIcon is { } src)
-                {
-                    var built = src.FilePath is { } fp
-                        ? await ShortcutIconBuilder.BuildFromFileAsync(fp, itemStyle)
-                        : src.Bytes is { } b ? await ShortcutIconBuilder.BuildFromBytesAsync(b, itemStyle) : null;
-                    if (built is not null)
-                        return built;
-                }
-                if (instance.Manifest.Icon is { } instanceIcon
-                    && await ShortcutIconBuilder.BuildFromFileAsync(instanceIcon, itemStyle) is { } instanceIco)
-                    return instanceIco;
-                if (InstanceItem.BuiltInIconPath(instance.Manifest.IconKey) is { } builtIn
-                    && await ShortcutIconBuilder.BuildFromFileAsync(builtIn, itemStyle) is { } builtInIco)
-                    return builtInIco;
-                if (options.IconFallback == ShortcutIconFallback.LetterTile)
-                {
-                    var initial = string.IsNullOrEmpty(instance.Name) ? "?" : instance.Name[..1].ToUpperInvariant();
-                    var colorName = IconColors.Effective(instance.Manifest.IconColor, settings.Current.IconColor);
-                    var tileBg = ShortcutIconBuilder.ResolveColor(colorName);
-                    if (await ShortcutIconBuilder.BuildLetterTileAsync(initial, tileBg, itemStyle) is { } tileIco)
-                        return tileIco;
-                }
-                return await ResolveLauncherIconAsync(launcherStyle);
+                return await fromLauncher(launcherStyle);
         }
     }
 
@@ -267,6 +249,20 @@ public sealed class ShortcutService(SettingsService settings)
             return styled;
         return StableLauncherIconPath();
     }
+
+    /// <summary>Human-readable summary of a custom shortcut icon selection (file path, built-in icon name, or unset hint).</summary>
+    public static string FormatCustomIconDisplay(string? iconPath, string? iconKey) =>
+        !string.IsNullOrEmpty(iconPath) ? iconPath
+        : !string.IsNullOrEmpty(iconKey) ? Loc.Format("Settings_ShortcutIconBuiltInNamed", iconKey.Replace('_', ' '))
+        : Loc.Get("Settings_ShortcutIconNotSet");
+
+    /// <summary>Human-readable summary of a shortcut destination folder for Settings and the Advanced dialog.</summary>
+    public static string FormatFolderDisplay(ShortcutLocation location, string? customFolder) => location switch
+    {
+        ShortcutLocation.AskEachTime => Loc.Get("Settings_ShortcutFolderAskHint"),
+        ShortcutLocation.CustomFolder when string.IsNullOrEmpty(customFolder) => Loc.Get("Settings_ShortcutFolderNotSet"),
+        _ => ResolveFolder(location, customFolder) ?? "",
+    };
 
     /// <summary>Formats the confirmation message shown after a shortcut is created.</summary>
     public static string FormatCreated(string subject, ShortcutResult result) => result.Location switch

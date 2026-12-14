@@ -751,26 +751,18 @@ public sealed partial class LibraryViewModel(
 
     private static bool IsRemoveError(Exception ex) => ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception;
 
-    public async Task CreateShortcutAsync(InstanceItem item, Core.Settings.ShortcutLocation? location = null)
-    {
-        ErrorMessage = null;
-        try
-        {
-            if (await shortcuts.CreateShortcutAsync(item.Instance, locationOverride: location) is { } created)
-                StatusMessage = ShortcutService.FormatCreated(created.Label, created);
-        }
-        catch (Exception ex) when (ShortcutService.IsWriteError(ex))
-        {
-            ErrorMessage = Loc.Format("Shortcut_Failed", ex.Message);
-        }
-    }
+    public Task CreateShortcutAsync(InstanceItem item, Core.Settings.ShortcutLocation? location = null) =>
+        RunShortcutAsync(() => shortcuts.CreateShortcutAsync(item.Instance, locationOverride: location));
 
-    public async Task CreateShortcutAdvancedAsync(InstanceItem item)
+    public Task CreateShortcutAdvancedAsync(InstanceItem item) =>
+        RunShortcutAsync(() => shortcuts.CreateShortcutInteractiveAsync(item.Instance));
+
+    private async Task RunShortcutAsync(Func<Task<ShortcutResult?>> create)
     {
         ErrorMessage = null;
         try
         {
-            if (await shortcuts.CreateShortcutInteractiveAsync(item.Instance) is { } created)
+            if (await create() is { } created)
                 StatusMessage = ShortcutService.FormatCreated(created.Label, created);
         }
         catch (Exception ex) when (ShortcutService.IsWriteError(ex))

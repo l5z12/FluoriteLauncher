@@ -155,16 +155,8 @@ public sealed partial class WorldsPanel : UserControl
 
     private void RowMenu_Opening(object sender, object e)
     {
-        if (ViewModel is not { } vm || sender is not MenuFlyout menu)
-            return;
-        if (menu.Items.FirstOrDefault(i => Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(i) == "Shortcut") is MenuFlyoutSubItem shortcut
-            && Bind.ItemOf<WorldItemViewModel>(shortcut) is { } world)
-        {
-            ShortcutMenu.Fill(
-                shortcut.Items,
-                location => vm.CreateShortcutAsync(world, location),
-                () => vm.CreateShortcutAdvancedAsync(world));
-        }
+        if (ViewModel is { } vm)
+            ShortcutMenu.FillRowMenu<WorldItemViewModel>(sender, vm.CreateShortcutAsync, vm.CreateShortcutAdvancedAsync);
     }
 
     private void ShowInFolder_Click(object sender, RoutedEventArgs e)

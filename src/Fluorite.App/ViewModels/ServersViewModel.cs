@@ -355,31 +355,25 @@ public sealed partial class ServersViewModel(ServerPinger pinger, GameRunner run
         Status = Loc.Format("Servers_AddressCopied", item.Address);
     }
 
-    public async Task CreateShortcutAsync(ServerItemViewModel item, Core.Settings.ShortcutLocation? location = null)
-    {
-        if (Instance is not { } instance)
-            return;
-        Error = null;
-        try
-        {
-            if (await shortcuts.CreateShortcutAsync(instance, new QuickPlay(QuickPlayKind.Multiplayer, item.Address), $"{item.Name} - {instance.Name}", location, ShortcutIconSource.FromBase64(item.IconBase64)) is { } created)
-                Status = ShortcutService.FormatCreated(item.Name, created);
-        }
-        catch (Exception ex) when (ShortcutService.IsWriteError(ex))
-        {
-            Error = Loc.Format("Shortcut_Failed", ex.Message);
-        }
-    }
+    public Task CreateShortcutAsync(ServerItemViewModel item, Core.Settings.ShortcutLocation? location = null) =>
+        RunShortcutAsync(item, (instance, quickPlay, label, icon) => shortcuts.CreateShortcutAsync(instance, quickPlay, label, location, icon), item.Name);
 
-    public async Task CreateShortcutAdvancedAsync(ServerItemViewModel item)
+    public Task CreateShortcutAdvancedAsync(ServerItemViewModel item) =>
+        RunShortcutAsync(item, (instance, quickPlay, label, icon) => shortcuts.CreateShortcutInteractiveAsync(instance, quickPlay, label, icon));
+
+    private async Task RunShortcutAsync(
+        ServerItemViewModel item,
+        Func<GameInstance, QuickPlay, string, ShortcutIconSource?, Task<ShortcutResult?>> create,
+        string? subject = null)
     {
         if (Instance is not { } instance)
             return;
         Error = null;
         try
         {
-            if (await shortcuts.CreateShortcutInteractiveAsync(instance, new QuickPlay(QuickPlayKind.Multiplayer, item.Address), $"{item.Name} - {instance.Name}", ShortcutIconSource.FromBase64(item.IconBase64)) is { } created)
-                Status = ShortcutService.FormatCreated(created.Label, created);
+            var qp = new QuickPlay(QuickPlayKind.Multiplayer, item.Address);
+            if (await create(instance, qp, $"{item.Name} - {instance.Name}", ShortcutIconSource.FromBase64(item.IconBase64)) is { } created)
+                Status = ShortcutService.FormatCreated(subject ?? created.Label, created);
         }
         catch (Exception ex) when (ShortcutService.IsWriteError(ex))
         {

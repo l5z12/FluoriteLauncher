@@ -6,7 +6,6 @@ using Fluorite.Platform.Windows.Shell;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
-using Microsoft.Windows.Storage.Pickers;
 
 namespace Fluorite.App.Views;
 
@@ -345,10 +344,7 @@ public static class ShortcutDialog
             fileNameHint.Text = trimmedName.Length > 0 ? ShellIntegration.SafeShortcutFileName(trimmedName) + ".url" : "";
 
             var loc = (ShortcutLocation)Math.Clamp(locationCombo.SelectedIndex, 0, 2);
-            var resolvedFolder = ShortcutService.ResolveFolder(loc, customFolder);
-            folderText.Text = loc == ShortcutLocation.CustomFolder && string.IsNullOrEmpty(customFolder)
-                ? Loc.Get("Settings_ShortcutFolderNotSet")
-                : resolvedFolder ?? "";
+            folderText.Text = ShortcutService.FormatFolderDisplay(loc, customFolder);
             pickFolderButton.Visibility = loc == ShortcutLocation.CustomFolder ? Visibility.Visible : Visibility.Collapsed;
 
             var kind = (ShortcutIconKind)Math.Clamp(iconKindCombo.SelectedIndex, 0, 2);
@@ -364,9 +360,7 @@ public static class ShortcutDialog
                 ? Visibility.Visible
                 : Visibility.Collapsed;
             customIconRow.Visibility = kind == ShortcutIconKind.CustomIcon ? Visibility.Visible : Visibility.Collapsed;
-            customIconLabel.Text = !string.IsNullOrEmpty(customIconPath) ? customIconPath
-                : !string.IsNullOrEmpty(customIconKey) ? Loc.Format("Settings_ShortcutIconBuiltInNamed", customIconKey.Replace('_', ' '))
-                : Loc.Get("Settings_ShortcutIconNotSet");
+            customIconLabel.Text = ShortcutService.FormatCustomIconDisplay(customIconPath, customIconKey);
             clearIconButton.Visibility = hasCustomIcon ? Visibility.Visible : Visibility.Collapsed;
 
             var bgApplicable = !(usesLetterTile && hasOpaqueLetterTile) || savingDefaults;
@@ -414,38 +408,17 @@ public static class ShortcutDialog
 
         pickFolderButton.Click += async (_, _) =>
         {
-            if ((Dialogs.Owner ?? App.Window) is not { } window)
-                return;
-            var picker = new FolderPicker(window.AppWindow.Id) { SuggestedStartLocation = PickerLocationId.Desktop };
-            if ((await picker.PickSingleFolderAsync())?.Path is { } path)
+            if (await ShortcutMenu.PickFolderAsync() is { } path)
             {
                 customFolder = ShortcutPaths.NormalizeFolder(path);
                 UpdateUi(refreshPreview: false);
             }
         };
 
-        builtInFlyout.Opening += (_, _) =>
-        {
-            if (builtInGrid.Items.Count > 0)
-                return;
-            foreach (var key in InstanceItem.BuiltInIcons)
-            {
-                var label = key.Replace('_', ' ');
-                var cell = new GridViewItem
-                {
-                    Tag = key,
-                    Content = new Image { Width = 40, Height = 40, Source = InstanceItem.LoadIcon(InstanceItem.BuiltInIcon(key)!) },
-                };
-                ToolTipService.SetToolTip(cell, label);
-                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(cell, label);
-                builtInGrid.Items.Add(cell);
-            }
-        };
+        builtInFlyout.Opening += (_, _) => ShortcutMenu.PopulateBuiltInIcons(builtInGrid);
         builtInGrid.ItemClick += (_, e) =>
         {
-            var key = (e.ClickedItem as GridViewItem)?.Tag as string
-                ?? ((e.ClickedItem as FrameworkElement)?.Parent as GridViewItem)?.Tag as string;
-            if (key is null)
+            if (ShortcutMenu.ClickedBuiltInIconKey(e) is not { } key)
                 return;
             customIconPath = null;
             customIconKey = key;
@@ -455,12 +428,7 @@ public static class ShortcutDialog
 
         browseIconButton.Click += async (_, _) =>
         {
-            if ((Dialogs.Owner ?? App.Window) is not { } window)
-                return;
-            var picker = new FileOpenPicker(window.AppWindow.Id) { SuggestedStartLocation = PickerLocationId.PicturesLibrary };
-            foreach (var ext in InstanceIcons.Extensions)
-                picker.FileTypeFilter.Add(ext);
-            if ((await picker.PickSingleFileAsync())?.Path is { } path)
+            if (await ShortcutMenu.PickIconFileAsync() is { } path)
             {
                 customIconPath = ShortcutPaths.NormalizeIconPath(path);
                 customIconKey = null;

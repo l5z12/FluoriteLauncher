@@ -104,32 +104,8 @@ internal static class ShortcutIconBuilder
         if (File.Exists(target))
             return target;
 
-        try
-        {
-            var sizes = IcoEncoder.StandardSizes.ToArray();
-            var rendered = await Task.Run(() =>
-            {
-                var result = new List<(int Size, byte[] StraightBgra)>(sizes.Length);
-                foreach (var size in sizes)
-                {
-                    if (ComposeLetterFrame(initial, size, effectiveStyle, textColor) is not { } frame)
-                        return null;
-                    result.Add((size, frame));
-                }
-                return result;
-            });
-            if (rendered is null)
-                return null;
-
-            var frames = new List<(int Size, byte[] PngBytes)>(rendered.Count);
-            foreach (var (size, pixels) in rendered)
-                frames.Add((size, await EncodePngAsync(pixels, size, BitmapAlphaMode.Straight)));
-            return WriteCachedIco(target, IcoEncoder.PackPngFrames(frames));
-        }
-        catch (Exception)
-        {
-            return null;
-        }
+        var ico = await EncodeMultiSizeIcoAsync(size => ComposeLetterFrame(initial, size, effectiveStyle, textColor));
+        return ico is null ? null : WriteCachedIco(target, ico);
     }
 
     /// <summary>Renders a live preview of <paramref name="filePath"/> with <paramref name="style"/> applied.</summary>
@@ -314,7 +290,10 @@ internal static class ShortcutIconBuilder
         return ShortcutIconCompositor.Compose(size, fg, rect, style, badge, badgeSize);
     }
 
-    private static async Task<byte[]?> ConvertSvgAsync(byte[] svgBytes, ShortcutIconStyle style)
+    private static Task<byte[]?> ConvertSvgAsync(byte[] svgBytes, ShortcutIconStyle style) =>
+        EncodeMultiSizeIcoAsync(size => ComposeSvgFrame(svgBytes, size, style));
+
+    private static async Task<byte[]?> EncodeMultiSizeIcoAsync(Func<int, byte[]?> composeFrame)
     {
         try
         {
@@ -324,7 +303,7 @@ internal static class ShortcutIconBuilder
                 var result = new List<(int Size, byte[] StraightBgra)>(sizes.Length);
                 foreach (var size in sizes)
                 {
-                    if (ComposeSvgFrame(svgBytes, size, style) is not { } frame)
+                    if (composeFrame(size) is not { } frame)
                         return null;
                     result.Add((size, frame));
                 }

@@ -1,13 +1,12 @@
 using System.Runtime.Versioning;
 using System.Text;
-using System.Text.RegularExpressions;
 using Fluorite.Core;
 using Microsoft.Win32;
 
 namespace Fluorite.Platform.Windows.Shell;
 
 [SupportedOSPlatform("windows")]
-public static partial class ShellIntegration
+public static class ShellIntegration
 {
     public const string Scheme = "fluorite";
 
@@ -29,19 +28,7 @@ public static partial class ShellIntegration
     }
 
     /// <summary>Turns a display label into a valid Windows shortcut file stem (without <c>.url</c>).</summary>
-    public static string SafeShortcutFileName(string displayName)
-    {
-        var invalid = Path.GetInvalidFileNameChars();
-        var sb = new StringBuilder(displayName.Length);
-        foreach (var c in displayName.Trim())
-            sb.Append(invalid.Contains(c) ? '_' : c);
-        var safe = sb.ToString().TrimEnd('.', ' ');
-        if (safe.Length == 0)
-            safe = "Shortcut";
-        if (ReservedNameRegex().IsMatch(safe))
-            safe = "_" + safe + "_";
-        return safe.Length > 120 ? safe[..120] : safe;
-    }
+    public static string SafeShortcutFileName(string displayName) => FileNames.Safe(displayName, "Shortcut");
 
     /// <summary>Writes an Internet Shortcut (.url) into <paramref name="folder"/> — works for packaged apps, unlike .lnk files pointing into WindowsApps.</summary>
     /// <returns>The path of the created file.</returns>
@@ -66,7 +53,4 @@ public static partial class ShellIntegration
         AtomicFile.WriteAllText(filePath, sb.ToString(), Encoding.UTF8);
         return filePath;
     }
-
-    [GeneratedRegex(@"^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\..*)?$", RegexOptions.IgnoreCase)]
-    private static partial Regex ReservedNameRegex();
 }

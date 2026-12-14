@@ -102,16 +102,8 @@ public sealed partial class ServersPanel : UserControl
 
     private void RowMenu_Opening(object sender, object e)
     {
-        if (ViewModel is not { } vm || sender is not MenuFlyout menu)
-            return;
-        if (menu.Items.FirstOrDefault(i => Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(i) == "Shortcut") is MenuFlyoutSubItem shortcut
-            && Bind.ItemOf<ServerItemViewModel>(shortcut) is { } server)
-        {
-            ShortcutMenu.Fill(
-                shortcut.Items,
-                location => vm.CreateShortcutAsync(server, location),
-                () => vm.CreateShortcutAdvancedAsync(server));
-        }
+        if (ViewModel is { } vm)
+            ShortcutMenu.FillRowMenu<ServerItemViewModel>(sender, vm.CreateShortcutAsync, vm.CreateShortcutAdvancedAsync);
     }
 
     private void Delete_Click(object sender, RoutedEventArgs e)

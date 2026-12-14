@@ -47,24 +47,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         HomeLoadingIndex = (int)s.HomeLoading;
         VersionCardClickIndex = (int)s.VersionCardClick;
         ConfirmPermanentDeleteIndex = (int)s.ConfirmPermanentDelete;
-        ShortcutLocationIndex = Math.Clamp((int)s.ShortcutLocation, 0, 3);
-        ShortcutFolder = Core.Settings.ShortcutPaths.NormalizeFolder(s.ShortcutFolder);
-        ShortcutIconIndex = Math.Clamp((int)s.ShortcutIcon, 0, 2);
-        ShortcutIconPath = Core.Settings.ShortcutPaths.NormalizeIconPath(s.ShortcutIconPath);
-        ShortcutIconKey = string.IsNullOrWhiteSpace(s.ShortcutIconKey) ? null : s.ShortcutIconKey.Trim();
-        ShortcutIconFallbackIndex = Math.Clamp((int)s.ShortcutIconFallback, 0, 1);
-        ShortcutIconShapeIndex = Math.Clamp((int)s.ShortcutIconShape, 0, 2);
-        var shortcutBg = Core.Instances.IconColors.Normalize(s.ShortcutIconBackground);
-        ShortcutIconBackgroundIndex = shortcutBg switch
-        {
-            null or Core.Instances.IconColors.Transparent => 0,
-            Core.Instances.IconColors.Brand => 1,
-            Core.Instances.IconColors.Accent => 2,
-            _ => 3,
-        };
-        ShortcutIconCustomBackground = ShortcutIconBackgroundIndex == 3 ? shortcutBg! : DefaultCustomIconColor;
-        ShortcutIconPadding = Math.Clamp(s.ShortcutIconPadding, 0, Core.Settings.LauncherSettings.MaxShortcutIconPadding);
-        ShortcutIconBadge = s.ShortcutIconBadge;
+        SyncShortcutSettingsFromCurrent();
         LauncherWindowIndex = (int)s.LauncherWindow;
         LauncherWidth = s.LauncherWidth == DefaultLauncherWidth ? double.NaN : s.LauncherWidth;
         LauncherHeight = s.LauncherHeight == DefaultLauncherHeight ? double.NaN : s.LauncherHeight;
@@ -607,12 +590,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public bool CanOpenShortcutFolder => !string.IsNullOrEmpty(ResolvedShortcutFolder);
 
-    public string ShortcutFolderDisplay => CurrentShortcutLocation switch
-    {
-        Core.Settings.ShortcutLocation.AskEachTime => Loc.Get("Settings_ShortcutFolderAskHint"),
-        Core.Settings.ShortcutLocation.CustomFolder when string.IsNullOrEmpty(ShortcutFolder) => Loc.Get("Settings_ShortcutFolderNotSet"),
-        _ => ResolvedShortcutFolder ?? "",
-    };
+    public string ShortcutFolderDisplay => ShortcutService.FormatFolderDisplay(CurrentShortcutLocation, ShortcutFolder);
 
     partial void OnShortcutLocationIndexChanged(int value) =>
         Persist(s => s.ShortcutLocation = (Core.Settings.ShortcutLocation)Math.Clamp(value, 0, 3));
@@ -693,10 +671,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     public bool HasCustomShortcutIcon => !string.IsNullOrEmpty(ShortcutIconPath) || !string.IsNullOrEmpty(ShortcutIconKey);
     public bool IsCustomShortcutIconBackground => ShortcutIconBackgroundIndex == 3;
 
-    public string ShortcutIconDisplay =>
-        !string.IsNullOrEmpty(ShortcutIconPath) ? ShortcutIconPath
-        : !string.IsNullOrEmpty(ShortcutIconKey) ? Loc.Format("Settings_ShortcutIconBuiltInNamed", ShortcutIconKey.Replace('_', ' '))
-        : Loc.Get("Settings_ShortcutIconNotSet");
+    public string ShortcutIconDisplay => ShortcutService.FormatCustomIconDisplay(ShortcutIconPath, ShortcutIconKey);
 
     partial void OnShortcutIconIndexChanged(int value)
     {
@@ -805,9 +780,10 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     private int _shortcutPreviewGeneration;
 
-    /// <summary>Reloads shortcut settings after the Advanced shortcut dialog saved new defaults.</summary>
+    /// <summary>Loads shortcut settings from <see cref="SettingsService.Current"/> without re-saving.</summary>
     public void SyncShortcutSettingsFromCurrent()
     {
+        var wasLoading = _loading;
         _loading = true;
         try
         {
@@ -834,7 +810,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
         finally
         {
-            _loading = false;
+            _loading = wasLoading;
         }
     }
 

@@ -561,31 +561,24 @@ public sealed partial class WorldViewModel(GameRunner runner, ShortcutService sh
     [RelayCommand]
     private Task CreateShortcutAsync() => CreateShortcutAtAsync(null);
 
-    public async Task CreateShortcutAtAsync(Core.Settings.ShortcutLocation? location)
-    {
-        if (Instance is not { } instance || World is not { } world || !CanPlay)
-            return;
-        Error = null;
-        try
-        {
-            if (await shortcuts.CreateShortcutAsync(instance, new QuickPlay(QuickPlayKind.Singleplayer, world.FolderName), $"{world.Name} - {instance.Name}", location, ShortcutIconSource.FromFile(world.IconPath)) is { } created)
-                Status = ShortcutService.FormatCreated(world.Name, created);
-        }
-        catch (Exception ex) when (ShortcutService.IsWriteError(ex))
-        {
-            Error = Loc.Format("Shortcut_Failed", ex.Message);
-        }
-    }
+    public Task CreateShortcutAtAsync(Core.Settings.ShortcutLocation? location) =>
+        RunShortcutAsync((instance, quickPlay, label, icon) => shortcuts.CreateShortcutAsync(instance, quickPlay, label, location, icon), useWorldName: true);
 
-    public async Task CreateShortcutAdvancedAsync()
+    public Task CreateShortcutAdvancedAsync() =>
+        RunShortcutAsync((instance, quickPlay, label, icon) => shortcuts.CreateShortcutInteractiveAsync(instance, quickPlay, label, icon), useWorldName: false);
+
+    private async Task RunShortcutAsync(
+        Func<GameInstance, QuickPlay, string, ShortcutIconSource?, Task<ShortcutResult?>> create,
+        bool useWorldName)
     {
         if (Instance is not { } instance || World is not { } world || !CanPlay)
             return;
         Error = null;
         try
         {
-            if (await shortcuts.CreateShortcutInteractiveAsync(instance, new QuickPlay(QuickPlayKind.Singleplayer, world.FolderName), $"{world.Name} - {instance.Name}", ShortcutIconSource.FromFile(world.IconPath)) is { } created)
-                Status = ShortcutService.FormatCreated(created.Label, created);
+            var qp = new QuickPlay(QuickPlayKind.Singleplayer, world.FolderName);
+            if (await create(instance, qp, $"{world.Name} - {instance.Name}", ShortcutIconSource.FromFile(world.IconPath)) is { } created)
+                Status = ShortcutService.FormatCreated(useWorldName ? world.Name : created.Label, created);
         }
         catch (Exception ex) when (ShortcutService.IsWriteError(ex))
         {

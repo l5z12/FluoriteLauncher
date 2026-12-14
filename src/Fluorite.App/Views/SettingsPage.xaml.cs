@@ -220,53 +220,21 @@ public sealed partial class SettingsPage : Page
 
     private async void ChangeShortcutFolder_Click(object sender, RoutedEventArgs e)
     {
-        if (App.Window is not { } window)
-            return;
-        var picker = new Microsoft.Windows.Storage.Pickers.FolderPicker(window.AppWindow.Id)
-        {
-            SuggestedStartLocation = Microsoft.Windows.Storage.Pickers.PickerLocationId.Desktop,
-        };
-        if ((await picker.PickSingleFolderAsync())?.Path is { } path)
+        if (await ShortcutMenu.PickFolderAsync() is { } path)
             ViewModel.SetShortcutFolder(path);
     }
 
     private async void ChangeShortcutIcon_Click(object sender, RoutedEventArgs e)
     {
-        if (App.Window is not { } window)
-            return;
-        var picker = new Microsoft.Windows.Storage.Pickers.FileOpenPicker(window.AppWindow.Id)
-        {
-            SuggestedStartLocation = Microsoft.Windows.Storage.Pickers.PickerLocationId.PicturesLibrary,
-        };
-        foreach (var ext in Core.Instances.InstanceIcons.Extensions)
-            picker.FileTypeFilter.Add(ext);
-        if ((await picker.PickSingleFileAsync())?.Path is { } path)
+        if (await ShortcutMenu.PickIconFileAsync() is { } path)
             ViewModel.SetShortcutIcon(path);
     }
 
-    private void BuiltInIconFlyout_Opening(object? sender, object e)
-    {
-        if (BuiltInIconGrid.Items.Count > 0)
-            return;
-        foreach (var key in InstanceItem.BuiltInIcons)
-        {
-            var name = key.Replace('_', ' ');
-            var cell = new GridViewItem
-            {
-                Tag = key,
-                Content = new Image { Width = 40, Height = 40, Source = InstanceItem.LoadIcon(InstanceItem.BuiltInIcon(key)!) },
-            };
-            ToolTipService.SetToolTip(cell, name);
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(cell, name);
-            BuiltInIconGrid.Items.Add(cell);
-        }
-    }
+    private void BuiltInIconFlyout_Opening(object? sender, object e) => ShortcutMenu.PopulateBuiltInIcons(BuiltInIconGrid);
 
     private void BuiltInIconGrid_ItemClick(object sender, ItemClickEventArgs e)
     {
-        var key = (e.ClickedItem as GridViewItem)?.Tag as string
-            ?? ((e.ClickedItem as FrameworkElement)?.Parent as GridViewItem)?.Tag as string;
-        if (key is null)
+        if (ShortcutMenu.ClickedBuiltInIconKey(e) is not { } key)
             return;
         ViewModel.SetShortcutIconKey(key);
         BuiltInIconFlyout.Hide();
