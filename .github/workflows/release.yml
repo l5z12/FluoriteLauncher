@@ -1,0 +1,131 @@
+name: release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  build-artifacts:
+    name: Build release artifacts (${{ matrix.platform }})
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      contains(github.event.head_commit.message, 'chore: prepare release')
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: x64
+            rid: win-x64
+          - platform: ARM64
+            rid: win-arm64
+    env:
+      FLUORITE_CURSEFORGE_API_KEY: ${{ secrets.FLUORITE_CURSEFORGE_API_KEY }}
+      FLUORITE_DISCORD_APP_ID: ${{ vars.FLUORITE_DISCORD_APP_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-release-${{ matrix.rid }}-${{ hashFiles('global.json', 'Directory.Packages.props', 'Directory.Build.props', '**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-release-${{ matrix.rid }}-
+
+      - name: Check CurseForge API key
+        shell: pwsh
+        run: |
+          if (-not $env:FLUORITE_CURSEFORGE_API_KEY) {
+            Write-Output "::warning title=No CurseForge API key::The FLUORITE_CURSEFORGE_API_KEY secret is not set, so this ${{ matrix.platform }} release build has CurseForge turned off (Modrinth only)."
+          }
+
+      # Signed MSIX packages are distributed via the Microsoft Store; GitHub Releases carry
+      # the unpackaged Native AOT builds, debug symbols, and SHA-256 sums.
+      - name: Build unpackaged ${{ matrix.platform }} release
+        shell: pwsh
+        run: |
+          $env:PATH = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer;$env:PATH"
+          $publishDir = "artifacts/release-${{ matrix.rid }}"
+          $pdbDir = "artifacts/release-${{ matrix.rid }}-pdb"
+          $outDir = "artifacts/release-out"
+          New-Item -ItemType Directory -Force $pdbDir, $outDir | Out-Null
+
+          dotnet publish src/Fluorite.App/Fluorite.App.csproj -c Release `
+            -p:Platform=${{ matrix.platform }} -r ${{ matrix.rid }} `
+            -p:Unpackaged=true `
+            "-p:FluoriteCurseForgeApiKey=$env:FLUORITE_CURSEFORGE_API_KEY" `
+            "-p:FluoriteDiscordAppId=$env:FLUORITE_DISCORD_APP_ID" `
+            -o $publishDir
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $pdbs = Get-ChildItem $publishDir -Filter '*.pdb'
+          if ($pdbs) {
+            $pdbs | Move-Item -Destination $pdbDir
+            Compress-Archive -Path "$pdbDir/*" -DestinationPath "$outDir/fluorite-${{ matrix.rid }}-symbols.zip" -Force
+          }
+
+          Compress-Archive -Path "$publishDir/*" -DestinationPath "$outDir/fluorite-${{ matrix.rid }}-unpackaged.zip" -Force
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ matrix.platform }}
+          path: artifacts/release-out/*
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: Publish GitHub Release
+    needs: [build-artifacts]
+    runs-on: ubuntu-latest
+    environment: release
+    steps:
+      - name: Mint GitHub App token
+        id: app-token
+        if: vars.APP_CLIENT_ID != ''
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-contents: write
+
+      - if: steps.app-token.outputs.token != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          token: ${{ steps.app-token.outputs.token }}
+
+      - if: steps.app-token.outputs.token != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: release-*
+          merge-multiple: true
+          path: artifacts
+
+      - name: Generate SHA256SUMS.txt
+        if: steps.app-token.outputs.token != ''
+        run: |
+          cd artifacts
+          LC_ALL=C sha256sum *.zip > SHA256SUMS.txt
+
+      - if: steps.app-token.outputs.token != ''
+        uses: knope-dev/action@19617851f9f13ab2f27a05989c55efb18aca3675 # v2.1.2
+        with:
+          version: 0.24.0
+          github-token: ${{ steps.app-token.outputs.token }}
+
+      - name: Publish release
+        if: steps.app-token.outputs.token != ''
+        env:
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: knope release --verbose
