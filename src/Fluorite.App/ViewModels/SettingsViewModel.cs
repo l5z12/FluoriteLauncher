@@ -16,13 +16,15 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     private readonly DiscordService _discord;
     private readonly DeveloperService _developer;
+    private readonly ShortcutService _shortcuts;
 
-    public SettingsViewModel(SettingsService settings, JavaManager java, DiscordService discord, DeveloperService developer)
+    public SettingsViewModel(SettingsService settings, JavaManager java, DiscordService discord, DeveloperService developer, ShortcutService shortcuts)
     {
         _settings = settings;
         _java = java;
         _discord = discord;
         _developer = developer;
+        _shortcuts = shortcuts;
         _loading = true;
         var s = settings.Current;
         ShowDiscordPresence = s.ShowDiscordPresence;
@@ -896,5 +898,312 @@ public sealed partial class SettingsViewModel : ObservableObject
         ShortcutIconFallbackPreview = fallback;
         ImageLoader.Release(oldPrimary);
         ImageLoader.Release(oldFallback);
+    }
+
+    // ── Start menu shortcuts ─────────────────────────────────────────────
+
+    public ObservableCollection<StartMenuShortcutItem> StartMenuShortcuts { get; } = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowStartMenuLoadingState))]
+    [NotifyPropertyChangedFor(nameof(ShowStartMenuEmptyState))]
+    [NotifyPropertyChangedFor(nameof(StartMenuShortcutsSummary))]
+    public partial bool IsLoadingStartMenuShortcuts { get; set; }
+
+    private CancellationTokenSource? _startMenuLoadCts;
+    private bool _startMenuFolderExists;
+    private bool _hasLoadedStartMenuShortcuts;
+
+    public bool CanOpenStartMenuFolder => _startMenuFolderExists;
+
+    public int BrokenStartMenuCount => StartMenuShortcuts.Count(s => s.IsBroken);
+
+    public bool HasBrokenStartMenuShortcuts => BrokenStartMenuCount > 0;
+
+    public bool HasRefreshableStartMenuShortcuts => StartMenuShortcuts.Any(s => s.CanEdit);
+
+    public bool HasStartMenuBulkActions => HasRefreshableStartMenuShortcuts || HasBrokenStartMenuShortcuts;
+
+    public bool ShowStartMenuLoadingState => IsLoadingStartMenuShortcuts && StartMenuShortcuts.Count == 0;
+
+    public bool ShowStartMenuEmptyState => _hasLoadedStartMenuShortcuts && !IsLoadingStartMenuShortcuts && StartMenuShortcuts.Count == 0;
+
+    public string RemoveBrokenStartMenuText => Loc.Format("Settings_StartMenuRemoveBroken", BrokenStartMenuCount);
+
+    public string StartMenuShortcutsSummary
+    {
+        get
+        {
+            if (IsLoadingStartMenuShortcuts && StartMenuShortcuts.Count == 0)
+                return Loc.Get("Settings_StartMenuShortcutsLoadingSummary");
+            if (!_hasLoadedStartMenuShortcuts)
+                return Loc.Get("Settings_StartMenuShortcuts/Description");
+
+            var total = StartMenuShortcuts.Count;
+            if (total == 0)
+                return Loc.Get("Settings_StartMenuShortcutsEmptySummary");
+            var broken = BrokenStartMenuCount;
+            if (broken > 0)
+                return Loc.Format(total == 1 ? "Settings_StartMenuShortcutsSummaryOneBroken" : "Settings_StartMenuShortcutsSummaryManyBroken", total, broken);
+            return Loc.Format(total == 1 ? "Settings_StartMenuShortcutsSummaryOne" : "Settings_StartMenuShortcutsSummaryMany", total);
+        }
+    }
+
+    /// <summary>Cancels any in-flight Start menu shortcut scan or icon decoding (e.g. when leaving Settings).</summary>
+    public void CancelStartMenuShortcutsLoad()
+    {
+        if (_startMenuLoadCts is { } cts)
+        {
+            _startMenuLoadCts = null;
+            cts.Cancel();
+            cts.Dispose();
+        }
+        IsLoadingStartMenuShortcuts = false;
+    }
+
+    public async Task RefreshStartMenuShortcutsAsync()
+    {
+        CancelStartMenuShortcutsLoad();
+        var cts = new CancellationTokenSource();
+        _startMenuLoadCts = cts;
+        var ct = cts.Token;
+
+        IsLoadingStartMenuShortcuts = true;
+        List<StartMenuShortcutItem>? itemsToLoadIcons = null;
+        try
+        {
+            var snapshot = await _shortcuts.ListStartMenuShortcutsAsync(ct);
+            if (ct.IsCancellationRequested)
+                return;
+
+            _startMenuFolderExists = snapshot.FolderExists;
+            _hasLoadedStartMenuShortcuts = true;
+
+            foreach (var existing in StartMenuShortcuts)
+                existing.Dispose();
+            StartMenuShortcuts.Clear();
+
+            itemsToLoadIcons = new List<StartMenuShortcutItem>(snapshot.Entries.Count);
+            foreach (var entry in snapshot.Entries)
+            {
+                var item = new StartMenuShortcutItem(entry);
+                StartMenuShortcuts.Add(item);
+                if (entry.HasExistingIcon)
+                    itemsToLoadIcons.Add(item);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        finally
+        {
+            if (ReferenceEquals(_startMenuLoadCts, cts))
+            {
+                IsLoadingStartMenuShortcuts = false;
+                NotifyStartMenuProperties();
+            }
+        }
+
+        if (itemsToLoadIcons is { Count: > 0 } && !ct.IsCancellationRequested)
+        {
+            using var gate = new SemaphoreSlim(4, 4);
+            var tasks = itemsToLoadIcons.Select(async item =>
+            {
+                await gate.WaitAsync(ct);
+                try
+                {
+                    await item.LoadIconAsync(ct);
+                }
+                finally
+                {
+                    gate.Release();
+                }
+            });
+            try
+            {
+                await Task.WhenAll(tasks);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+        }
+    }
+
+    [RelayCommand]
+    private void OpenStartMenuFolder()
+    {
+        if (ShortcutService.StartMenuFolder is not { } folder || !Directory.Exists(folder))
+            return;
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(folder) { UseShellExecute = true });
+        }
+        catch (Exception ex) when (ShortcutService.IsWriteError(ex) || ex is System.ComponentModel.Win32Exception)
+        {
+        }
+    }
+
+    public async Task AddStartMenuShortcutAsync()
+    {
+        try
+        {
+            await _shortcuts.AddStartMenuShortcutInteractiveAsync();
+            SyncShortcutSettingsFromCurrent();
+            await RefreshShortcutIconPreviewAsync();
+        }
+        catch (Exception ex) when (ShortcutService.IsWriteError(ex))
+        {
+            await Dialogs.ShowMessageAsync(Loc.Get("StartMenu_AddTitle"), Loc.Format("Shortcut_Failed", ex.Message));
+        }
+    }
+
+    public async Task LaunchStartMenuShortcutAsync(StartMenuShortcutItem item)
+    {
+        try
+        {
+            if (item.Entry.Instance is { } inst && App.Window is { } window)
+            {
+                await window.OpenInstanceAsync(inst.Id, launch: true, item.Entry.LaunchTarget?.QuickPlay);
+                return;
+            }
+            if (item.Entry.Url is { Length: > 0 } url && Uri.TryCreate(url, UriKind.Absolute, out var uri))
+            {
+                if (uri.Scheme.Equals(UrlShortcutFile.Scheme, StringComparison.OrdinalIgnoreCase) && App.Window is { } win)
+                {
+                    await win.HandleActivationAsync(ActivationRequest.FromUri(uri));
+                    return;
+                }
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(item.FilePath) { UseShellExecute = true });
+            }
+        }
+        catch (Exception ex) when (ShortcutService.IsWriteError(ex) || ex is System.ComponentModel.Win32Exception)
+        {
+            await Dialogs.ShowMessageAsync(Loc.Get("Settings_StartMenuShortcuts/Header"), ex.Message);
+        }
+    }
+
+    public async Task RenameStartMenuShortcutAsync(StartMenuShortcutItem item)
+    {
+        var renamed = await Dialogs.PromptAsync(
+            Loc.Get("StartMenu_RenameTitle"),
+            Loc.Get("StartMenu_RenameAction"),
+            Loc.Get("ShortcutDialog_Name"),
+            initial: item.Name,
+            validate: text => UrlShortcutFile.ValidateRename(item.FilePath, text, File.Exists, out _) switch
+            {
+                ShortcutRenameValidation.AlreadyExists => Loc.Get("StartMenu_RenameExists"),
+                _ => null,
+            });
+        if (renamed is null)
+            return;
+
+        try
+        {
+            _shortcuts.RenameStartMenuShortcut(item.FilePath, renamed);
+        }
+        catch (Exception ex) when (ShortcutService.IsWriteError(ex))
+        {
+            await Dialogs.ShowMessageAsync(Loc.Get("StartMenu_RenameTitle"), ex.Message);
+        }
+    }
+
+    public async Task EditStartMenuShortcutAsync(StartMenuShortcutItem item)
+    {
+        try
+        {
+            await _shortcuts.EditStartMenuShortcutAsync(item.Entry);
+            SyncShortcutSettingsFromCurrent();
+            await RefreshShortcutIconPreviewAsync();
+        }
+        catch (Exception ex) when (ShortcutService.IsWriteError(ex))
+        {
+            await Dialogs.ShowMessageAsync(Loc.Get("StartMenu_EditTitle"), Loc.Format("Shortcut_Failed", ex.Message));
+        }
+    }
+
+    public async Task RefreshStartMenuShortcutAsync(StartMenuShortcutItem item)
+    {
+        try
+        {
+            await _shortcuts.RefreshStartMenuShortcutAsync(item.Entry);
+        }
+        catch (Exception ex) when (ShortcutService.IsWriteError(ex))
+        {
+            await Dialogs.ShowMessageAsync(Loc.Get("Settings_StartMenuShortcuts/Header"), Loc.Format("Shortcut_Failed", ex.Message));
+        }
+    }
+
+    public async Task RefreshAllStartMenuShortcutsAsync()
+    {
+        try
+        {
+            await _shortcuts.RefreshAllStartMenuShortcutsAsync(StartMenuShortcuts.Select(i => i.Entry).ToList());
+        }
+        catch (Exception ex) when (ShortcutService.IsWriteError(ex))
+        {
+            await Dialogs.ShowMessageAsync(Loc.Get("Settings_StartMenuShortcuts/Header"), Loc.Format("Shortcut_Failed", ex.Message));
+        }
+    }
+
+    public static void RevealStartMenuShortcut(StartMenuShortcutItem item)
+    {
+        if (!File.Exists(item.FilePath))
+            return;
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"/select,\"{item.FilePath}\"") { UseShellExecute = false });
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+        }
+    }
+
+    public async Task RemoveStartMenuShortcutAsync(StartMenuShortcutItem item)
+    {
+        try
+        {
+            _shortcuts.DeleteStartMenuShortcut(item.FilePath);
+        }
+        catch (Exception ex) when (ShortcutService.IsWriteError(ex) || ex is System.ComponentModel.Win32Exception)
+        {
+            await Dialogs.ShowMessageAsync(Loc.Get("Settings_StartMenuShortcuts/Header"), ex.Message);
+        }
+    }
+
+    public async Task RemoveBrokenStartMenuShortcutsAsync()
+    {
+        var broken = StartMenuShortcuts.Where(s => s.IsBroken).Select(s => s.FilePath).ToList();
+        if (broken.Count == 0)
+            return;
+
+        var message = broken.Count == 1
+            ? Loc.Get("StartMenu_RemoveBrokenConfirmOne")
+            : Loc.Format("StartMenu_RemoveBrokenConfirmMany", broken.Count);
+        if (await Dialogs.ShowAsync(Loc.Get("StartMenu_RemoveBrokenTitle"), Dialogs.Text(message), Loc.Get("StartMenu_RemoveBrokenAction"))
+            != Microsoft.UI.Xaml.Controls.ContentDialogResult.Primary)
+            return;
+
+        try
+        {
+            _shortcuts.DeleteStartMenuShortcuts(broken);
+        }
+        catch (Exception ex) when (ShortcutService.IsWriteError(ex) || ex is System.ComponentModel.Win32Exception)
+        {
+            await Dialogs.ShowMessageAsync(Loc.Get("StartMenu_RemoveBrokenTitle"), ex.Message);
+        }
+    }
+
+    private void NotifyStartMenuProperties()
+    {
+        OnPropertyChanged(nameof(CanOpenStartMenuFolder));
+        OnPropertyChanged(nameof(BrokenStartMenuCount));
+        OnPropertyChanged(nameof(HasBrokenStartMenuShortcuts));
+        OnPropertyChanged(nameof(HasRefreshableStartMenuShortcuts));
+        OnPropertyChanged(nameof(HasStartMenuBulkActions));
+        OnPropertyChanged(nameof(ShowStartMenuLoadingState));
+        OnPropertyChanged(nameof(ShowStartMenuEmptyState));
+        OnPropertyChanged(nameof(RemoveBrokenStartMenuText));
+        OnPropertyChanged(nameof(StartMenuShortcutsSummary));
     }
 }

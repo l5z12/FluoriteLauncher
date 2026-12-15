@@ -45,6 +45,14 @@ internal static class ShortcutMenu
         items.Add(advanced);
 
         items.Add(new MenuFlyoutSeparator());
+        var startMenuItem = new MenuFlyoutItem
+        {
+            Text = Loc.Get("Shortcut_MenuStartMenuManager"),
+            Icon = new FontIcon { Glyph = "\uE8A9" },
+        };
+        startMenuItem.Click += (_, _) => App.Window?.NavigateTo("Settings", "Setting:Settings_StartMenuShortcuts");
+        items.Add(startMenuItem);
+
         var settingsItem = new MenuFlyoutItem
         {
             Text = Loc.Get("Shortcut_MenuSettings"),

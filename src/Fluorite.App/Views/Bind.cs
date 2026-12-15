@@ -16,6 +16,7 @@ public static class Bind
     public static Visibility Collapsed(bool value) => value ? Visibility.Collapsed : Visibility.Visible;
     public static Visibility VisibleIfText(string? value) => string.IsNullOrEmpty(value) ? Visibility.Collapsed : Visibility.Visible;
     public static Visibility VisibleIfNotNull(object? value) => value is null ? Visibility.Collapsed : Visibility.Visible;
+    public static Visibility VisibleIfNull(object? value) => value is null ? Visibility.Visible : Visibility.Collapsed;
     public static Visibility VisibleIfPositive(int value) => value > 0 ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>What Narrator adds after a picked card's name: "selected".</summary>
@@ -43,6 +44,7 @@ public static class Bind
     public static Microsoft.UI.Xaml.Controls.InfoBarSeverity Severity(bool error) =>
         error ? Microsoft.UI.Xaml.Controls.InfoBarSeverity.Error : Microsoft.UI.Xaml.Controls.InfoBarSeverity.Warning;
     public static Brush JobBrush(bool failed) => Resource(failed ? "SystemFillColorCriticalBrush" : "TextFillColorSecondaryBrush");
+    public static Brush StartMenuSubtitleBrush(bool broken) => Resource(broken ? "SystemFillColorCautionBrush" : "TextFillColorSecondaryBrush");
     public static Brush IssueBrush(bool error) => Resource(error ? "SystemFillColorCriticalBrush" : "SystemFillColorCautionBrush");
     /// <summary>The dismissed issues list: an issue found now keeps its colour; what's kept for a mod that's away is dimmed.</summary>
     public static Brush DismissedIssueBrush(bool away, bool error) => away ? Resource("TextFillColorTertiaryBrush") : IssueBrush(error);

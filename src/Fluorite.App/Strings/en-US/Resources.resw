@@ -399,6 +399,31 @@
   <data name="Settings_ShortcutIconPaddingBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Padding percentage</value></data>
   <data name="Settings_ShortcutIconBadge.Header" xml:space="preserve"><value>Fluorite corner badge</value></data>
   <data name="Settings_ShortcutIconBadge.Description" xml:space="preserve"><value>Show a small Fluorite emblem in the bottom-right corner of item and custom icons.</value></data>
+  <data name="Settings_StartMenuShortcuts.Header" xml:space="preserve"><value>Start menu shortcuts</value></data>
+  <data name="Settings_StartMenuShortcuts.Description" xml:space="preserve"><value>Manage Fluorite shortcuts in the Windows Start menu.</value></data>
+  <data name="Settings_StartMenuShortcutsLoadingSummary" xml:space="preserve"><value>Loading Start menu shortcuts…</value></data>
+  <data name="Settings_StartMenuShortcutsLoading.Text" xml:space="preserve"><value>Loading Start menu shortcuts…</value></data>
+  <data name="Settings_StartMenuShortcutsEmptySummary" xml:space="preserve"><value>No shortcuts in the Start menu folder.</value></data>
+  <data name="Settings_StartMenuShortcutsSummaryOne" xml:space="preserve"><value>{0} shortcut in the Start menu.</value></data>
+  <data name="Settings_StartMenuShortcutsSummaryMany" xml:space="preserve"><value>{0} shortcuts in the Start menu.</value></data>
+  <data name="Settings_StartMenuShortcutsSummaryOneBroken" xml:space="preserve"><value>{0} shortcut in the Start menu ({1} broken).</value></data>
+  <data name="Settings_StartMenuShortcutsSummaryManyBroken" xml:space="preserve"><value>{0} shortcuts in the Start menu ({1} broken).</value></data>
+  <data name="Settings_StartMenuAdd.Content" xml:space="preserve"><value>Add…</value></data>
+  <data name="Settings_StartMenuRefresh.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Refresh Start menu shortcuts</value></data>
+  <data name="Settings_StartMenuRefresh.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Refresh</value></data>
+  <data name="Settings_StartMenuRefreshAll.Content" xml:space="preserve"><value>Refresh all icons</value></data>
+  <data name="Settings_StartMenuRemoveBroken" xml:space="preserve"><value>Remove broken ({0})</value></data>
+  <data name="Settings_StartMenuLaunch.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Launch shortcut</value></data>
+  <data name="Settings_StartMenuLaunch.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Launch</value></data>
+  <data name="Settings_StartMenuMore.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>More shortcut actions</value></data>
+  <data name="Settings_StartMenuMore.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>More actions</value></data>
+  <data name="Settings_StartMenuRename.Text" xml:space="preserve"><value>Rename…</value></data>
+  <data name="Settings_StartMenuEdit.Text" xml:space="preserve"><value>Edit icon &amp; style…</value></data>
+  <data name="Settings_StartMenuRefreshOne.Text" xml:space="preserve"><value>Refresh icon</value></data>
+  <data name="Settings_StartMenuReveal.Text" xml:space="preserve"><value>Show in Explorer</value></data>
+  <data name="Settings_StartMenuRemove.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Remove shortcut</value></data>
+  <data name="Settings_StartMenuRemove.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Remove (moves to Recycle Bin)</value></data>
+  <data name="Settings_NoStartMenuShortcuts.Text" xml:space="preserve"><value>No Start menu shortcuts yet. Add one here, or use "Create shortcut" on any instance, world or server.</value></data>
   <data name="Settings_LogRetention.Header" xml:space="preserve"><value>Days to keep Fluorite's logs</value></data>
   <data name="Settings_LogRetention.Description" xml:space="preserve"><value>Older logs are deleted automatically. The game's own logs in each instance aren't affected.</value></data>
   <data name="Settings_LogRetentionBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Days to keep logs</value></data>
@@ -502,12 +527,31 @@
   <data name="Shortcut_MenuCustomFolder" xml:space="preserve"><value>Custom folder ({0})</value></data>
   <data name="Shortcut_MenuChooseLocation" xml:space="preserve"><value>Choose location…</value></data>
   <data name="Shortcut_MenuAdvanced" xml:space="preserve"><value>Advanced…</value></data>
+  <data name="Shortcut_MenuStartMenuManager" xml:space="preserve"><value>Manage Start menu shortcuts…</value></data>
   <data name="Shortcut_MenuSettings" xml:space="preserve"><value>Shortcut settings…</value></data>
   <data name="ShortcutDialog_Title" xml:space="preserve"><value>Create shortcut</value></data>
   <data name="ShortcutDialog_Create" xml:space="preserve"><value>Create</value></data>
   <data name="ShortcutDialog_Name" xml:space="preserve"><value>Shortcut name</value></data>
   <data name="ShortcutDialog_Location" xml:space="preserve"><value>Location</value></data>
   <data name="ShortcutDialog_SaveDefaults" xml:space="preserve"><value>Save these settings as defaults</value></data>
+  <data name="StartMenu_AddTitle" xml:space="preserve"><value>Add Start menu shortcut</value></data>
+  <data name="StartMenu_AddInstance" xml:space="preserve"><value>Instance</value></data>
+  <data name="StartMenu_AddAction" xml:space="preserve"><value>Add</value></data>
+  <data name="StartMenu_CustomizeAction" xml:space="preserve"><value>Customize…</value></data>
+  <data name="StartMenu_NoInstances" xml:space="preserve"><value>Create an instance first before adding a Start menu shortcut.</value></data>
+  <data name="StartMenu_EditTitle" xml:space="preserve"><value>Edit Start menu shortcut</value></data>
+  <data name="StartMenu_RenameTitle" xml:space="preserve"><value>Rename shortcut</value></data>
+  <data name="StartMenu_RenameAction" xml:space="preserve"><value>Rename</value></data>
+  <data name="StartMenu_RenameExists" xml:space="preserve"><value>A Start menu shortcut with that name already exists.</value></data>
+  <data name="StartMenu_RemoveBrokenTitle" xml:space="preserve"><value>Remove broken shortcuts</value></data>
+  <data name="StartMenu_RemoveBrokenConfirmOne" xml:space="preserve"><value>Move 1 broken Start menu shortcut to the Recycle Bin?</value></data>
+  <data name="StartMenu_RemoveBrokenConfirmMany" xml:space="preserve"><value>Move {0} broken Start menu shortcuts to the Recycle Bin?</value></data>
+  <data name="StartMenu_RemoveBrokenAction" xml:space="preserve"><value>Remove</value></data>
+  <data name="StartMenu_MissingInstance" xml:space="preserve"><value>Instance not found</value></data>
+  <data name="StartMenu_MissingWorld" xml:space="preserve"><value>World "{0}" not found · {1}</value></data>
+  <data name="StartMenu_TargetInstance" xml:space="preserve"><value>{0} · {1}</value></data>
+  <data name="StartMenu_TargetWorld" xml:space="preserve"><value>World: {0} · {1}</value></data>
+  <data name="StartMenu_TargetServer" xml:space="preserve"><value>Server: {0} · {1}</value></data>
   <!-- Instance -->
   <data name="Instance_CrashBar.Title" xml:space="preserve"><value>The game stopped unexpectedly</value></data>
   <data name="Instance_Account.Header" xml:space="preserve"><value>Account</value></data>

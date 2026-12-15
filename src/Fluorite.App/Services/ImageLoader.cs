@@ -42,18 +42,53 @@ public static class ImageLoader
         try
         {
             var decoder = await BitmapDecoder.CreateAsync(stream);
-            var transform = new BitmapTransform();
             var scale = App.Window?.Content?.XamlRoot?.RasterizationScale ?? 1.0;
             var target = (uint)Math.Round(decodeWidth * scale);
-            if (decodeWidth > 0 && target < decoder.PixelWidth)
+
+            BitmapFrame? bestIcoFrame = null;
+            if (decoder.DecoderInformation.CodecId == BitmapDecoder.IcoDecoderId && decoder.FrameCount > 1)
+            {
+                uint bestWidth = 0;
+                for (uint i = 0; i < decoder.FrameCount; i++)
+                {
+                    var candidate = await decoder.GetFrameAsync(i);
+                    var w = candidate.PixelWidth;
+                    if (target > 0)
+                    {
+                        var currentMeets = bestWidth >= target;
+                        var candidateMeets = w >= target;
+                        if (bestIcoFrame is null
+                            || (candidateMeets && (!currentMeets || w < bestWidth))
+                            || (!currentMeets && w > bestWidth))
+                        {
+                            bestIcoFrame = candidate;
+                            bestWidth = w;
+                        }
+                    }
+                    else if (bestIcoFrame is null || w > bestWidth)
+                    {
+                        bestIcoFrame = candidate;
+                        bestWidth = w;
+                    }
+                }
+            }
+
+            var pixelWidth = bestIcoFrame?.PixelWidth ?? decoder.PixelWidth;
+            var pixelHeight = bestIcoFrame?.PixelHeight ?? decoder.PixelHeight;
+            var transform = new BitmapTransform();
+            if (decodeWidth > 0 && target < pixelWidth)
             {
                 transform.ScaledWidth = target;
-                transform.ScaledHeight = Math.Max(1, (uint)Math.Round((double)decoder.PixelHeight * target / decoder.PixelWidth));
+                transform.ScaledHeight = Math.Max(1, (uint)Math.Round((double)pixelHeight * target / pixelWidth));
                 transform.InterpolationMode = BitmapInterpolationMode.Fant;
             }
-            var pixels = await decoder.GetSoftwareBitmapAsync(
-                BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied, transform,
-                ExifOrientationMode.RespectExifOrientation, ColorManagementMode.DoNotColorManage);
+            var pixels = bestIcoFrame is not null
+                ? await bestIcoFrame.GetSoftwareBitmapAsync(
+                    BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied, transform,
+                    ExifOrientationMode.RespectExifOrientation, ColorManagementMode.DoNotColorManage)
+                : await decoder.GetSoftwareBitmapAsync(
+                    BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied, transform,
+                    ExifOrientationMode.RespectExifOrientation, ColorManagementMode.DoNotColorManage);
             return await ToSourceAsync(pixels);
         }
         catch (Exception)

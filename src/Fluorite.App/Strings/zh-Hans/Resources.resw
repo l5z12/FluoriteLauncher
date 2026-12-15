@@ -399,6 +399,31 @@
   <data name="Settings_ShortcutIconPaddingBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>内边距百分比</value></data>
   <data name="Settings_ShortcutIconBadge.Header" xml:space="preserve"><value>Fluorite 角标</value></data>
   <data name="Settings_ShortcutIconBadge.Description" xml:space="preserve"><value>在实例或自定义图标的右下角叠加 Fluorite 小徽标。</value></data>
+  <data name="Settings_StartMenuShortcuts.Header" xml:space="preserve"><value>开始菜单快捷方式</value></data>
+  <data name="Settings_StartMenuShortcuts.Description" xml:space="preserve"><value>管理 Windows 开始菜单中的 Fluorite 快捷方式。</value></data>
+  <data name="Settings_StartMenuShortcutsLoadingSummary" xml:space="preserve"><value>正在加载开始菜单快捷方式…</value></data>
+  <data name="Settings_StartMenuShortcutsLoading.Text" xml:space="preserve"><value>正在加载开始菜单快捷方式…</value></data>
+  <data name="Settings_StartMenuShortcutsEmptySummary" xml:space="preserve"><value>开始菜单文件夹中还没有快捷方式。</value></data>
+  <data name="Settings_StartMenuShortcutsSummaryOne" xml:space="preserve"><value>开始菜单中有 {0} 个快捷方式。</value></data>
+  <data name="Settings_StartMenuShortcutsSummaryMany" xml:space="preserve"><value>开始菜单中有 {0} 个快捷方式。</value></data>
+  <data name="Settings_StartMenuShortcutsSummaryOneBroken" xml:space="preserve"><value>开始菜单中有 {0} 个快捷方式（{1} 个已失效）。</value></data>
+  <data name="Settings_StartMenuShortcutsSummaryManyBroken" xml:space="preserve"><value>开始菜单中有 {0} 个快捷方式（{1} 个已失效）。</value></data>
+  <data name="Settings_StartMenuAdd.Content" xml:space="preserve"><value>添加…</value></data>
+  <data name="Settings_StartMenuRefresh.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>刷新开始菜单快捷方式</value></data>
+  <data name="Settings_StartMenuRefresh.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>刷新</value></data>
+  <data name="Settings_StartMenuRefreshAll.Content" xml:space="preserve"><value>刷新全部图标</value></data>
+  <data name="Settings_StartMenuRemoveBroken" xml:space="preserve"><value>移除已失效（{0}）</value></data>
+  <data name="Settings_StartMenuLaunch.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>启动快捷方式</value></data>
+  <data name="Settings_StartMenuLaunch.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>启动</value></data>
+  <data name="Settings_StartMenuMore.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>更多快捷方式操作</value></data>
+  <data name="Settings_StartMenuMore.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>更多操作</value></data>
+  <data name="Settings_StartMenuRename.Text" xml:space="preserve"><value>重命名…</value></data>
+  <data name="Settings_StartMenuEdit.Text" xml:space="preserve"><value>编辑图标与样式…</value></data>
+  <data name="Settings_StartMenuRefreshOne.Text" xml:space="preserve"><value>刷新图标</value></data>
+  <data name="Settings_StartMenuReveal.Text" xml:space="preserve"><value>在资源管理器中显示</value></data>
+  <data name="Settings_StartMenuRemove.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>移除快捷方式</value></data>
+  <data name="Settings_StartMenuRemove.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>移除（移至回收站）</value></data>
+  <data name="Settings_NoStartMenuShortcuts.Text" xml:space="preserve"><value>还没有开始菜单快捷方式。可在此添加，或在任意实例、世界或服务器上使用“创建快捷方式”。</value></data>
   <data name="Settings_LogRetention.Header" xml:space="preserve"><value>Fluorite 日志保留天数</value></data>
   <data name="Settings_LogRetention.Description" xml:space="preserve"><value>超期日志将被自动清理，各实例内的游戏日志不受影响。</value></data>
   <data name="Settings_LogRetentionBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>日志保留天数</value></data>
@@ -502,12 +527,31 @@
   <data name="Shortcut_MenuCustomFolder" xml:space="preserve"><value>自定义文件夹（{0}）</value></data>
   <data name="Shortcut_MenuChooseLocation" xml:space="preserve"><value>选择位置…</value></data>
   <data name="Shortcut_MenuAdvanced" xml:space="preserve"><value>高级…</value></data>
+  <data name="Shortcut_MenuStartMenuManager" xml:space="preserve"><value>管理开始菜单快捷方式…</value></data>
   <data name="Shortcut_MenuSettings" xml:space="preserve"><value>快捷方式设置…</value></data>
   <data name="ShortcutDialog_Title" xml:space="preserve"><value>创建快捷方式</value></data>
   <data name="ShortcutDialog_Create" xml:space="preserve"><value>创建</value></data>
   <data name="ShortcutDialog_Name" xml:space="preserve"><value>快捷方式名称</value></data>
   <data name="ShortcutDialog_Location" xml:space="preserve"><value>位置</value></data>
   <data name="ShortcutDialog_SaveDefaults" xml:space="preserve"><value>将这些设置保存为默认</value></data>
+  <data name="StartMenu_AddTitle" xml:space="preserve"><value>添加开始菜单快捷方式</value></data>
+  <data name="StartMenu_AddInstance" xml:space="preserve"><value>实例</value></data>
+  <data name="StartMenu_AddAction" xml:space="preserve"><value>添加</value></data>
+  <data name="StartMenu_CustomizeAction" xml:space="preserve"><value>自定义…</value></data>
+  <data name="StartMenu_NoInstances" xml:space="preserve"><value>请先创建一个实例，再添加开始菜单快捷方式。</value></data>
+  <data name="StartMenu_EditTitle" xml:space="preserve"><value>编辑开始菜单快捷方式</value></data>
+  <data name="StartMenu_RenameTitle" xml:space="preserve"><value>重命名快捷方式</value></data>
+  <data name="StartMenu_RenameAction" xml:space="preserve"><value>重命名</value></data>
+  <data name="StartMenu_RenameExists" xml:space="preserve"><value>已存在同名的开始菜单快捷方式。</value></data>
+  <data name="StartMenu_RemoveBrokenTitle" xml:space="preserve"><value>移除已失效快捷方式</value></data>
+  <data name="StartMenu_RemoveBrokenConfirmOne" xml:space="preserve"><value>要将 1 个已失效的开始菜单快捷方式移至回收站吗？</value></data>
+  <data name="StartMenu_RemoveBrokenConfirmMany" xml:space="preserve"><value>要将 {0} 个已失效的开始菜单快捷方式移至回收站吗？</value></data>
+  <data name="StartMenu_RemoveBrokenAction" xml:space="preserve"><value>移除</value></data>
+  <data name="StartMenu_MissingInstance" xml:space="preserve"><value>找不到实例</value></data>
+  <data name="StartMenu_MissingWorld" xml:space="preserve"><value>找不到世界“{0}” · {1}</value></data>
+  <data name="StartMenu_TargetInstance" xml:space="preserve"><value>{0} · {1}</value></data>
+  <data name="StartMenu_TargetWorld" xml:space="preserve"><value>世界：{0} · {1}</value></data>
+  <data name="StartMenu_TargetServer" xml:space="preserve"><value>服务器：{0} · {1}</value></data>
   <!-- 实例 -->
   <data name="Instance_CrashBar.Title" xml:space="preserve"><value>游戏意外退出</value></data>
   <data name="Instance_Account.Header" xml:space="preserve"><value>账户</value></data>

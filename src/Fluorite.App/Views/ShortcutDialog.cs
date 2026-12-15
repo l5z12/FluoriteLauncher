@@ -24,7 +24,10 @@ public static class ShortcutDialog
         ShortcutService shortcuts,
         GameInstance instance,
         ShortcutCreationOptions initial,
-        ShortcutIconSource? itemIcon = null)
+        ShortcutIconSource? itemIcon = null,
+        string? title = null,
+        string? primaryButtonText = null,
+        bool lockLocation = false)
     {
         var customFolder = initial.CustomFolder;
         var customIconPath = initial.CustomIconPath;
@@ -84,6 +87,8 @@ public static class ShortcutDialog
         locationCombo.SelectedIndex = initial.Location == ShortcutLocation.AskEachTime
             ? (int)ShortcutLocation.CustomFolder
             : Math.Clamp((int)initial.Location, 0, 2);
+        if (lockLocation)
+            locationCombo.Visibility = Visibility.Collapsed;
 
         var folderText = new TextBlock
         {
@@ -287,7 +292,10 @@ public static class ShortcutDialog
             },
         };
 
-        var dialog = Dialogs.Create(Loc.Get("ShortcutDialog_Title"), Dialogs.Scroll(panel, 520), Loc.Get("ShortcutDialog_Create"));
+        var dialog = Dialogs.Create(
+            title ?? Loc.Get("ShortcutDialog_Title"),
+            Dialogs.Scroll(panel, 520),
+            primaryButtonText ?? Loc.Get("ShortcutDialog_Create"));
 
         // ── Live state & preview synchronization ─────────────────────────
         var previewGeneration = 0;
@@ -345,7 +353,8 @@ public static class ShortcutDialog
 
             var loc = (ShortcutLocation)Math.Clamp(locationCombo.SelectedIndex, 0, 2);
             folderText.Text = ShortcutService.FormatFolderDisplay(loc, customFolder);
-            pickFolderButton.Visibility = loc == ShortcutLocation.CustomFolder ? Visibility.Visible : Visibility.Collapsed;
+            folderRow.Visibility = lockLocation ? Visibility.Collapsed : Visibility.Visible;
+            pickFolderButton.Visibility = !lockLocation && loc == ShortcutLocation.CustomFolder ? Visibility.Visible : Visibility.Collapsed;
 
             var kind = (ShortcutIconKind)Math.Clamp(iconKindCombo.SelectedIndex, 0, 2);
             var fallback = (ShortcutIconFallback)Math.Clamp(fallbackCombo.SelectedIndex, 0, 1);
