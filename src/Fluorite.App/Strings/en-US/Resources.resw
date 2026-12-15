@@ -409,12 +409,20 @@
   <data name="Settings_StartMenuShortcutsSummaryOneBroken" xml:space="preserve"><value>{0} shortcut in the Start menu ({1} broken).</value></data>
   <data name="Settings_StartMenuShortcutsSummaryManyBroken" xml:space="preserve"><value>{0} shortcuts in the Start menu ({1} broken).</value></data>
   <data name="Settings_StartMenuAdd.Content" xml:space="preserve"><value>Add…</value></data>
+  <data name="Settings_StartMenuAdd.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Add a Start menu shortcut for an instance</value></data>
+  <data name="Settings_StartMenuOpenFolder.Content" xml:space="preserve"><value>Open</value></data>
+  <data name="Settings_StartMenuOpenFolder.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Open Start menu shortcut folder</value></data>
+  <data name="Settings_StartMenuOpenFolder.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Open Fluorite's Start menu folder</value></data>
   <data name="Settings_StartMenuRefresh.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Refresh Start menu shortcuts</value></data>
   <data name="Settings_StartMenuRefresh.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Refresh</value></data>
   <data name="Settings_StartMenuAddAll.Content" xml:space="preserve"><value>Add all instances</value></data>
+  <data name="Settings_StartMenuAddAll.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Create Start menu shortcuts for all visible instances that don't have one yet</value></data>
   <data name="Settings_StartMenuRefreshAll.Content" xml:space="preserve"><value>Refresh all icons</value></data>
+  <data name="Settings_StartMenuRefreshAll.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Rebuild all Start menu shortcut icons with your current settings and upgrade legacy links</value></data>
   <data name="Settings_StartMenuRemoveBroken" xml:space="preserve"><value>Remove broken ({0})</value></data>
+  <data name="Settings_StartMenuRemoveBrokenButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Move shortcuts whose instance or world is missing to the Recycle Bin</value></data>
   <data name="Settings_StartMenuRemoveAll.Content" xml:space="preserve"><value>Remove all</value></data>
+  <data name="Settings_StartMenuRemoveAll.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Move all shortcuts in Fluorite's Start menu folder to the Recycle Bin</value></data>
   <data name="Settings_StartMenuLaunch.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Launch shortcut</value></data>
   <data name="Settings_StartMenuLaunch.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Launch</value></data>
   <data name="Settings_StartMenuMore.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>More shortcut actions</value></data>

@@ -526,7 +526,7 @@
                                   Visibility="{x:Bind local:Bind.Visible(ViewModel.ShowStartMenuProgress), Mode=OneWay}" />
                     <Button x:Uid="Settings_StartMenuAdd" Click="AddStartMenuShortcut_Click"
                             IsEnabled="{x:Bind ViewModel.CanRunStartMenuBulkAction, Mode=OneWay}" />
-                    <Button x:Uid="Settings_OpenFolder" Command="{x:Bind ViewModel.OpenStartMenuFolderCommand}"
+                    <Button x:Uid="Settings_StartMenuOpenFolder" Command="{x:Bind ViewModel.OpenStartMenuFolderCommand}"
                             IsEnabled="{x:Bind ViewModel.CanOpenStartMenuFolder, Mode=OneWay}" />
                     <Button x:Uid="Settings_StartMenuRefresh" Click="RefreshStartMenuShortcuts_Click"
                             IsEnabled="{x:Bind ViewModel.CanRunStartMenuBulkAction, Mode=OneWay}"
@@ -543,7 +543,7 @@
                             <Button x:Uid="Settings_StartMenuRefreshAll" Click="RefreshAllStartMenuShortcuts_Click"
                                     IsEnabled="{x:Bind ViewModel.CanRunStartMenuBulkAction, Mode=OneWay}"
                                     Visibility="{x:Bind local:Bind.Visible(ViewModel.HasRefreshableStartMenuShortcuts), Mode=OneWay}" />
-                            <Button Click="RemoveBrokenStartMenuShortcuts_Click"
+                            <Button x:Uid="Settings_StartMenuRemoveBrokenButton" Click="RemoveBrokenStartMenuShortcuts_Click"
                                     Content="{x:Bind ViewModel.RemoveBrokenStartMenuText, Mode=OneWay}"
                                     IsEnabled="{x:Bind ViewModel.CanRunStartMenuBulkAction, Mode=OneWay}"
                                     Visibility="{x:Bind local:Bind.Visible(ViewModel.HasBrokenStartMenuShortcuts), Mode=OneWay}" />
