@@ -137,6 +137,7 @@ public sealed partial class SettingsPage : Page
             window.AppWindow.Changed -= OnWindowChanged;
         Launchers.RootsChanged -= OnRootsChanged;
         Shortcuts.StartMenuShortcutsChanged -= OnStartMenuShortcutsChanged;
+        ViewModel.SaveShortcutTemplates();
         ViewModel.CancelStartMenuShortcutsLoad();
         DevUnlockBar.IsOpen = false;
         _versionTaps = 0;
@@ -277,6 +278,9 @@ public sealed partial class SettingsPage : Page
             _activeShortcutTemplateBox = box;
     }
 
+    private void ShortcutTemplateBox_LostFocus(object sender, RoutedEventArgs e) =>
+        ViewModel.SaveShortcutTemplates();
+
     private void ApplyShortcutPreset_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not FrameworkElement { Tag: string spec })
@@ -286,20 +290,28 @@ public sealed partial class SettingsPage : Page
             return;
         var target = spec[..sep];
         var value = spec[(sep + 1)..];
+        TextBox? box = null;
         switch (target)
         {
             case "instance":
                 ViewModel.ShortcutInstanceNameTemplate = value == Core.ShortcutNameTemplate.DefaultInstance ? "" : value;
-                _activeShortcutTemplateBox = InstanceTemplateBox;
+                box = InstanceTemplateBox;
                 break;
             case "world":
                 ViewModel.ShortcutWorldNameTemplate = value == Core.ShortcutNameTemplate.DefaultWorld ? "" : value;
-                _activeShortcutTemplateBox = WorldTemplateBox;
+                box = WorldTemplateBox;
                 break;
             case "server":
                 ViewModel.ShortcutServerNameTemplate = value == Core.ShortcutNameTemplate.DefaultServer ? "" : value;
-                _activeShortcutTemplateBox = ServerTemplateBox;
+                box = ServerTemplateBox;
                 break;
+        }
+        if (box is not null)
+        {
+            _activeShortcutTemplateBox = box;
+            box.SelectionStart = (box.Text ?? "").Length;
+            box.SelectionLength = 0;
+            ViewModel.SaveShortcutTemplates();
         }
     }
 
@@ -307,17 +319,20 @@ public sealed partial class SettingsPage : Page
     {
         if (sender is not FrameworkElement { Tag: string token })
             return;
+        var hadFocusTarget = _activeShortcutTemplateBox is not null;
         var box = _activeShortcutTemplateBox ?? InstanceTemplateBox;
         var text = box.Text ?? "";
-        var start = Math.Clamp(box.SelectionStart, 0, text.Length);
-        var length = Math.Clamp(box.SelectionLength, 0, text.Length - start);
+        var start = hadFocusTarget ? Math.Clamp(box.SelectionStart, 0, text.Length) : text.Length;
+        var length = hadFocusTarget ? Math.Clamp(box.SelectionLength, 0, text.Length - start) : 0;
         var updated = text[..start] + token + text[(start + length)..];
         if (updated.Length > box.MaxLength)
             return;
+        _activeShortcutTemplateBox = box;
         box.Text = updated;
         box.SelectionStart = start + token.Length;
         box.SelectionLength = 0;
         box.Focus(FocusState.Programmatic);
+        ViewModel.SaveShortcutTemplates();
     }
 
     // ── Start menu shortcuts ─────────────────────────────────────────────

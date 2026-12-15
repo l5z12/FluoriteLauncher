@@ -446,7 +446,7 @@
   <data name="Settings_StartMenuRefresh.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>刷新开始菜单快捷方式</value></data>
   <data name="Settings_StartMenuRefresh.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>刷新</value></data>
   <data name="Settings_StartMenuAddAll.Content" xml:space="preserve"><value>添加全部实例</value></data>
-  <data name="Settings_StartMenuAddAll.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>为所有尚未创建的可见实例添加开始菜单快捷方式</value></data>
+  <data name="Settings_StartMenuAddAll.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>为所有尚未创建快捷方式的可见实例添加开始菜单快捷方式</value></data>
   <data name="Settings_StartMenuRefreshAll.Content" xml:space="preserve"><value>刷新全部图标</value></data>
   <data name="Settings_StartMenuRefreshAll.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>按当前图标设置重新生成全部快捷方式图标并升级旧链接</value></data>
   <data name="Settings_StartMenuRemoveBroken" xml:space="preserve"><value>移除已失效（{0}）</value></data>

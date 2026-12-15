@@ -531,7 +531,8 @@
                             <TextBox x:Name="InstanceTemplateBox" x:Uid="Settings_ShortcutInstanceTemplateBox"
                                      Text="{x:Bind ViewModel.ShortcutInstanceNameTemplate, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                      PlaceholderText="{}{$display_name}" FontFamily="Cascadia Mono, Consolas"
-                                     IsSpellCheckEnabled="False" MaxLength="120" GotFocus="ShortcutTemplateBox_GotFocus" />
+                                     IsSpellCheckEnabled="False" MaxLength="120"
+                                     GotFocus="ShortcutTemplateBox_GotFocus" LostFocus="ShortcutTemplateBox_LostFocus" />
                             <local:ToolbarPanel Spacing="6" LineSpacing="6">
                                 <Button Content="{}{$display_name}" Tag="instance:{$display_name}" Click="ApplyShortcutPreset_Click" Padding="8,4" FontSize="12" />
                                 <Button Content="Minecraft {$display_name}" Tag="instance:Minecraft {$display_name}" Click="ApplyShortcutPreset_Click" Padding="8,4" FontSize="12" />
@@ -548,7 +549,8 @@
                             <TextBox x:Name="WorldTemplateBox" x:Uid="Settings_ShortcutWorldTemplateBox"
                                      Text="{x:Bind ViewModel.ShortcutWorldNameTemplate, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                      PlaceholderText="{}{$display_name} - {$instance}" FontFamily="Cascadia Mono, Consolas"
-                                     IsSpellCheckEnabled="False" MaxLength="120" GotFocus="ShortcutTemplateBox_GotFocus" />
+                                     IsSpellCheckEnabled="False" MaxLength="120"
+                                     GotFocus="ShortcutTemplateBox_GotFocus" LostFocus="ShortcutTemplateBox_LostFocus" />
                             <local:ToolbarPanel Spacing="6" LineSpacing="6">
                                 <Button Content="{}{$display_name} - {$instance}" Tag="world:{$display_name} - {$instance}" Click="ApplyShortcutPreset_Click" Padding="8,4" FontSize="12" />
                                 <Button Content="{}{$display_name}" Tag="world:{$display_name}" Click="ApplyShortcutPreset_Click" Padding="8,4" FontSize="12" />
@@ -564,7 +566,8 @@
                             <TextBox x:Name="ServerTemplateBox" x:Uid="Settings_ShortcutServerTemplateBox"
                                      Text="{x:Bind ViewModel.ShortcutServerNameTemplate, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                      PlaceholderText="{}{$display_name} - {$instance}" FontFamily="Cascadia Mono, Consolas"
-                                     IsSpellCheckEnabled="False" MaxLength="120" GotFocus="ShortcutTemplateBox_GotFocus" />
+                                     IsSpellCheckEnabled="False" MaxLength="120"
+                                     GotFocus="ShortcutTemplateBox_GotFocus" LostFocus="ShortcutTemplateBox_LostFocus" />
                             <local:ToolbarPanel Spacing="6" LineSpacing="6">
                                 <Button Content="{}{$display_name} - {$instance}" Tag="server:{$display_name} - {$instance}" Click="ApplyShortcutPreset_Click" Padding="8,4" FontSize="12" />
                                 <Button Content="{}{$display_name}" Tag="server:{$display_name}" Click="ApplyShortcutPreset_Click" Padding="8,4" FontSize="12" />
@@ -660,7 +663,7 @@
                                         IsEnabled="{x:Bind CanLaunch}" VerticalAlignment="Center">
                                     <FontIcon Glyph="&#xE768;" FontSize="12" />
                                 </Button>
-                                <Button Tag="{x:Bind}" x:Uid="Settings_StartMenuMore" VerticalAlignment="Center">
+                                <Button Tag="{x:Bind}" x:Uid="Settings_StartMenuMore" IsEnabled="{x:Bind AreActionsEnabled, Mode=OneWay}" VerticalAlignment="Center">
                                     <FontIcon Glyph="&#xE712;" FontSize="12" />
                                     <Button.Flyout>
                                         <MenuFlyout>
@@ -682,7 +685,8 @@
                                         </MenuFlyout>
                                     </Button.Flyout>
                                 </Button>
-                                <Button Tag="{x:Bind}" Click="RemoveStartMenuShortcut_Click" x:Uid="Settings_StartMenuRemove" VerticalAlignment="Center">
+                                <Button Tag="{x:Bind}" Click="RemoveStartMenuShortcut_Click" x:Uid="Settings_StartMenuRemove"
+                                        IsEnabled="{x:Bind AreActionsEnabled, Mode=OneWay}" VerticalAlignment="Center">
                                     <FontIcon Glyph="&#xE711;" FontSize="12" />
                                 </Button>
                             </StackPanel>

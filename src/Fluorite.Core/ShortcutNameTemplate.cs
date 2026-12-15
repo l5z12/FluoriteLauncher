@@ -33,10 +33,14 @@ public sealed record ShortcutNameContext(
         var serverAddress = quickPlay is { Kind: QuickPlayKind.Multiplayer } mpAddr ? mpAddr.Target : null;
         var displayName = worldName ?? serverName ?? instance.Name;
 
+        var version = !string.IsNullOrWhiteSpace(instance.Manifest.MinecraftVersion)
+            ? instance.Manifest.MinecraftVersion
+            : string.IsNullOrWhiteSpace(instance.LaunchVersionId) ? null : instance.LaunchVersionId;
+
         return new ShortcutNameContext(
             DisplayName: displayName,
             InstanceName: instance.Name,
-            MinecraftVersion: instance.Manifest.MinecraftVersion,
+            MinecraftVersion: version,
             Loader: loader,
             LoaderVersion: loaderVersion,
             Group: string.IsNullOrWhiteSpace(instance.Manifest.Group) ? null : instance.Manifest.Group.Trim(),
@@ -103,23 +107,23 @@ public static partial class ShortcutNameTemplate
     /// <summary>Extracts the primary mod loader display name and version from an instance manifest, if any.</summary>
     public static (string? Loader, string? Version) ResolveLoader(InstanceManifest manifest)
     {
-        foreach (var component in manifest.Components)
+        if (ComponentResolver.PrimaryLoader(manifest) is not { } primary)
+            return (null, null);
+
+        var name = primary.Uid switch
         {
-            var name = component.Uid switch
-            {
-                ComponentUids.FabricLoader => "Fabric",
-                ComponentUids.LegacyFabric => "Legacy Fabric",
-                ComponentUids.QuiltLoader => "Quilt",
-                ComponentUids.NeoForge => "NeoForge",
-                ComponentUids.Forge => "Forge",
-                ComponentUids.LiteLoader => "LiteLoader",
-                ComponentUids.OptiFine => "OptiFine",
-                _ => null,
-            };
-            if (name is not null)
-                return (name, string.IsNullOrWhiteSpace(component.Version) ? null : component.Version.Trim());
-        }
-        return (null, null);
+            ComponentUids.FabricLoader => "Fabric",
+            ComponentUids.LegacyFabric => "Legacy Fabric",
+            ComponentUids.QuiltLoader => "Quilt",
+            ComponentUids.NeoForge => "NeoForge",
+            ComponentUids.Forge => "Forge",
+            ComponentUids.LiteLoader => "LiteLoader",
+            ComponentUids.OptiFine => "OptiFine",
+            _ => null,
+        };
+        return name is null
+            ? (null, null)
+            : (name, string.IsNullOrWhiteSpace(primary.Version) ? null : primary.Version.Trim());
     }
 
     private static string ReplaceTokens(string template, ShortcutNameContext context)

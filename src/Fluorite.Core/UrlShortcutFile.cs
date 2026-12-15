@@ -153,16 +153,20 @@ public static class UrlShortcutFile
 
         for (var i = 2; i < 10_000; i++)
         {
-            var suffix = $" ({i})";
-            var maxStem = Math.Max(1, FileNames.DefaultMaxLength - suffix.Length);
-            var trimmedStem = stem.Length > maxStem ? stem[..maxStem].TrimEnd('.', ' ') : stem;
-            if (trimmedStem.Length == 0)
-                trimmedStem = "Shortcut";
-            candidate = Path.Combine(folder, trimmedStem + suffix + Extension);
+            candidate = Path.Combine(folder, AppendSuffix(stem, $" ({i})") + Extension);
             if (!fileExists(candidate))
                 return candidate;
         }
-        return Path.Combine(folder, $"{stem}-{Guid.NewGuid():N}"[..Math.Min(FileNames.DefaultMaxLength, stem.Length + 9)] + Extension);
+        return Path.Combine(folder, AppendSuffix(stem, "-" + Guid.NewGuid().ToString("N")[..8]) + Extension);
+    }
+
+    private static string AppendSuffix(string stem, string suffix)
+    {
+        var maxStem = Math.Max(1, FileNames.DefaultMaxLength - suffix.Length);
+        var trimmedStem = stem.Length > maxStem ? stem[..maxStem].TrimEnd('.', ' ') : stem;
+        if (trimmedStem.Length == 0)
+            trimmedStem = "Shortcut";
+        return trimmedStem + suffix;
     }
 
     /// <summary>
