@@ -16,6 +16,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Serilog;
+using Serilog.Core;
+using Serilog.Events;
 
 namespace Fluorite.App.Services;
 
@@ -26,8 +28,10 @@ public static class AppHost
     {
         var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { ContentRootPath = AppContext.BaseDirectory });
         builder.Logging.ClearProviders();
+        var logLevel = new LoggingLevelSwitch(StartupFlags.Current.Verbose ? LogEventLevel.Debug : LogEventLevel.Information);
+        builder.Services.AddSingleton(logLevel);
         builder.Services.AddSerilog((sp, lc) => lc
-            .MinimumLevel.Is(StartupFlags.Current.Verbose ? Serilog.Events.LogEventLevel.Debug : Serilog.Events.LogEventLevel.Information)
+            .MinimumLevel.ControlledBy(logLevel)
             .WriteTo.File(
                 Path.Combine(AppPaths.LogsDir, Fluorite.Core.Diagnostics.LogRetention.FileTemplate),
                 formatProvider: System.Globalization.CultureInfo.InvariantCulture,
@@ -40,11 +44,37 @@ public static class AppHost
 
         var s = builder.Services;
         s.AddSingleton<SettingsService>();
-        s.AddSingleton(_ => DownloadEngine.CreateDefaultHttpClient());
-        s.AddSingleton(sp => new MirrorTable(sp.GetRequiredService<SettingsService>().Current.DownloadSource));
+        s.AddSingleton(sp =>
+        {
+            var current = sp.GetRequiredService<SettingsService>().Current;
+            return new DownloadEngineOptions
+            {
+                MaxParallelism = current.MaxParallelDownloads,
+                VerifyMode = current.Developer.EffectiveVerifyMode(StartupFlags.Current.Developer),
+                AttemptsPerSource = current.Developer.EffectiveDownloadAttempts(StartupFlags.Current.Developer),
+            };
+        });
+        s.AddSingleton(sp =>
+        {
+            var dev = sp.GetRequiredService<SettingsService>().Current.Developer;
+            var forceDev = StartupFlags.Current.Developer;
+            return DownloadEngine.CreateDefaultHttpClient(
+                dev.EffectiveOverride(dev.HttpUserAgentOverride, forceDev),
+                dev.EffectiveOverride(dev.HttpProxyOverride, forceDev));
+        });
+        s.AddSingleton(sp =>
+        {
+            var current = sp.GetRequiredService<SettingsService>().Current;
+            var dev = current.Developer;
+            var forceDev = StartupFlags.Current.Developer;
+            return new MirrorTable(
+                current.DownloadSource,
+                dev.EffectiveOverride(dev.BmclapiMirrorOverride, forceDev),
+                dev.EffectiveOverride(dev.McimMirrorOverride, forceDev));
+        });
         s.AddSingleton(sp => new DownloadEngine(
             sp.GetRequiredService<HttpClient>(),
-            new DownloadEngineOptions { MaxParallelism = sp.GetRequiredService<SettingsService>().Current.MaxParallelDownloads },
+            sp.GetRequiredService<DownloadEngineOptions>(),
             sp.GetRequiredService<ILogger<DownloadEngine>>()));
         s.AddSingleton(_ => new GameDirectories(AppPaths.DataRoot));
         s.AddSingleton(sp => new FluoriteLayout(AppPaths.DataRoot));
@@ -59,8 +89,11 @@ public static class AppHost
         s.AddSingleton(sp =>
         {
             List<Fluorite.Modding.Platforms.IContentPlatform> platforms = [sp.GetRequiredService<Fluorite.Modding.Platforms.Modrinth.ModrinthClient>()];
+            var dev = sp.GetRequiredService<SettingsService>().Current.Developer;
+            var curseForgeKey = dev.EffectiveOverride(dev.CurseForgeApiKeyOverride, StartupFlags.Current.Developer)
+                ?? Fluorite.Modding.Platforms.CurseForge.CurseForgeApiKey.Resolve(BuildMetadata("FluoriteCurseForgeApiKey"));
             // Builds without a CurseForge key (see CurseForgeApiKey) run with Modrinth only.
-            if (Fluorite.Modding.Platforms.CurseForge.CurseForgeApiKey.Resolve(BuildMetadata("FluoriteCurseForgeApiKey")) is { } curseForgeKey)
+            if (curseForgeKey is { Length: > 0 })
                 platforms.Add(new Fluorite.Modding.Platforms.CurseForge.CurseForgeClient(sp.GetRequiredService<HttpClient>(), sp.GetRequiredService<MirrorTable>(), curseForgeKey));
             return new Fluorite.Modding.Content.ContentService(platforms, sp.GetRequiredService<DownloadEngine>(), sp.GetRequiredService<MirrorTable>());
         });
@@ -74,7 +107,17 @@ public static class AppHost
 
         s.AddSingleton<ISecretProtector, DpapiSecretProtector>();
         s.AddSingleton(sp => new AccountStore(Path.Combine(AppPaths.DataRoot, "accounts.dat"), sp.GetRequiredService<ISecretProtector>()));
-        s.AddSingleton(new MicrosoftAuthOptions());
+        s.AddSingleton(sp =>
+        {
+            var dev = sp.GetRequiredService<SettingsService>().Current.Developer;
+            var forceDev = StartupFlags.Current.Developer;
+            return new MicrosoftAuthOptions
+            {
+                ClientId = dev.EffectiveOverride(dev.MicrosoftClientIdOverride, forceDev) ?? MicrosoftAuthOptions.FluoriteClientId,
+                Authority = Core.Settings.DeveloperSettings.NormalizeHttpUrl(dev.EffectiveOverride(dev.MicrosoftAuthorityOverride, forceDev))
+                    ?? "https://login.microsoftonline.com/consumers/oauth2/v2.0",
+            };
+        });
         s.AddSingleton<MicrosoftOAuthClient>();
         s.AddSingleton<MinecraftAuthChain>();
         s.AddSingleton<Fluorite.Auth.Yggdrasil.YggdrasilClient>();
@@ -104,8 +147,9 @@ public static class AppHost
             Path.Combine(AppPaths.DataRoot, "skins"), Path.Combine(AppPaths.DataRoot, "cache", "skins")));
 
         s.AddSingleton(sp => new Fluorite.Core.Sessions.SessionStore(Path.Combine(AppPaths.DataRoot, "sessions")));
-        s.AddSingleton<GameRunner>();
         s.AddSingleton(sp => new Fluorite.Core.Diagnostics.MclogsClient(sp.GetRequiredService<HttpClient>()));
+        s.AddSingleton<DeveloperService>();
+        s.AddSingleton<GameRunner>();
         s.AddSingleton<DiagnosticsService>();
         s.AddSingleton<DiscordService>();
         s.AddSingleton<NotificationService>();
@@ -122,6 +166,7 @@ public static class AppHost
         s.AddSingleton<LibraryViewModel>();
         s.AddSingleton<AccountsViewModel>();
         s.AddSingleton<SettingsViewModel>();
+        s.AddSingleton<DeveloperOptionsViewModel>();
         s.AddTransient<InstanceViewModel>();
         s.AddTransient<LoaderPickerViewModel>();
         s.AddTransient<BrowseViewModel>();

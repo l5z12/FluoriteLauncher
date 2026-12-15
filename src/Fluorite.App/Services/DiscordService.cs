@@ -21,7 +21,8 @@ public sealed class DiscordService : IDisposable
         _runner = runner;
         _settings = settings;
         _loaders = loaders;
-        if (ApplicationId() is { } id)
+        ActiveApplicationId = ResolveApplicationId(settings.Current.Developer);
+        if (ActiveApplicationId is { } id)
             _presence = new DiscordPresence(id);
         runner.GameStarted += (_, _) => Update();
         runner.GameEnded += (_, _) => Update();
@@ -31,12 +32,19 @@ public sealed class DiscordService : IDisposable
     /// <summary>Whether this build can show Rich Presence at all (the setting is hidden otherwise).</summary>
     public bool IsAvailable => _presence is not null;
 
-    private static string? ApplicationId()
+    /// <summary>The resolved Discord application ID in use for this session, or null when unconfigured.</summary>
+    public string? ActiveApplicationId { get; }
+
+    private static string? ResolveApplicationId(Core.Settings.DeveloperSettings dev)
     {
+        var devOverride = Core.Settings.DeveloperSettings.NormalizeDiscordAppId(
+            dev.EffectiveOverride(dev.DiscordAppIdOverride, StartupFlags.Current.Developer));
+        if (devOverride is not null)
+            return devOverride;
         var id = Environment.GetEnvironmentVariable("FLUORITE_DISCORD_APP_ID") is { Length: > 0 } env
             ? env
             : typeof(DiscordService).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == "FluoriteDiscordAppId")?.Value;
-        return id is { Length: > 0 } && id.All(char.IsAsciiDigit) ? id : null;
+        return Core.Settings.DeveloperSettings.NormalizeDiscordAppId(id);
     }
 
     /// <summary>Shows the most recently started running game, or clears the activity.</summary>

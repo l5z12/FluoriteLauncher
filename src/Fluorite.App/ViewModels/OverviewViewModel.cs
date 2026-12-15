@@ -39,7 +39,7 @@ public sealed partial class OverviewTile(string tab, string glyph, string title)
 /// An instance at a glance, the page's first tab: how much it's been played, its sessions, what's in it, the worlds
 /// and screenshots it was last played with, notes, and where it lives.
 /// </summary>
-public sealed partial class OverviewViewModel(GameRunner runner, InstanceRegistry layout, QuickPlaySupport quickPlay, UpdateBadgeService badges)
+public sealed partial class OverviewViewModel(GameRunner runner, InstanceRegistry layout, QuickPlaySupport quickPlay, UpdateBadgeService badges, DeveloperService developer)
     : ObservableObject
 {
     private const int RecentWorldCount = 3;
@@ -179,15 +179,23 @@ public sealed partial class OverviewViewModel(GameRunner runner, InstanceRegistr
 
     // ── Where it lives ───────────────────────────────────────────────────
     public string Folder => Instance?.GameDirectory ?? "";
+    public bool ShowInternalIds => developer.ShowInternalIds;
 
     [ObservableProperty] public partial string FolderSize { get; set; } = "";
     [ObservableProperty] public partial string Created { get; set; } = "";
     [ObservableProperty] public partial string? CreatedTip { get; set; }
+    [ObservableProperty] public partial string InternalIdInfo { get; set; } = "";
 
     public async Task InitializeAsync(GameInstance instance)
     {
         Instance = instance;
         OnPropertyChanged(nameof(Folder));
+        OnPropertyChanged(nameof(ShowInternalIds));
+        var profileId = ComponentResolver.PrimaryLoader(instance.Manifest)?.ProfileId;
+        var root = instance.RootId ?? "native";
+        InternalIdInfo = profileId is not null
+            ? $"id={instance.Id}, root={root}, profile={profileId}"
+            : $"id={instance.Id}, root={root}";
         _loadingNotes = true;
         Notes = instance.Manifest.Notes ?? "";
         _loadingNotes = false;

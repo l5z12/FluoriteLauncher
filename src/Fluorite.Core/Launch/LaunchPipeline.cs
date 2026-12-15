@@ -237,8 +237,8 @@ public sealed class LaunchPipeline(
             ClasspathStrategy.DeleteArgFile(unused);
             throw;
         }
-        // The argfile holds the account's token; once the game is over nothing needs it.
-        if (prepared.ArgumentFile is { } argFile)
+        // The argfile holds the account's token; once the game is over nothing needs it (unless kept by developer options).
+        if (prepared.ArgumentFile is { } argFile && !options.KeepArgFile)
             _ = process.Exited.ContinueWith(_ => ClasspathStrategy.DeleteArgFile(argFile), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
         progress?.Report(new(LaunchStage.Running, process.Id.ToString(CultureInfo.InvariantCulture)));
         return new LaunchedGame(prepared, process);
@@ -307,6 +307,8 @@ public sealed class LaunchPipeline(
 
         // Garbage collector tuning comes first, so the user's own arguments can override any part of it.
         args.AddRange(JvmPresets.For(o.JvmPreset, runtime.Major, runtime.Arch == CpuArch.X86, o.ExtraJvmArguments));
+        if (o.Jdwp is { } jdwp)
+            args.Add(Settings.DeveloperSettings.BuildJdwpArgument(jdwp.Port, jdwp.Suspend, runtime.Major));
         args.AddRange(o.Session.ExtraJvmArguments);
         args.AddRange(o.ExtraJvmArguments);
         return args;

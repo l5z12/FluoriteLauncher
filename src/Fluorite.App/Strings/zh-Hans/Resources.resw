@@ -1650,4 +1650,209 @@
   <data name="Instance_LogSearchCount" xml:space="preserve"><value>{0} / {1}</value></data>
   <data name="Instance_LogSearchCountCapped" xml:space="preserve"><value>{0} / {1}+</value></data>
   <data name="Instance_LogSearchNoResults" xml:space="preserve"><value>无结果</value></data>
+  <!-- Developer options -->
+  <data name="Flags_Dev" xml:space="preserve"><value>为本次运行启用开发者选项，不修改已保存的设置。</value></data>
+  <data name="Settings_AboutBuild.Header" xml:space="preserve"><value>构建信息</value></data>
+  <data name="Settings_AboutBuild.Description" xml:space="preserve"><value>版本、架构、构建配置与打包方式</value></data>
+  <data name="Settings_DeveloperOptions.Header" xml:space="preserve"><value>开发者选项</value></data>
+  <data name="Settings_DeveloperOptions.Description" xml:space="preserve"><value>JVM 调试、启动命令检查、WinUI 渲染工具、缓存与诊断</value></data>
+  <data name="Dev_OpenOptionsButton.Content" xml:space="preserve"><value>打开</value></data>
+  <data name="Dev_AlreadyDeveloper" xml:space="preserve"><value>无需操作，你已经是开发者了。</value></data>
+  <data name="Dev_NowDeveloper" xml:space="preserve"><value>你现在已是开发者！开发者选项已在下方解锁。</value></data>
+  <data name="Dev_UnlockOneStep" xml:space="preserve"><value>只需再点击 1 次即可进入开发者模式。</value></data>
+  <data name="Dev_UnlockSteps" xml:space="preserve"><value>只需再点击 {0} 次即可进入开发者模式。</value></data>
+  <data name="Dev_TitleBadgeButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>开发者选项已启用 — 点击打开</value></data>
+  <data name="Dev_TitleBadgeButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>开发者选项</value></data>
+  <data name="Dev_Title.Text" xml:space="preserve"><value>开发者选项</value></data>
+  <data name="Dev_ActiveOverridesNone" xml:space="preserve"><value>无生效覆盖项</value></data>
+  <data name="Dev_ActiveOverridesCount" xml:space="preserve"><value>{0} 项生效覆盖</value></data>
+  <data name="Dev_MasterToggle.Header" xml:space="preserve"><value>使用开发者选项</value></data>
+  <data name="Dev_MasterToggle.Description" xml:space="preserve"><value>关闭后将停用所有开发者覆盖项并隐藏开发者选项</value></data>
+  <data name="Dev_WillHideBar.Title" xml:space="preserve"><value>开发者选项已关闭</value></data>
+  <data name="Dev_WillHideBar.Message" xml:space="preserve"><value>所有开发者覆盖项已暂停。离开此页面后将隐藏开发者选项，可在“设置 › 关于”中连续点击版本号 7 次重新开启。</value></data>
+  <data name="Dev_ForcedByFlagBar.Title" xml:space="preserve"><value>由 --dev 强制启用</value></data>
+  <data name="Dev_ForcedByFlagBar.Message" xml:space="preserve"><value>当前进程通过 --dev 或 FLUORITE_DEV=1 启动，本次会话内开发者选项将保持启用。</value></data>
+  <data name="Dev_GroupDebugging.Text" xml:space="preserve"><value>调试与日志</value></data>
+  <data name="Dev_VerboseLogging.Header" xml:space="preserve"><value>详细启动器日志</value></data>
+  <data name="Dev_VerboseLogging.Description" xml:space="preserve"><value>立即向 logs\launcher-*.log 写入 Debug 级别日志，无需重启</value></data>
+  <data name="Dev_TraceExceptions.Header" xml:space="preserve"><value>追踪首次机会异常</value></data>
+  <data name="Dev_TraceExceptions.Description" xml:space="preserve"><value>将所有抛出的异常（包括已捕获的）写入 logs\exceptions.log</value></data>
+  <data name="Dev_ShowBadge.Header" xml:space="preserve"><value>在标题栏显示 DEV 徽章</value></data>
+  <data name="Dev_ShowBadge.Description" xml:space="preserve"><value>启用开发者选项时在窗口标题栏显示快捷 DEV 徽章</value></data>
+  <data name="Dev_LogViewer.Header" xml:space="preserve"><value>启动器日志查看器</value></data>
+  <data name="Dev_LogViewer.Description" xml:space="preserve"><value>查看当前启动器日志及首次机会异常日志的末尾内容</value></data>
+  <data name="Dev_StartupFlags.Header" xml:space="preserve"><value>启动参数与环境变量</value></data>
+  <data name="Dev_StartupFlags.Description" xml:space="preserve"><value>查看所有受支持的命令行参数与环境变量</value></data>
+  <data name="Dev_GroupLaunch.Text" xml:space="preserve"><value>游戏启动与 JVM</value></data>
+  <data name="Dev_Jdwp.Header" xml:space="preserve"><value>Java 远程调试 (JDWP)</value></data>
+  <data name="Dev_Jdwp.Description" xml:space="preserve"><value>为每次启动的 Minecraft JVM 自动附加 JDWP 套接字调试代理</value></data>
+  <data name="Dev_JdwpPort.Header" xml:space="preserve"><value>调试端口</value></data>
+  <data name="Dev_JdwpPort.Description" xml:space="preserve"><value>供 IntelliJ IDEA、Eclipse 或 VS Code 附加的 TCP 端口 (1024–65535)</value></data>
+  <data name="Dev_JdwpSuspend.Header" xml:space="preserve"><value>启动时挂起 JVM</value></data>
+  <data name="Dev_JdwpSuspend.Description" xml:space="preserve"><value>在启动 Minecraft 前等待调试器附加 (suspend=y)</value></data>
+  <data name="Dev_JdwpPreview.Header" xml:space="preserve"><value>生成的 JVM 参数 (Java 9+)</value></data>
+  <data name="Dev_LogLaunchCommand.Header" xml:space="preserve"><value>在会话日志中输出启动命令</value></data>
+  <data name="Dev_LogLaunchCommand.Description" xml:space="preserve"><value>在每个游戏会话日志开头打印脱敏后的启动命令、Java 运行时与工作目录</value></data>
+  <data name="Dev_ArgFileMode.Header" xml:space="preserve"><value>Java @argfile 模式</value></data>
+  <data name="Dev_ArgFileMode.Description" xml:space="preserve"><value>控制何时通过 @argfile (Java 9+) 或 pathing jar (Java 8) 传递启动参数</value></data>
+  <data name="Dev_ArgFileDefault.Content" xml:space="preserve"><value>自动（超过 30,000 字符）</value></data>
+  <data name="Dev_ArgFileAlways.Content" xml:space="preserve"><value>始终使用 @argfile</value></data>
+  <data name="Dev_ArgFileNever.Content" xml:space="preserve"><value>从不使用（内联参数）</value></data>
+  <data name="Dev_KeepArgFile.Header" xml:space="preserve"><value>游戏退出后保留 @argfile</value></data>
+  <data name="Dev_KeepArgFile.Description" xml:space="preserve"><value>在 .fluorite\ 中保留生成的 @argfile 以便排查（警告：包含会话令牌）</value></data>
+  <data name="Dev_ForceDemoMode.Header" xml:space="preserve"><value>强制启用 Minecraft 试玩模式</value></data>
+  <data name="Dev_ForceDemoMode.Description" xml:space="preserve"><value>向启动的 Minecraft 会话传递 --demo 参数</value></data>
+  <data name="Dev_VersionTypeOverride.Header" xml:space="preserve"><value>覆盖版本类型 (${version_type})</value></data>
+  <data name="Dev_VersionTypeOverride.Description" xml:space="preserve"><value>替换 Minecraft 标题界面左下角显示的版本标签</value></data>
+  <data name="Dev_VersionTypeBox.PlaceholderText" xml:space="preserve"><value>默认 (release / snapshot)</value></data>
+  <data name="Dev_GlobalWrapper.Header" xml:space="preserve"><value>全局包装命令</value></data>
+  <data name="Dev_GlobalWrapper.Description" xml:space="preserve"><value>当实例未单独配置时，在每次启动的 Java 命令前附加的包装命令</value></data>
+  <data name="Dev_GlobalWrapperBox.PlaceholderText" xml:space="preserve"><value>例如 renderdoccmd capture</value></data>
+  <data name="Dev_GroupNetworking.Text" xml:space="preserve"><value>网络与下载</value></data>
+  <data name="Dev_FullHashVerify.Header" xml:space="preserve"><value>启动时完整 SHA-1 校验</value></data>
+  <data name="Dev_FullHashVerify.Description" xml:space="preserve"><value>启动前重新计算所有依赖库、资源和客户端 JAR 的 SHA-1，而非仅检查大小</value></data>
+  <data name="Dev_DownloadRetries.Header" xml:space="preserve"><value>单源下载重试次数</value></data>
+  <data name="Dev_DownloadRetries.Description" xml:space="preserve"><value>回退到下一个下载源前在当前镜像上的重试次数 (1–10)</value></data>
+  <data name="Dev_Integrations.Header" xml:space="preserve"><value>当前端点与集成状态</value></data>
+  <data name="Dev_Integrations.Description" xml:space="preserve"><value>查看下载镜像路由、内容平台、Discord RPC 与 WAM 代理状态</value></data>
+  <data name="Dev_IntegrationsMirror.Header" xml:space="preserve"><value>下载镜像路由</value></data>
+  <data name="Dev_IntegrationsPlatforms.Header" xml:space="preserve"><value>内容平台</value></data>
+  <data name="Dev_IntegrationsDiscord.Header" xml:space="preserve"><value>Discord Rich Presence</value></data>
+  <data name="Dev_IntegrationsBroker.Header" xml:space="preserve"><value>Windows 账户管理器 (WAM)</value></data>
+  <data name="Dev_StatusEnabled" xml:space="preserve"><value>可用（已开启）</value></data>
+  <data name="Dev_StatusAvailableOff" xml:space="preserve"><value>可用（在设置中关闭）</value></data>
+  <data name="Dev_StatusAvailable" xml:space="preserve"><value>可用</value></data>
+  <data name="Dev_StatusUnavailable" xml:space="preserve"><value>不可用</value></data>
+  <data name="Dev_GroupUi.Text" xml:space="preserve"><value>界面、渲染与布局</value></data>
+  <data name="Dev_PerfHud.Header" xml:space="preserve"><value>标题栏性能 HUD</value></data>
+  <data name="Dev_PerfHud.Description" xml:space="preserve"><value>实时显示当前页面、托管堆、工作集内存及 GC 回收次数</value></data>
+  <data name="Dev_WinUiFps.Header" xml:space="preserve"><value>WinUI 帧率计数器</value></data>
+  <data name="Dev_WinUiFps.Description" xml:space="preserve"><value>显示 WinUI 内置的 GPU/CPU 合成器帧率叠加层</value></data>
+  <data name="Dev_WinUiTextPerf.Header" xml:space="preserve"><value>文本快速路径可视化</value></data>
+  <data name="Dev_WinUiTextPerf.Description" xml:space="preserve"><value>高亮显示通过 WinUI 优化文本快速路径渲染的文本元素</value></data>
+  <data name="Dev_WinUiFailFast.Header" xml:space="preserve"><value>XAML 错误时立即中止</value></data>
+  <data name="Dev_WinUiFailFast.Description" xml:space="preserve"><value>遇到 XAML / WinRT 框架错误时立即触发快速失败而非继续运行</value></data>
+  <data name="Dev_PretendArm64.Header" xml:space="preserve"><value>模拟 ARM64 电脑</value></data>
+  <data name="Dev_PretendArm64.Description" xml:space="preserve"><value>在非 ARM64 设备上显示 Windows on ARM 实例界面（等同于 --pretend-arm64）</value></data>
+  <data name="Dev_ShowInternalIds.Header" xml:space="preserve"><value>显示内部 ID 与元数据</value></data>
+  <data name="Dev_ShowInternalIds.Description" xml:space="preserve"><value>在实例和会话界面中显示实例 ID、根目录 ID、配置 ID、会话 ID 与进程 PID</value></data>
+  <data name="Dev_AdvancedInstanceSettings.Header" xml:space="preserve"><value>高级实例启动配置</value></data>
+  <data name="Dev_AdvancedInstanceSettings.Description" xml:space="preserve"><value>显示最小内存、全屏覆盖、游戏参数、包装命令、环境变量与启动命令预览</value></data>
+  <data name="Dev_GroupStorage.Text" xml:space="preserve"><value>内存、存储与缓存</value></data>
+  <data name="Dev_MemoryInspector.Header" xml:space="preserve"><value>内存与垃圾回收器</value></data>
+  <data name="Dev_MemorySummary" xml:space="preserve"><value>托管堆 {0:0.0} MB，工作集 {1:0.0} MB</value></data>
+  <data name="Dev_MemoryProcess.Header" xml:space="preserve"><value>进程</value></data>
+  <data name="Dev_MemoryProcess.Description" xml:space="preserve"><value>进程 ID、系统线程、打开句柄数与运行时间</value></data>
+  <data name="Dev_MemoryProcessInfo" xml:space="preserve"><value>PID {0}，{1} 线程，{2} 句柄，已运行 {3}</value></data>
+  <data name="Dev_MemoryBreakdown.Header" xml:space="preserve"><value>内存明细</value></data>
+  <data name="Dev_MemoryBreakdown.Description" xml:space="preserve"><value>.NET 托管堆、私有字节、工作集与峰值工作集</value></data>
+  <data name="Dev_MemoryBreakdownInfo" xml:space="preserve"><value>堆 {0:0.0} MB，私有 {1:0.0} MB，工作集 {2:0.0} MB（峰值 {3:0.0} MB）</value></data>
+  <data name="Dev_MemoryGc.Header" xml:space="preserve"><value>GC 回收次数</value></data>
+  <data name="Dev_MemoryGc.Description" xml:space="preserve"><value>Gen 0 / Gen 1 / Gen 2 回收计数与 GC 模式</value></data>
+  <data name="Dev_MemoryGcInfo" xml:space="preserve"><value>Gen 0: {0}，Gen 1: {1}，Gen 2: {2} — {3}</value></data>
+  <data name="Dev_MemoryLastTrim.Header" xml:space="preserve"><value>上次整理</value></data>
+  <data name="Dev_MemoryTrimmed" xml:space="preserve"><value>整理完成：释放 {0:0.0} MB 托管堆，{1:0.0} MB 工作集。</value></data>
+  <data name="Dev_Refresh.Content" xml:space="preserve"><value>刷新</value></data>
+  <data name="Dev_TrimMemory.Content" xml:space="preserve"><value>立即整理内存</value></data>
+  <data name="Dev_Caches.Header" xml:space="preserve"><value>启动器缓存</value></data>
+  <data name="Dev_ClearCaches.Content" xml:space="preserve"><value>全部清理</value></data>
+  <data name="Dev_CacheNews.Header" xml:space="preserve"><value>新闻与更新日志缓存</value></data>
+  <data name="Dev_CacheNews.Description" xml:space="preserve"><value>cache\news</value></data>
+  <data name="Dev_CacheSkins.Header" xml:space="preserve"><value>皮肤缓存</value></data>
+  <data name="Dev_CacheSkins.Description" xml:space="preserve"><value>cache\skins</value></data>
+  <data name="Dev_CacheManifest.Header" xml:space="preserve"><value>版本清单缓存</value></data>
+  <data name="Dev_CacheManifest.Description" xml:space="preserve"><value>versions\version_manifest_v2.json</value></data>
+  <data name="Dev_CacheWebView2.Header" xml:space="preserve"><value>WebView2 浏览器缓存</value></data>
+  <data name="Dev_CacheWebView2.Description" xml:space="preserve"><value>cache\webview2</value></data>
+  <data name="Dev_CacheCleared" xml:space="preserve"><value>已删除 {0} 个文件</value></data>
+  <data name="Dev_QuickPaths.Header" xml:space="preserve"><value>内部路径与文件</value></data>
+  <data name="Dev_QuickPaths.Description" xml:space="preserve"><value>快速打开 settings.json 或启动器内部数据目录</value></data>
+  <data name="Dev_OpenSettingsJson.Content" xml:space="preserve"><value>settings.json</value></data>
+  <data name="Dev_OpenDataFolder.Content" xml:space="preserve"><value>数据根目录</value></data>
+  <data name="Dev_OpenLogs.Content" xml:space="preserve"><value>日志</value></data>
+  <data name="Dev_OpenSessions.Content" xml:space="preserve"><value>会话</value></data>
+  <data name="Dev_OpenRuntimes.Content" xml:space="preserve"><value>Java 运行时</value></data>
+  <data name="Dev_OpenVersions.Content" xml:space="preserve"><value>版本</value></data>
+  <data name="Dev_GroupTesting.Text" xml:space="preserve"><value>测试与诊断</value></data>
+  <data name="Dev_CrashAnalyzerTest.Header" xml:space="preserve"><value>测试崩溃分析器</value></data>
+  <data name="Dev_CrashAnalyzerTest.Description" xml:space="preserve"><value>对任意日志文件或粘贴的文本运行 Fluorite 崩溃分析器以检查匹配结果</value></data>
+  <data name="Dev_CopyEnvReport.Header" xml:space="preserve"><value>复制环境与运行时报告</value></data>
+  <data name="Dev_CopyEnvReport.Description" xml:space="preserve"><value>将系统、构建、集成状态、Java 与开发者配置详情复制到剪贴板（未脱敏：包含含 Windows 用户名的本地路径及其他个人/系统信息，分享前请先检查）</value></data>
+  <data name="Dev_TestNotification.Header" xml:space="preserve"><value>发送测试通知</value></data>
+  <data name="Dev_SendButton.Content" xml:space="preserve"><value>发送</value></data>
+  <data name="Dev_TestNotificationSent" xml:space="preserve"><value>已向 Windows 发送测试通知。</value></data>
+  <data name="Dev_TestNotificationUnavailable" xml:space="preserve"><value>当前会话未注册 Windows 通知服务。</value></data>
+  <data name="Dev_TestNotificationToastTitle" xml:space="preserve"><value>Fluorite 开发者测试</value></data>
+  <data name="Dev_TestNotificationToastBody" xml:space="preserve"><value>Windows 应用通知工作正常。</value></data>
+  <data name="Dev_ShowWelcome.Header" xml:space="preserve"><value>显示欢迎界面</value></data>
+  <data name="Dev_ShowWelcome.Description" xml:space="preserve"><value>预览首次运行欢迎弹窗，不会重置你的数据</value></data>
+  <data name="Dev_OpenButton.Content" xml:space="preserve"><value>打开</value></data>
+  <data name="Dev_LaunchFresh.Header" xml:space="preserve"><value>启动全新隔离窗口</value></data>
+  <data name="Dev_LaunchFresh.Description" xml:space="preserve"><value>使用 --fresh 启动独立的临时空数据目录进程</value></data>
+  <data name="Dev_LaunchButton.Content" xml:space="preserve"><value>启动</value></data>
+  <data name="Dev_ResetAll.Header" xml:space="preserve"><value>重置开发者选项</value></data>
+  <data name="Dev_ResetAll.Description" xml:space="preserve"><value>将此页面上的所有开发者设置恢复为默认值</value></data>
+  <data name="Dev_ResetButton.Content" xml:space="preserve"><value>重置</value></data>
+  <data name="Dev_ResetDone" xml:space="preserve"><value>已将开发者选项重置为默认值。</value></data>
+  <data name="Dev_LogViewerTitle" xml:space="preserve"><value>启动器日志查看器</value></data>
+  <data name="Dev_LogViewerLauncher" xml:space="preserve"><value>启动器日志（最新）</value></data>
+  <data name="Dev_LogViewerExceptions" xml:space="preserve"><value>首次机会异常 (exceptions.log)</value></data>
+  <data name="Dev_LogViewerNone" xml:space="preserve"><value>未找到日志文件</value></data>
+  <data name="Dev_LogViewerEmpty" xml:space="preserve"><value>（日志文件为空或尚未创建。）</value></data>
+  <data name="Dev_CopyAll" xml:space="preserve"><value>复制</value></data>
+  <data name="Dev_OpenFile" xml:space="preserve"><value>打开文件</value></data>
+  <data name="Dev_ClearExceptions" xml:space="preserve"><value>清空</value></data>
+  <data name="Dev_CrashAnalyzerTitle" xml:space="preserve"><value>崩溃分析器沙盒</value></data>
+  <data name="Dev_CrashTestPlaceholder" xml:space="preserve"><value>在此粘贴 Minecraft 日志或崩溃报告，或加载本地文件…</value></data>
+  <data name="Dev_CrashTestLoadFile" xml:space="preserve"><value>加载文件…</value></data>
+  <data name="Dev_CrashTestRun" xml:space="preserve"><value>分析</value></data>
+  <data name="Dev_CrashTestNoInput" xml:space="preserve"><value>请先粘贴或加载日志。</value></data>
+  <data name="Dev_CrashTestNoFindings" xml:space="preserve"><value>未匹配到已知崩溃模式。</value></data>
+  <data name="Instance_DevSection.Text" xml:space="preserve"><value>开发者覆盖项</value></data>
+  <data name="Instance_MinMemory.Header" xml:space="preserve"><value>最小内存 (MB)</value></data>
+  <data name="Instance_MinMemory.PlaceholderText" xml:space="preserve"><value>继承全局设置</value></data>
+  <data name="Instance_Fullscreen.Header" xml:space="preserve"><value>全屏模式</value></data>
+  <data name="Instance_FullscreenGlobal.Content" xml:space="preserve"><value>继承全局设置</value></data>
+  <data name="Instance_FullscreenOff.Content" xml:space="preserve"><value>窗口化</value></data>
+  <data name="Instance_FullscreenOn.Content" xml:space="preserve"><value>全屏</value></data>
+  <data name="Instance_GameArgs.Header" xml:space="preserve"><value>附加游戏参数</value></data>
+  <data name="Instance_GameArgs.PlaceholderText" xml:space="preserve"><value>追加在 Minecraft 默认参数之后</value></data>
+  <data name="Instance_WrapperCommand.Header" xml:space="preserve"><value>包装命令</value></data>
+  <data name="Instance_WrapperCommand.PlaceholderText" xml:space="preserve"><value>覆盖全局包装命令</value></data>
+  <data name="Instance_EnvironmentVars.Header" xml:space="preserve"><value>环境变量</value></data>
+  <data name="Instance_EnvironmentVars.PlaceholderText" xml:space="preserve"><value>KEY=VALUE（每行一项，# 开头为注释）</value></data>
+  <data name="Instance_PreviewLaunch.Content" xml:space="preserve"><value>预览启动命令</value></data>
+  <data name="Dev_DryRunTitle" xml:space="preserve"><value>启动命令预览（试运行）</value></data>
+  <data name="Dev_DryRunPreparing" xml:space="preserve"><value>正在解析版本、Java 与类路径…</value></data>
+  <data name="Dev_CopyCommand" xml:space="preserve"><value>复制命令</value></data>
+  <data name="Overview_InternalIds.Text" xml:space="preserve"><value>内部 ID</value></data>
+  <data name="Dev_SessionCommand.Text" xml:space="preserve"><value>命令</value></data>
+  <data name="Dev_SessionCommandA11y.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>查看启动命令</value></data>
+  <data name="Dev_SessionCommandA11y.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>查看启动命令</value></data>
+  <data name="Dev_SessionCommandTitle" xml:space="preserve"><value>会话启动命令</value></data>
+  <data name="Dev_GroupAdvancedConfig.Text" xml:space="preserve"><value>高级配置（Client ID、API 密钥与端点）</value></data>
+  <data name="Dev_MsClientId.Header" xml:space="preserve"><value>Microsoft Azure Client ID</value></data>
+  <data name="Dev_MsClientId.Description" xml:space="preserve"><value>用于 Minecraft 登录的自定义 Azure 应用客户端 ID（留空使用 Fluorite 内置 ID；WAM 需重启生效）</value></data>
+  <data name="Dev_MsAuthority.Header" xml:space="preserve"><value>Microsoft OAuth 授权地址</value></data>
+  <data name="Dev_MsAuthority.Description" xml:space="preserve"><value>设备码、浏览器与令牌刷新使用的 OAuth 2.0 基础 URL（留空使用 Microsoft consumers）</value></data>
+  <data name="Dev_CurseForgeKey.Header" xml:space="preserve"><value>CurseForge API 密钥</value></data>
+  <data name="Dev_CurseForgeKey.Description" xml:space="preserve"><value>覆盖 FLUORITE_CURSEFORGE_API_KEY 与构建时密钥（仅发送至 api.curseforge.com；需重启生效）</value></data>
+  <data name="Dev_CurseForgeKeyBox.PlaceholderText" xml:space="preserve"><value>内置 / 环境变量</value></data>
+  <data name="Dev_ClearButton.Content" xml:space="preserve"><value>清除</value></data>
+  <data name="Dev_DiscordAppId.Header" xml:space="preserve"><value>Discord 应用 ID</value></data>
+  <data name="Dev_DiscordAppId.Description" xml:space="preserve"><value>覆盖 Rich Presence 使用的 FLUORITE_DISCORD_APP_ID 与构建时 ID（需重启生效）</value></data>
+  <data name="Dev_DiscordAppIdBox.PlaceholderText" xml:space="preserve"><value>内置 / 环境变量（纯数字 ID）</value></data>
+  <data name="Dev_MclogsEndpoint.Header" xml:space="preserve"><value>mclo.gs 上传端点</value></data>
+  <data name="Dev_MclogsEndpoint.Description" xml:space="preserve"><value>上传会话日志时使用的自定义 API 地址（立即生效）</value></data>
+  <data name="Dev_BmclapiMirror.Header" xml:space="preserve"><value>BMCLAPI 镜像基础 URL</value></data>
+  <data name="Dev_BmclapiMirror.Description" xml:space="preserve"><value>替换 Mojang、Maven、Fabric 与 Forge 镜像的自定义 BMCLAPI 基础地址（需重启生效）</value></data>
+  <data name="Dev_McimMirror.Header" xml:space="preserve"><value>MCIM 内容镜像基础 URL</value></data>
+  <data name="Dev_McimMirror.Description" xml:space="preserve"><value>替换 Modrinth 与 CurseForge 镜像流量的自定义 MCIM 基础地址（需重启生效）</value></data>
+  <data name="Dev_HttpUserAgent.Header" xml:space="preserve"><value>HTTP User-Agent</value></data>
+  <data name="Dev_HttpUserAgent.Description" xml:space="preserve"><value>启动器发起 HTTP 请求时发送的自定义 User-Agent 头（需重启生效）</value></data>
+  <data name="Dev_HttpProxy.Header" xml:space="preserve"><value>HTTP 代理</value></data>
+  <data name="Dev_HttpProxy.Description" xml:space="preserve"><value>将启动器 HTTP 流量路由至 Fiddler 或 mitmproxy 等代理（留空使用 Windows 系统代理；需重启生效）</value></data>
+  <data name="Dev_HttpProxyBox.PlaceholderText" xml:space="preserve"><value>系统代理（例如 http://127.0.0.1:8888）</value></data>
+  <data name="Dev_InvalidUrl.Text" xml:space="preserve"><value>请输入有效的 http:// 或 https:// 地址（有效前将被忽略）。</value></data>
+  <data name="Dev_InvalidDigits.Text" xml:space="preserve"><value>请输入纯数字的 Discord 应用 ID。</value></data>
 </root>

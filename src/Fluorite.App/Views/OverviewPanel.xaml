@@ -236,6 +236,7 @@
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
                         <TextBlock x:Uid="Overview_Folder" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
                         <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.Folder, Mode=OneWay}" FontFamily="Cascadia Mono, Consolas" FontSize="13" VerticalAlignment="Center"
@@ -253,6 +254,11 @@
                         <TextBlock Grid.Row="2" x:Uid="Overview_Created" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         <TextBlock Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Text="{x:Bind ViewModel.Created, Mode=OneWay}" HorizontalAlignment="Left"
                                    ToolTipService.ToolTip="{x:Bind ViewModel.CreatedTip, Mode=OneWay}" />
+                        <TextBlock Grid.Row="3" x:Uid="Overview_InternalIds" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   Visibility="{x:Bind local:Bind.Visible(ViewModel.ShowInternalIds), Mode=OneWay, FallbackValue=Collapsed}" />
+                        <TextBlock Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" Text="{x:Bind ViewModel.InternalIdInfo, Mode=OneWay}"
+                                   FontFamily="Cascadia Mono, Consolas" FontSize="12" IsTextSelectionEnabled="True" TextWrapping="Wrap"
+                                   Visibility="{x:Bind local:Bind.Visible(ViewModel.ShowInternalIds), Mode=OneWay, FallbackValue=Collapsed}" />
                     </Grid>
                 </Border>
             </StackPanel>

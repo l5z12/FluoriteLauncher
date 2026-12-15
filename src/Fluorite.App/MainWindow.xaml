@@ -51,9 +51,17 @@
             </Image>
             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                 <TextBlock x:Uid="AppTitle" VerticalAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}" />
+                <Button x:Name="DevBadgeButton" x:Uid="Dev_TitleBadgeButton" Visibility="Collapsed" Click="DevBadgeButton_Click"
+                        Padding="6,1" MinHeight="0" MinWidth="0" CornerRadius="4" VerticalAlignment="Center"
+                        Background="{ThemeResource AccentFillColorDefaultBrush}" Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" BorderThickness="0">
+                    <TextBlock Text="DEV" FontSize="10" FontWeight="SemiBold" />
+                </Button>
                 <!-- Startup flags that change what's shown: fresh start, pretend ARM64. -->
                 <TextBlock x:Name="FlagsText" Visibility="Collapsed" VerticalAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}"
                            Foreground="{ThemeResource SystemFillColorCautionBrush}" />
+                <!-- Live developer performance HUD (managed heap, working set, GC counts). -->
+                <TextBlock x:Name="DevHudText" Visibility="Collapsed" VerticalAlignment="Center" FontFamily="Cascadia Mono, Consolas" FontSize="11"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
             </StackPanel>
             <!-- Opens the command palette. The title bar drags the window, so this button gets a pass-through region (code). -->
             <Button x:Name="PaletteButton" x:Uid="Palette_TitleButton" Grid.Column="3" MaxWidth="420" Height="32" Margin="24,0,152,0"

@@ -34,6 +34,20 @@
                 </StackPanel>
             </Button>
             <ToggleButton x:Name="AutoScroll" x:Uid="Instance_AutoScroll" IsChecked="True" Click="AutoScroll_Click" />
+            <Button local:ToolbarPanel.Shrink="True" Click="LaunchCommand_Click" x:Uid="Dev_SessionCommandA11y"
+                    Visibility="{x:Bind local:Bind.Visible(ViewModel.ShowLaunchCommandButton), Mode=OneWay, FallbackValue=Collapsed}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <FontIcon Glyph="&#xE756;" FontSize="12" />
+                    <TextBlock x:Uid="Dev_SessionCommand" />
+                </StackPanel>
+            </Button>
+            <Button local:ToolbarPanel.Shrink="True" Command="{x:Bind ViewModel.SaveDiagnosticsCommand, Mode=OneWay}" x:Uid="Crash_SaveDiagnosticsButton"
+                    Visibility="{x:Bind local:Bind.Visible(ViewModel.ShowDeveloperTools), Mode=OneWay, FallbackValue=Collapsed}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <FontIcon Glyph="&#xE74E;" FontSize="12" />
+                    <TextBlock x:Uid="Crash_SaveDiagnostics" />
+                </StackPanel>
+            </Button>
             <ToggleButton x:Name="FindButton" local:ToolbarPanel.Far="True" local:ToolbarPanel.Shrink="True" Click="FindButton_Click" x:Uid="Instance_FindLogButton">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                     <FontIcon Glyph="&#xE721;" FontSize="12" />

@@ -52,6 +52,26 @@ public sealed class NotificationService(ILogger<NotificationService> logger)
     public void ShowGameClosed(string instanceId, string sessionId, string instanceName, TimeSpan played) =>
         Show(Loc.Format("Toast_ClosedTitle", instanceName), Loc.Format("Toast_ClosedBody", (int)played.TotalMinutes), instanceId, sessionId, null);
 
+    /// <summary>Developer options: sends a harmless test toast to verify Windows notification registration.</summary>
+    public bool ShowTestNotification()
+    {
+        if (!_registered)
+            return false;
+        try
+        {
+            var builder = new AppNotificationBuilder()
+                .AddText(Loc.Get("Dev_TestNotificationToastTitle"))
+                .AddText(Loc.Get("Dev_TestNotificationToastBody"));
+            AppNotificationManager.Default.Show(builder.BuildNotification());
+            return true;
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Failed to show test notification");
+            return false;
+        }
+    }
+
     private void Show(string title, string body, string instanceId, string sessionId, string? buttonText)
     {
         if (!_registered)

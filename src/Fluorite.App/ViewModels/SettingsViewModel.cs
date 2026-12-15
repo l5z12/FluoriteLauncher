@@ -15,12 +15,14 @@ public sealed partial class SettingsViewModel : ObservableObject
     private bool _loading;
 
     private readonly DiscordService _discord;
+    private readonly DeveloperService _developer;
 
-    public SettingsViewModel(SettingsService settings, JavaManager java, DiscordService discord)
+    public SettingsViewModel(SettingsService settings, JavaManager java, DiscordService discord, DeveloperService developer)
     {
         _settings = settings;
         _java = java;
         _discord = discord;
+        _developer = developer;
         _loading = true;
         var s = settings.Current;
         ShowDiscordPresence = s.ShowDiscordPresence;
@@ -376,6 +378,31 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public string DataRoot => AppPaths.DataRoot;
     public string Version => FluoriteInfo.Version;
+    public static string BuildBadge => DeveloperService.BuildBuildBadge();
+    public bool DeveloperOptionsUnlocked => _developer.IsEnabled;
+
+    public string DeveloperSummary
+    {
+        get
+        {
+            var count = _developer.ActiveOverrideCount;
+            return count == 0
+                ? Loc.Get("Dev_ActiveOverridesNone")
+                : Loc.Format("Dev_ActiveOverridesCount", count);
+        }
+    }
+
+    public void UnlockDeveloperOptions()
+    {
+        _developer.Unlock();
+        RefreshDeveloperState();
+    }
+
+    public void RefreshDeveloperState()
+    {
+        OnPropertyChanged(nameof(DeveloperOptionsUnlocked));
+        OnPropertyChanged(nameof(DeveloperSummary));
+    }
 
     // ── About ────────────────────────────────────────────────────────────
 

@@ -62,6 +62,7 @@ public sealed partial class SettingsPage : Page
         if (ViewModel.JavaChoices.Count == 0)
             await ViewModel.ScanJavaAsync();
         ViewModel.SyncShortcutSettingsFromCurrent();
+        ViewModel.RefreshDeveloperState();
         await ViewModel.RefreshShortcutIconPreviewAsync();
     }
 
@@ -284,5 +285,53 @@ public sealed partial class SettingsPage : Page
         {
             await Dialogs.ShowMessageAsync(Loc.Get("Settings_AboutOpenLinkFailedTitle"), ex.Message);
         }
+    }
+
+    // ── Android-style 7-click Developer options unlock ───────────────────
+
+    private const int DeveloperUnlockTaps = 7;
+    private int _versionTaps;
+    private DateTime _lastVersionTap;
+
+    private void VersionTap_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.DeveloperOptionsUnlocked)
+        {
+            DevUnlockBar.Severity = InfoBarSeverity.Informational;
+            DevUnlockBar.Message = Loc.Get("Dev_AlreadyDeveloper");
+            OpenDevFromBarButton.Visibility = Visibility.Visible;
+            DevUnlockBar.IsOpen = true;
+            return;
+        }
+
+        var now = DateTime.UtcNow;
+        if (now - _lastVersionTap > TimeSpan.FromSeconds(3))
+            _versionTaps = 0;
+        _lastVersionTap = now;
+        _versionTaps++;
+
+        var remaining = DeveloperUnlockTaps - _versionTaps;
+        if (remaining <= 0)
+        {
+            _versionTaps = 0;
+            ViewModel.UnlockDeveloperOptions();
+            DevUnlockBar.Severity = InfoBarSeverity.Success;
+            DevUnlockBar.Message = Loc.Get("Dev_NowDeveloper");
+            OpenDevFromBarButton.Visibility = Visibility.Visible;
+            DevUnlockBar.IsOpen = true;
+        }
+        else if (_versionTaps >= 3)
+        {
+            DevUnlockBar.Severity = InfoBarSeverity.Informational;
+            DevUnlockBar.Message = remaining == 1 ? Loc.Get("Dev_UnlockOneStep") : Loc.Format("Dev_UnlockSteps", remaining);
+            OpenDevFromBarButton.Visibility = Visibility.Collapsed;
+            DevUnlockBar.IsOpen = true;
+        }
+    }
+
+    private void OpenDeveloperOptions_Click(object sender, RoutedEventArgs e)
+    {
+        DevUnlockBar.IsOpen = false;
+        App.Window?.NavigateToDeveloperOptions();
     }
 }

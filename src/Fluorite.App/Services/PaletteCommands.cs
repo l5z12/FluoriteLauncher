@@ -106,6 +106,32 @@ internal static class PaletteCommands
         {
             Keywords = "first run start",
         });
+        if (App.Get<DeveloperService>().IsEnabled)
+        {
+            list.Add(new PaletteCommand("", Loc.Get("Settings_DeveloperOptions/Header"), Loc.Get("Palette_Page"), () =>
+            {
+                window.NavigateToDeveloperOptions();
+                return Task.CompletedTask;
+            }) { Keywords = "developer options dev debug jdwp hud fps argfile" });
+            list.Add(new PaletteCommand("", Loc.Get("Dev_LogViewer/Header"), Loc.Get("Dev_Title/Text"), () => Views.DeveloperOptionsPage.ShowLauncherLogViewerAsync())
+            {
+                Keywords = "developer log viewer serilog exceptions",
+            });
+            list.Add(new PaletteCommand("", Loc.Get("Dev_CrashAnalyzerTest/Header"), Loc.Get("Dev_Title/Text"), () => Views.DeveloperOptionsPage.ShowCrashAnalyzerTesterAsync())
+            {
+                Keywords = "developer crash analyzer test log",
+            });
+            list.Add(new PaletteCommand("", Loc.Get("Dev_TrimMemory/Content"), Loc.Get("Dev_Title/Text"), () =>
+            {
+                DeveloperService.TrimMemoryNow();
+                return Task.CompletedTask;
+            }) { Keywords = "developer gc memory trim heap compact" });
+            list.Add(new PaletteCommand("", Loc.Get("Dev_LaunchFresh/Header"), Loc.Get("Dev_Title/Text"), () =>
+            {
+                DeveloperService.LaunchFreshProcess();
+                return Task.CompletedTask;
+            }) { Keywords = "developer --fresh isolated window" });
+        }
         // Accounts to switch to.
         try
         {

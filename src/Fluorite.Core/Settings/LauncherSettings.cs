@@ -379,6 +379,9 @@ public sealed class LauncherSettings
 
     public int LauncherWidth { get; set; } = DefaultLauncherWidth;
     public int LauncherHeight { get; set; } = DefaultLauncherHeight;
+
+    /// <summary>Hidden developer-facing options unlocked from Settings › About or <c>--dev</c>.</summary>
+    public DeveloperSettings Developer { get; set; } = new();
 }
 
 public sealed class WindowPlacement

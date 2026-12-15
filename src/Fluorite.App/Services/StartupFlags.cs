@@ -19,6 +19,7 @@ public sealed record StartupFlags
         new("--pretend-arm64", "FLUORITE_PRETEND_ARM64", null, "Flags_PretendArm64"),
         new("--verbose", "FLUORITE_VERBOSE", null, "Flags_Verbose"),
         new("--trace-exceptions", "FLUORITE_TRACE_EXCEPTIONS", null, "Flags_TraceExceptions"),
+        new("--dev", "FLUORITE_DEV", null, "Flags_Dev"),
         new("--page", null, "<page>", "Flags_Page"),
         new("--launch", null, "<instance id>", "Flags_Launch"),
         new("--install", null, "<link or file>", "Flags_Install"),
@@ -45,10 +46,11 @@ public sealed record StartupFlags
     public bool PretendArm64 { get; init; }
     public bool Verbose { get; init; }
     public bool TraceExceptions { get; init; }
+    public bool Developer { get; init; }
     public bool ShowFlags { get; init; }
 
     /// <summary>Flags that only take effect when the app starts (a running window can't apply them).</summary>
-    public bool HasStartupOnly => Fresh || Root is not null || Language is not null || Theme is not null || PretendArm64 || Verbose || TraceExceptions;
+    public bool HasStartupOnly => Fresh || Root is not null || Language is not null || Theme is not null || PretendArm64 || Verbose || TraceExceptions || Developer;
 
     /// <summary>This process's flags: its command line, then the environment.</summary>
     public static StartupFlags Current { get; } = Parse(Environment.GetCommandLineArgs().Skip(1).ToList(), Environment.GetEnvironmentVariable);
@@ -86,6 +88,7 @@ public sealed record StartupFlags
             PretendArm64 = Has("--pretend-arm64", "FLUORITE_PRETEND_ARM64"),
             Verbose = Has("--verbose", "FLUORITE_VERBOSE"),
             TraceExceptions = Has("--trace-exceptions", "FLUORITE_TRACE_EXCEPTIONS"),
+            Developer = Has("--dev", "FLUORITE_DEV"),
             ShowFlags = Has("--flags") || Has("--help") || Has("-h") || Has("-?") || Has("/?"),
         };
     }

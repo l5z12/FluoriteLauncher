@@ -246,7 +246,7 @@
                     </ComboBox.ItemTemplate>
                 </ComboBox>
                 <!-- Windows on ARM: how this version runs, and the way out if native misbehaves. -->
-                <StackPanel Spacing="8" Visibility="{x:Bind local:Bind.Visible(vm:InstanceViewModel.IsArm64Pc)}">
+                <StackPanel Spacing="8" Visibility="{x:Bind local:Bind.Visible(ViewModel.IsArm64Pc)}">
                     <ComboBox x:Uid="Instance_Arm64Mode" SelectedIndex="{x:Bind ViewModel.Arm64ModeIndex, Mode=TwoWay}"
                               IsEnabled="{x:Bind ViewModel.CanChooseArm64Mode, Mode=OneWay}" HorizontalAlignment="Stretch">
                         <ComboBoxItem x:Uid="Instance_Arm64Auto" />
@@ -265,6 +265,50 @@
                         </DataTemplate>
                     </TextBox.HeaderTemplate>
                 </TextBox>
+                <!-- Developer options: extra per-instance launch overrides -->
+                <StackPanel Spacing="12" Margin="0,8,0,0"
+                            Visibility="{x:Bind local:Bind.Visible(ViewModel.ShowDeveloperInstanceSettings), Mode=OneWay, FallbackValue=Collapsed}">
+                    <TextBlock x:Uid="Instance_DevSection" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <Grid ColumnSpacing="24">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <NumberBox x:Uid="Instance_MinMemory" HorizontalAlignment="Stretch" VerticalAlignment="Bottom"
+                                   Value="{x:Bind ViewModel.MinMemory, Mode=TwoWay}" Minimum="128" SpinButtonPlacementMode="Hidden" />
+                        <ComboBox Grid.Column="1" x:Uid="Instance_Fullscreen" HorizontalAlignment="Stretch" VerticalAlignment="Bottom"
+                                  SelectedIndex="{x:Bind ViewModel.FullscreenModeIndex, Mode=TwoWay}">
+                            <ComboBoxItem x:Uid="Instance_FullscreenGlobal" />
+                            <ComboBoxItem x:Uid="Instance_FullscreenOff" />
+                            <ComboBoxItem x:Uid="Instance_FullscreenOn" />
+                        </ComboBox>
+                    </Grid>
+                    <TextBox x:Uid="Instance_GameArgs" Text="{x:Bind ViewModel.GameArguments, Mode=TwoWay}"
+                             FontFamily="Cascadia Mono, Consolas" IsSpellCheckEnabled="False">
+                        <TextBox.HeaderTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding}" FontFamily="{ThemeResource ContentControlThemeFontFamily}" />
+                            </DataTemplate>
+                        </TextBox.HeaderTemplate>
+                    </TextBox>
+                    <TextBox x:Uid="Instance_WrapperCommand" Text="{x:Bind ViewModel.WrapperCommand, Mode=TwoWay}"
+                             FontFamily="Cascadia Mono, Consolas" IsSpellCheckEnabled="False">
+                        <TextBox.HeaderTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding}" FontFamily="{ThemeResource ContentControlThemeFontFamily}" />
+                            </DataTemplate>
+                        </TextBox.HeaderTemplate>
+                    </TextBox>
+                    <TextBox x:Uid="Instance_EnvironmentVars" Text="{x:Bind ViewModel.EnvironmentText, Mode=TwoWay}" TextWrapping="NoWrap" AcceptsReturn="True"
+                             MinHeight="72" MaxHeight="180" ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                             FontFamily="Cascadia Mono, Consolas" IsSpellCheckEnabled="False">
+                        <TextBox.HeaderTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding}" FontFamily="{ThemeResource ContentControlThemeFontFamily}" />
+                            </DataTemplate>
+                        </TextBox.HeaderTemplate>
+                    </TextBox>
+                </StackPanel>
                 <StackPanel Orientation="Horizontal" Spacing="12">
                     <Button x:Uid="Common_Save" Style="{StaticResource AccentButtonStyle}" Command="{x:Bind ViewModel.SaveSettingsCommand}" />
                     <SplitButton x:Uid="Instance_CreateShortcut" Command="{x:Bind ViewModel.CreateShortcutCommand}">
@@ -272,6 +316,8 @@
                             <MenuFlyout Opening="ShortcutFlyout_Opening" />
                         </SplitButton.Flyout>
                     </SplitButton>
+                    <Button x:Uid="Instance_PreviewLaunch" Click="PreviewLaunch_Click"
+                            Visibility="{x:Bind local:Bind.Visible(ViewModel.ShowDeveloperInstanceSettings), Mode=OneWay, FallbackValue=Collapsed}" />
                     <TextBlock Text="{x:Bind ViewModel.SaveStatus, Mode=OneWay}" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </StackPanel>
             </StackPanel>

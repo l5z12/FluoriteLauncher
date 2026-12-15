@@ -24,7 +24,11 @@ public sealed class SettingsService
         try
         {
             if (File.Exists(_path))
-                return JsonSerializer.Deserialize(File.ReadAllText(_path), FluoriteJsonContext.Default.LauncherSettings) ?? new LauncherSettings();
+            {
+                var loaded = JsonSerializer.Deserialize(File.ReadAllText(_path), FluoriteJsonContext.Default.LauncherSettings) ?? new LauncherSettings();
+                loaded.Developer ??= new DeveloperSettings();
+                return loaded;
+            }
         }
         catch (Exception ex) when (ex is JsonException or IOException)
         {
