@@ -3,8 +3,12 @@ using Fluorite.App.Views;
 using Fluorite.Core;
 using Fluorite.Core.Instances;
 using Fluorite.Core.Launch;
+using Fluorite.Core.Servers;
 using Fluorite.Core.Settings;
+using Fluorite.Core.Worlds;
 using Fluorite.Platform.Windows.Shell;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.Windows.Storage.Pickers;
 
@@ -12,6 +16,28 @@ namespace Fluorite.App.Services;
 
 /// <summary>Result of creating a shortcut: where it was written, which mode placed it there, and its label.</summary>
 public readonly record struct ShortcutResult(string Path, ShortcutLocation Location, string Label);
+
+/// <summary>A shortcut discovered in Fluorite's Start menu Programs folder.</summary>
+public sealed record StartMenuShortcutEntry(
+    string FilePath,
+    string Name,
+    string? Url,
+    string? IconPath,
+    FluoriteShortcutTarget? LaunchTarget,
+    GameInstance? Instance,
+    string? WorldDisplayName,
+    bool IsWorldMissing,
+    bool IsIconMissing,
+    bool UsesLegacyInstanceId)
+{
+    public bool IsInstanceMissing => LaunchTarget is not null && Instance is null;
+    public bool IsBroken => IsInstanceMissing || IsWorldMissing;
+    public bool CanManageTarget => Instance is not null && !IsWorldMissing;
+    public bool HasExistingIcon => !string.IsNullOrWhiteSpace(IconPath) && !IsIconMissing;
+}
+
+/// <summary>Result of scanning Fluorite's Start menu shortcut folder off the UI thread.</summary>
+public sealed record StartMenuShortcutSnapshot(bool FolderExists, IReadOnlyList<StartMenuShortcutEntry> Entries);
 
 /// <summary>An item-specific icon (world <c>icon.png</c> or server base64 PNG) passed to <see cref="ShortcutService"/>.</summary>
 public readonly record struct ShortcutIconSource(string? FilePath, byte[]? Bytes)
@@ -70,10 +96,13 @@ public sealed record ShortcutCreationOptions
         IconBadge = settings.ShortcutIconBadge,
     };
 
-    public void ApplyTo(LauncherSettings settings)
+    public void ApplyTo(LauncherSettings settings, bool includeLocation = true)
     {
-        settings.ShortcutLocation = Location;
-        settings.ShortcutFolder = ShortcutPaths.NormalizeFolder(CustomFolder);
+        if (includeLocation)
+        {
+            settings.ShortcutLocation = Location;
+            settings.ShortcutFolder = ShortcutPaths.NormalizeFolder(CustomFolder);
+        }
         settings.ShortcutIcon = IconKind;
         settings.ShortcutIconPath = ShortcutPaths.NormalizeIconPath(CustomIconPath);
         settings.ShortcutIconKey = string.IsNullOrWhiteSpace(CustomIconKey) ? null : CustomIconKey.Trim();
@@ -91,6 +120,11 @@ public sealed class ShortcutService(SettingsService settings, InstanceRegistry r
     public static string DesktopFolder => Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
 
     public static string StartMenuProgramsFolder => Environment.GetFolderPath(Environment.SpecialFolder.Programs);
+
+    public static string? StartMenuFolder => ShortcutPaths.ResolveStartMenuFolder(StartMenuProgramsFolder);
+
+    /// <summary>Raised when shortcuts in Fluorite's Start menu folder are created, edited, renamed, refreshed or removed.</summary>
+    public event EventHandler? StartMenuShortcutsChanged;
 
     public static string? ResolveFolder(ShortcutLocation location, string? customFolder) =>
         ShortcutPaths.ResolveFolder(location, customFolder, DesktopFolder, StartMenuProgramsFolder);
@@ -151,6 +185,7 @@ public sealed class ShortcutService(SettingsService settings, InstanceRegistry r
             var pickedUri = ActivationRequest.LaunchUri(await registry.EnsureUuidAsync(instance), quickPlay);
             var iconPath = await ResolveIconPathAsync(instance, options, itemIcon);
             var saved = ShellIntegration.CreateUrlShortcutAt(picked, pickedUri, iconPath);
+            NotifyIfInStartMenu(saved);
             return new ShortcutResult(saved, ShortcutLocation.AskEachTime, name);
         }
 
@@ -158,7 +193,439 @@ public sealed class ShortcutService(SettingsService settings, InstanceRegistry r
         var uri = ActivationRequest.LaunchUri(await registry.EnsureUuidAsync(instance), quickPlay);
         var resolvedIcon = await ResolveIconPathAsync(instance, options, itemIcon);
         var path = ShellIntegration.CreateUrlShortcut(folder, name, uri, resolvedIcon);
+        NotifyIfInStartMenu(path);
         return new ShortcutResult(path, options.Location, name);
+    }
+
+    // ── Start menu shortcut manager ──────────────────────────────────────
+
+    /// <summary>Lists all <c>.url</c> shortcuts in Fluorite's Start menu folder and resolves their target instances/worlds off the UI thread.</summary>
+    public Task<StartMenuShortcutSnapshot> ListStartMenuShortcutsAsync(CancellationToken ct = default)
+    {
+        var folder = StartMenuFolder;
+        if (folder is null)
+            return Task.FromResult(new StartMenuShortcutSnapshot(false, []));
+
+        return Task.Run(async () =>
+        {
+            ct.ThrowIfCancellationRequested();
+            if (!Directory.Exists(folder))
+                return new StartMenuShortcutSnapshot(false, []);
+
+            string[] files;
+            try
+            {
+                files = Directory.GetFiles(folder, "*" + UrlShortcutFile.Extension, SearchOption.TopDirectoryOnly);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return new StartMenuShortcutSnapshot(true, []);
+            }
+
+            if (files.Length == 0)
+                return new StartMenuShortcutSnapshot(true, []);
+
+            IReadOnlyList<GameInstance> instances;
+            try
+            {
+                instances = await registry.GetInstancesAsync(ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                instances = [];
+            }
+
+            var byUuid = new Dictionary<Guid, GameInstance>();
+            var byId = new Dictionary<string, GameInstance>(StringComparer.OrdinalIgnoreCase);
+            foreach (var inst in instances)
+            {
+                byId.TryAdd(inst.Id, inst);
+                if (InstanceRegistry.TryParseUuid(inst.Uuid, out var guid))
+                    byUuid.TryAdd(guid, inst);
+            }
+
+            Array.Sort(files, (a, b) => StringComparer.CurrentCultureIgnoreCase.Compare(
+                Path.GetFileNameWithoutExtension(a),
+                Path.GetFileNameWithoutExtension(b)));
+
+            var entries = new List<StartMenuShortcutEntry>(files.Length);
+            foreach (var filePath in files)
+            {
+                ct.ThrowIfCancellationRequested();
+                var name = Path.GetFileNameWithoutExtension(filePath);
+                if (!UrlShortcutFile.TryRead(filePath, out var data))
+                    continue;
+
+                var isLaunch = UrlShortcutFile.TryParseLaunchUrl(data.Url, out var target);
+                GameInstance? resolved = null;
+                var usesLegacyId = false;
+                if (isLaunch)
+                {
+                    if (InstanceRegistry.TryParseUuid(target.InstanceTarget, out var guid))
+                    {
+                        if (!byUuid.TryGetValue(guid, out resolved))
+                            byId.TryGetValue(target.InstanceTarget, out resolved);
+                    }
+                    else if (byId.TryGetValue(target.InstanceTarget, out resolved))
+                    {
+                        usesLegacyId = true;
+                    }
+                }
+
+                string? worldName = null;
+                var worldMissing = false;
+                if (resolved is not null && target?.QuickPlay is { Kind: QuickPlayKind.Singleplayer } sp)
+                {
+                    var world = new WorldStore(resolved.GameDirectory).Find(sp.Target);
+                    if (world is not null)
+                        worldName = world.Name;
+                    else
+                        worldMissing = true;
+                }
+
+                var iconMissing = !string.IsNullOrWhiteSpace(data.IconFile) && !File.Exists(data.IconFile);
+                entries.Add(new StartMenuShortcutEntry(
+                    filePath,
+                    name,
+                    data.Url,
+                    data.IconFile,
+                    isLaunch ? target : null,
+                    resolved,
+                    worldName,
+                    worldMissing,
+                    iconMissing,
+                    usesLegacyId));
+            }
+            return new StartMenuShortcutSnapshot(true, entries);
+        }, ct);
+    }
+
+    /// <summary>Opens a compact picker to add an instance shortcut directly to Fluorite's Start menu folder.</summary>
+    public async Task<ShortcutResult?> AddStartMenuShortcutInteractiveAsync()
+    {
+        IReadOnlyList<GameInstance> instances;
+        try
+        {
+            instances = await Task.Run(() => registry.GetInstancesAsync());
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            await Dialogs.ShowMessageAsync(Loc.Get("StartMenu_AddTitle"), ex.Message);
+            return null;
+        }
+
+        var visible = instances
+            .Where(i => !settings.Current.IsHidden(i.Manifest))
+            .OrderByDescending(i => i.Manifest.Stats.LastPlayed ?? i.Manifest.Created)
+            .ToList();
+        var choices = visible.Count > 0
+            ? visible
+            : instances.OrderByDescending(i => i.Manifest.Stats.LastPlayed ?? i.Manifest.Created).ToList();
+
+        if (choices.Count == 0)
+        {
+            await Dialogs.ShowMessageAsync(Loc.Get("StartMenu_AddTitle"), Loc.Get("StartMenu_NoInstances"));
+            return null;
+        }
+
+        var instanceCombo = new ComboBox
+        {
+            Header = Loc.Get("StartMenu_AddInstance"),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+        };
+        foreach (var inst in choices)
+        {
+            var stack = new StackPanel();
+            stack.Children.Add(new TextBlock { Text = inst.Name, TextTrimming = TextTrimming.CharacterEllipsis });
+            stack.Children.Add(new TextBlock
+            {
+                Text = InstanceItem.DescribeVersion(inst.Manifest),
+                Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
+                Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+                TextTrimming = TextTrimming.CharacterEllipsis,
+            });
+            instanceCombo.Items.Add(new ComboBoxItem { Content = stack, Tag = inst });
+        }
+        instanceCombo.SelectedIndex = 0;
+
+        var nameBox = new TextBox
+        {
+            Header = Loc.Get("ShortcutDialog_Name"),
+            Text = choices[0].Name,
+            MaxLength = 120,
+        };
+        var fileHint = new TextBlock
+        {
+            Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
+            Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        };
+
+        var panel = new StackPanel
+        {
+            Spacing = 12,
+            MinWidth = 380,
+            Children =
+            {
+                instanceCombo,
+                new StackPanel { Spacing = 4, Children = { nameBox, fileHint } },
+            },
+        };
+
+        var dialog = Dialogs.Create(
+            Loc.Get("StartMenu_AddTitle"),
+            panel,
+            primary: Loc.Get("StartMenu_AddAction"),
+            secondary: Loc.Get("StartMenu_CustomizeAction"));
+
+        var lastAutoName = choices[0].Name;
+        void UpdateState()
+        {
+            var trimmed = nameBox.Text.Trim();
+            var valid = trimmed.Length > 0 && instanceCombo.SelectedIndex >= 0;
+            dialog.IsPrimaryButtonEnabled = valid;
+            dialog.IsSecondaryButtonEnabled = valid;
+            fileHint.Text = trimmed.Length > 0 ? ShellIntegration.SafeShortcutFileName(trimmed) + UrlShortcutFile.Extension : "";
+        }
+
+        instanceCombo.SelectionChanged += (_, _) =>
+        {
+            if (instanceCombo.SelectedIndex is >= 0 and var idx && idx < choices.Count)
+            {
+                var nextName = choices[idx].Name;
+                if (string.IsNullOrWhiteSpace(nameBox.Text)
+                    || string.Equals(nameBox.Text.Trim(), lastAutoName, StringComparison.Ordinal))
+                {
+                    nameBox.Text = nextName;
+                }
+                lastAutoName = nextName;
+                UpdateState();
+            }
+        };
+        nameBox.TextChanged += (_, _) => UpdateState();
+        UpdateState();
+
+        var result = await Dialogs.ShowAsync(dialog);
+        if (result == ContentDialogResult.None || instanceCombo.SelectedIndex < 0 || instanceCombo.SelectedIndex >= choices.Count)
+            return null;
+
+        var selected = choices[instanceCombo.SelectedIndex];
+        var label = nameBox.Text.Trim();
+        var initial = ShortcutCreationOptions.FromSettings(settings.Current, label, ShortcutLocation.StartMenu);
+
+        if (result == ContentDialogResult.Secondary)
+        {
+            if (await ShortcutDialog.ShowAsync(
+                    this,
+                    selected,
+                    initial,
+                    title: Loc.Get("StartMenu_AddTitle"),
+                    primaryButtonText: Loc.Get("StartMenu_AddAction"),
+                    lockLocation: true) is not { } choice)
+                return null;
+
+            if (choice.SaveAsDefaults)
+            {
+                choice.Options.ApplyTo(settings.Current, includeLocation: false);
+                settings.Save();
+            }
+            var finalOptions = choice.Options with { Location = ShortcutLocation.StartMenu };
+            return await CreateShortcutAsync(selected, quickPlay: null, finalOptions);
+        }
+
+        return await CreateShortcutAsync(selected, quickPlay: null, initial);
+    }
+
+    /// <summary>Edits a Start menu shortcut's name and icon style, replacing the <c>.url</c> file cleanly.</summary>
+    public async Task<ShortcutResult?> EditStartMenuShortcutAsync(StartMenuShortcutEntry entry)
+    {
+        if (entry.Instance is not { } instance)
+            return null;
+
+        var quickPlay = entry.LaunchTarget?.QuickPlay;
+        var itemIcon = await ResolveItemIconAsync(instance, quickPlay);
+        var initial = ShortcutCreationOptions.FromSettings(settings.Current, entry.Name, ShortcutLocation.StartMenu);
+        if (await ShortcutDialog.ShowAsync(
+                this,
+                instance,
+                initial,
+                itemIcon,
+                title: Loc.Get("StartMenu_EditTitle"),
+                primaryButtonText: Loc.Get("Common_Save/Content"),
+                lockLocation: true) is not { } choice)
+            return null;
+
+        if (choice.SaveAsDefaults)
+        {
+            choice.Options.ApplyTo(settings.Current, includeLocation: false);
+            settings.Save();
+        }
+
+        var options = choice.Options with { Location = ShortcutLocation.StartMenu };
+        var newName = string.IsNullOrWhiteSpace(options.Label) ? entry.Name : options.Label.Trim();
+        var targetPath = UrlShortcutFile.ResolveRenamePath(entry.FilePath, newName);
+
+        // Handle case-only rename first so NTFS updates the filename casing before rewriting content.
+        if (string.Equals(entry.FilePath, targetPath, StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(entry.FilePath, targetPath, StringComparison.Ordinal)
+            && File.Exists(entry.FilePath))
+        {
+            MoveCaseOnly(entry.FilePath, targetPath);
+        }
+
+        EnsureProtocolRegistered();
+        var uri = ActivationRequest.LaunchUri(await registry.EnsureUuidAsync(instance), quickPlay);
+        var resolvedIcon = await ResolveIconPathAsync(instance, options, itemIcon);
+        var saved = ShellIntegration.CreateUrlShortcutAt(targetPath, uri, resolvedIcon);
+
+        if (!string.Equals(entry.FilePath, saved, StringComparison.OrdinalIgnoreCase) && File.Exists(entry.FilePath))
+            File.Delete(entry.FilePath);
+
+        StartMenuShortcutsChanged?.Invoke(this, EventArgs.Empty);
+        return new ShortcutResult(saved, ShortcutLocation.StartMenu, newName);
+    }
+
+    /// <summary>
+    /// Rewrites a Start menu shortcut in place using the current default shortcut icon settings and the instance's UUID.
+    /// </summary>
+    public async Task<bool> RefreshStartMenuShortcutAsync(StartMenuShortcutEntry entry)
+    {
+        if (!await RefreshStartMenuShortcutCoreAsync(entry))
+            return false;
+        StartMenuShortcutsChanged?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
+
+    /// <summary>Refreshes all valid Fluorite launch shortcuts in the Start menu folder with current icon defaults and UUIDs.</summary>
+    public async Task<int> RefreshAllStartMenuShortcutsAsync(IReadOnlyList<StartMenuShortcutEntry> entries)
+    {
+        var updated = 0;
+        foreach (var entry in entries)
+        {
+            if (await RefreshStartMenuShortcutCoreAsync(entry))
+                updated++;
+        }
+        if (updated > 0)
+            StartMenuShortcutsChanged?.Invoke(this, EventArgs.Empty);
+        return updated;
+    }
+
+    /// <summary>Renames a Start menu <c>.url</c> file within Fluorite's Start menu folder.</summary>
+    public string RenameStartMenuShortcut(string filePath, string newName)
+    {
+        var validation = UrlShortcutFile.ValidateRename(filePath, newName, File.Exists, out var targetPath);
+        if (validation == ShortcutRenameValidation.Unchanged)
+            return filePath;
+        if (validation == ShortcutRenameValidation.Empty)
+            throw new ArgumentException("Shortcut name cannot be empty.", nameof(newName));
+        if (validation == ShortcutRenameValidation.AlreadyExists)
+            throw new IOException($"A shortcut named \"{Path.GetFileNameWithoutExtension(targetPath)}\" already exists.");
+
+        if (string.Equals(filePath, targetPath, StringComparison.OrdinalIgnoreCase))
+            MoveCaseOnly(filePath, targetPath);
+        else
+            File.Move(filePath, targetPath);
+
+        StartMenuShortcutsChanged?.Invoke(this, EventArgs.Empty);
+        return targetPath;
+    }
+
+    /// <summary>Sends a Start menu shortcut to the Recycle Bin.</summary>
+    public void DeleteStartMenuShortcut(string filePath)
+    {
+        if (File.Exists(filePath))
+            RecycleBin.Send(filePath);
+        StartMenuShortcutsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Sends multiple Start menu shortcuts to the Recycle Bin.</summary>
+    public int DeleteStartMenuShortcuts(IEnumerable<string> filePaths)
+    {
+        var deleted = 0;
+        foreach (var path in filePaths)
+        {
+            if (!File.Exists(path))
+                continue;
+            RecycleBin.Send(path);
+            deleted++;
+        }
+        if (deleted > 0)
+            StartMenuShortcutsChanged?.Invoke(this, EventArgs.Empty);
+        return deleted;
+    }
+
+    private async Task<bool> RefreshStartMenuShortcutCoreAsync(StartMenuShortcutEntry entry)
+    {
+        if (entry.Instance is not { } instance || entry.IsWorldMissing || !File.Exists(entry.FilePath))
+            return false;
+
+        var quickPlay = entry.LaunchTarget?.QuickPlay;
+        var itemIcon = await ResolveItemIconAsync(instance, quickPlay);
+        var options = ShortcutCreationOptions.FromSettings(settings.Current, entry.Name, ShortcutLocation.StartMenu);
+
+        EnsureProtocolRegistered();
+        var uri = ActivationRequest.LaunchUri(await registry.EnsureUuidAsync(instance), quickPlay);
+        var resolvedIcon = await ResolveIconPathAsync(instance, options, itemIcon);
+        ShellIntegration.CreateUrlShortcutAt(entry.FilePath, uri, resolvedIcon);
+        return true;
+    }
+
+    private static async Task<ShortcutIconSource?> ResolveItemIconAsync(GameInstance instance, QuickPlay? quickPlay)
+    {
+        if (quickPlay is { Kind: QuickPlayKind.Singleplayer } sp)
+        {
+            var iconPath = await Task.Run(() => new WorldStore(instance.GameDirectory).Find(sp.Target)?.IconPath);
+            return ShortcutIconSource.FromFile(iconPath);
+        }
+        if (quickPlay is { Kind: QuickPlayKind.Multiplayer } mp)
+        {
+            var iconBase64 = await Task.Run(() =>
+            {
+                try
+                {
+                    return ServerList.Load(instance.GameDirectory).Servers
+                        .FirstOrDefault(s => string.Equals(s.Address.Trim(), mp.Target.Trim(), StringComparison.OrdinalIgnoreCase))
+                        ?.IconBase64;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+                {
+                    return null;
+                }
+            });
+            return ShortcutIconSource.FromBase64(iconBase64);
+        }
+        return null;
+    }
+
+    private void NotifyIfInStartMenu(string filePath)
+    {
+        if (StartMenuFolder is not { } startMenu)
+            return;
+        var dir = Path.GetDirectoryName(Path.GetFullPath(filePath));
+        if (dir is not null && string.Equals(
+            Path.TrimEndingDirectorySeparator(dir),
+            Path.TrimEndingDirectorySeparator(Path.GetFullPath(startMenu)),
+            StringComparison.OrdinalIgnoreCase))
+        {
+            StartMenuShortcutsChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    private static void MoveCaseOnly(string sourcePath, string targetPath)
+    {
+        var dir = Path.GetDirectoryName(sourcePath)!;
+        var tempPath = Path.Combine(dir, $".rename-{Guid.NewGuid():N}{UrlShortcutFile.Extension}");
+        File.Move(sourcePath, tempPath);
+        try
+        {
+            File.Move(tempPath, targetPath);
+        }
+        catch
+        {
+            if (File.Exists(tempPath) && !File.Exists(sourcePath))
+                File.Move(tempPath, sourcePath);
+            throw;
+        }
     }
 
     /// <summary>Renders a live preview of how a shortcut for <paramref name="instance"/> will look under <paramref name="options"/>.</summary>

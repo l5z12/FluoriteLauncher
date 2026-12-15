@@ -516,6 +516,107 @@
                     </toolkit:SettingsCard>
                 </toolkit:SettingsExpander.Items>
             </toolkit:SettingsExpander>
+            <toolkit:SettingsExpander x:Uid="Settings_StartMenuShortcuts" IsExpanded="False"
+                                      Description="{x:Bind ViewModel.StartMenuShortcutsSummary, Mode=OneWay}"
+                                      ItemsSource="{x:Bind ViewModel.StartMenuShortcuts}">
+                <toolkit:SettingsExpander.HeaderIcon><FontIcon Glyph="&#xE8A9;" /></toolkit:SettingsExpander.HeaderIcon>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <ProgressRing Width="16" Height="16" VerticalAlignment="Center"
+                                  IsActive="{x:Bind ViewModel.IsLoadingStartMenuShortcuts, Mode=OneWay}"
+                                  Visibility="{x:Bind local:Bind.Visible(ViewModel.IsLoadingStartMenuShortcuts), Mode=OneWay}" />
+                    <Button x:Uid="Settings_StartMenuAdd" Click="AddStartMenuShortcut_Click" />
+                    <Button x:Uid="Settings_OpenFolder" Command="{x:Bind ViewModel.OpenStartMenuFolderCommand}"
+                            IsEnabled="{x:Bind ViewModel.CanOpenStartMenuFolder, Mode=OneWay}" />
+                    <Button x:Uid="Settings_StartMenuRefresh" Click="RefreshStartMenuShortcuts_Click"
+                            IsEnabled="{x:Bind local:Bind.Not(ViewModel.IsLoadingStartMenuShortcuts), Mode=OneWay}"
+                            VerticalAlignment="Center">
+                        <FontIcon Glyph="&#xE72C;" FontSize="14" />
+                    </Button>
+                </StackPanel>
+                <toolkit:SettingsExpander.ItemsHeader>
+                    <toolkit:SettingsCard ContentAlignment="Left"
+                                          Visibility="{x:Bind local:Bind.Visible(ViewModel.HasStartMenuBulkActions), Mode=OneWay}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button x:Uid="Settings_StartMenuRefreshAll" Click="RefreshAllStartMenuShortcuts_Click"
+                                    Visibility="{x:Bind local:Bind.Visible(ViewModel.HasRefreshableStartMenuShortcuts), Mode=OneWay}" />
+                            <Button Click="RemoveBrokenStartMenuShortcuts_Click"
+                                    Content="{x:Bind ViewModel.RemoveBrokenStartMenuText, Mode=OneWay}"
+                                    Visibility="{x:Bind local:Bind.Visible(ViewModel.HasBrokenStartMenuShortcuts), Mode=OneWay}" />
+                        </StackPanel>
+                    </toolkit:SettingsCard>
+                </toolkit:SettingsExpander.ItemsHeader>
+                <toolkit:SettingsExpander.ItemTemplate>
+                    <DataTemplate x:DataType="vm:StartMenuShortcutItem">
+                        <toolkit:SettingsCard>
+                            <toolkit:SettingsCard.Header>
+                                <StackPanel Orientation="Horizontal" Spacing="12">
+                                    <Grid Width="28" Height="28" VerticalAlignment="Center">
+                                        <Image Source="{x:Bind Icon, Mode=OneWay}" Width="28" Height="28" Stretch="Uniform"
+                                               Visibility="{x:Bind local:Bind.VisibleIfNotNull(Icon), Mode=OneWay, FallbackValue=Collapsed}" />
+                                        <FontIcon Glyph="&#xE71B;" FontSize="16" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                  Visibility="{x:Bind local:Bind.VisibleIfNull(Icon), Mode=OneWay, FallbackValue=Visible}" />
+                                    </Grid>
+                                    <StackPanel VerticalAlignment="Center" Spacing="2">
+                                        <TextBlock Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" />
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <FontIcon Glyph="&#xE7BA;" FontSize="12" Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                                                      VerticalAlignment="Center"
+                                                      Visibility="{x:Bind local:Bind.Visible(IsBroken)}" />
+                                            <TextBlock Text="{x:Bind Subtitle}" Style="{StaticResource CaptionTextBlockStyle}"
+                                                       Foreground="{x:Bind local:Bind.StartMenuSubtitleBrush(IsBroken)}"
+                                                       TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </StackPanel>
+                            </toolkit:SettingsCard.Header>
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <Button Tag="{x:Bind}" Click="LaunchStartMenuShortcut_Click" x:Uid="Settings_StartMenuLaunch"
+                                        IsEnabled="{x:Bind CanLaunch}" VerticalAlignment="Center">
+                                    <FontIcon Glyph="&#xE768;" FontSize="12" />
+                                </Button>
+                                <Button Tag="{x:Bind}" x:Uid="Settings_StartMenuMore" VerticalAlignment="Center">
+                                    <FontIcon Glyph="&#xE712;" FontSize="12" />
+                                    <Button.Flyout>
+                                        <MenuFlyout>
+                                            <MenuFlyoutItem Tag="{x:Bind}" x:Uid="Settings_StartMenuRename" Click="RenameStartMenuShortcut_Click">
+                                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8AC;" /></MenuFlyoutItem.Icon>
+                                            </MenuFlyoutItem>
+                                            <MenuFlyoutItem Tag="{x:Bind}" x:Uid="Settings_StartMenuEdit" Click="EditStartMenuShortcut_Click"
+                                                            Visibility="{x:Bind local:Bind.Visible(CanEdit)}">
+                                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE70F;" /></MenuFlyoutItem.Icon>
+                                            </MenuFlyoutItem>
+                                            <MenuFlyoutItem Tag="{x:Bind}" x:Uid="Settings_StartMenuRefreshOne" Click="RefreshOneStartMenuShortcut_Click"
+                                                            Visibility="{x:Bind local:Bind.Visible(CanEdit)}">
+                                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE72C;" /></MenuFlyoutItem.Icon>
+                                            </MenuFlyoutItem>
+                                            <MenuFlyoutSeparator />
+                                            <MenuFlyoutItem Tag="{x:Bind}" x:Uid="Settings_StartMenuReveal" Click="RevealStartMenuShortcut_Click">
+                                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE838;" /></MenuFlyoutItem.Icon>
+                                            </MenuFlyoutItem>
+                                        </MenuFlyout>
+                                    </Button.Flyout>
+                                </Button>
+                                <Button Tag="{x:Bind}" Click="RemoveStartMenuShortcut_Click" x:Uid="Settings_StartMenuRemove" VerticalAlignment="Center">
+                                    <FontIcon Glyph="&#xE711;" FontSize="12" />
+                                </Button>
+                            </StackPanel>
+                        </toolkit:SettingsCard>
+                    </DataTemplate>
+                </toolkit:SettingsExpander.ItemTemplate>
+                <toolkit:SettingsExpander.ItemsFooter>
+                    <StackPanel>
+                        <toolkit:SettingsCard ContentAlignment="Left" Visibility="{x:Bind local:Bind.Visible(ViewModel.ShowStartMenuLoadingState), Mode=OneWay}">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <ProgressRing Width="16" Height="16" IsActive="{x:Bind ViewModel.ShowStartMenuLoadingState, Mode=OneWay}" />
+                                <TextBlock x:Uid="Settings_StartMenuShortcutsLoading" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </toolkit:SettingsCard>
+                        <toolkit:SettingsCard ContentAlignment="Left" Visibility="{x:Bind local:Bind.Visible(ViewModel.ShowStartMenuEmptyState), Mode=OneWay}">
+                            <TextBlock x:Uid="Settings_NoStartMenuShortcuts" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                        </toolkit:SettingsCard>
+                    </StackPanel>
+                </toolkit:SettingsExpander.ItemsFooter>
+            </toolkit:SettingsExpander>
             <toolkit:SettingsCard x:Uid="Settings_LogRetention">
                 <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE8A5;" /></toolkit:SettingsCard.HeaderIcon>
                 <StackPanel Orientation="Horizontal" Spacing="8">

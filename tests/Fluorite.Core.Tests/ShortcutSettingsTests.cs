@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Text.Json;
 using Fluorite.Core;
 using Fluorite.Core.Json;
+using Fluorite.Core.Launch;
 using Fluorite.Core.Settings;
 
 namespace Fluorite.Core.Tests;
@@ -223,5 +224,70 @@ public sealed class ShortcutSettingsTests
         Assert.Equal(128, back[3]);
         Assert.Equal([255, 0, 64, 255], back[4..8]);
         Assert.Equal([0, 0, 0, 0], back[8..12]);
+    }
+
+    [Fact]
+    public void ShortcutPaths_ResolveStartMenuFolder_ReturnsNullWhenUnavailable()
+    {
+        const string programs = @"C:\Users\Steve\AppData\Roaming\Microsoft\Windows\Start Menu\Programs";
+        Assert.Equal(Path.Combine(programs, ShortcutPaths.StartMenuFolderName), ShortcutPaths.ResolveStartMenuFolder(programs));
+        Assert.Null(ShortcutPaths.ResolveStartMenuFolder(""));
+        Assert.Null(ShortcutPaths.ResolveStartMenuFolder("   "));
+    }
+
+    [Fact]
+    public void UrlShortcutFile_Parse_ReadsStandardFieldsAndPreservesBackslashes()
+    {
+        const string text = "\uFEFF; comment\r\n[InternetShortcut]\r\nURL=fluorite://launch/550e8400-e29b-41d4-a716-446655440000?world=My%20World\r\nIconFile=C:\\Users\\Steve\\AppData\\Local\\Fluorite\\icons\\shortcut-abc.ico\r\nIconIndex=0\r\n[Other]\r\nURL=https://ignored.example\r\n";
+
+        var data = UrlShortcutFile.Parse(text);
+
+        Assert.Equal("fluorite://launch/550e8400-e29b-41d4-a716-446655440000?world=My%20World", data.Url);
+        Assert.Equal(@"C:\Users\Steve\AppData\Local\Fluorite\icons\shortcut-abc.ico", data.IconFile);
+        Assert.Equal(0, data.IconIndex);
+    }
+
+    [Fact]
+    public void UrlShortcutFile_TryParseLaunchUrl_ParsesInstanceWorldAndServer()
+    {
+        Assert.True(UrlShortcutFile.TryParseLaunchUrl("fluorite://launch/550e8400-e29b-41d4-a716-446655440000", out var plain));
+        Assert.Equal("550e8400-e29b-41d4-a716-446655440000", plain.InstanceTarget);
+        Assert.Null(plain.QuickPlay);
+
+        Assert.True(UrlShortcutFile.TryParseLaunchUrl("fluorite://launch/fabric-1.21?world=My%20Survival+World", out var world));
+        Assert.Equal("fabric-1.21", world.InstanceTarget);
+        Assert.Equal(new QuickPlay(QuickPlayKind.Singleplayer, "My Survival World"), world.QuickPlay);
+
+        Assert.True(UrlShortcutFile.TryParseLaunchUrl("FLUORITE://launch/prism%3ASurvival?server=play.example.net%3A25565", out var server));
+        Assert.Equal("prism:Survival", server.InstanceTarget);
+        Assert.Equal(new QuickPlay(QuickPlayKind.Multiplayer, "play.example.net:25565"), server.QuickPlay);
+
+        Assert.False(UrlShortcutFile.TryParseLaunchUrl("fluorite://page/library", out _));
+        Assert.False(UrlShortcutFile.TryParseLaunchUrl("https://example.com/launch/test", out _));
+        Assert.False(UrlShortcutFile.TryParseLaunchUrl("fluorite://launch/", out _));
+        Assert.False(UrlShortcutFile.TryParseLaunchUrl(null, out _));
+    }
+
+    [Fact]
+    public void UrlShortcutFile_ValidateRename_HandlesCollisionsCaseOnlyAndSanitization()
+    {
+        var current = Path.Combine(@"C:\StartMenu\Fluorite Launcher", "survival.url");
+        var existing = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            current,
+            Path.Combine(@"C:\StartMenu\Fluorite Launcher", "Creative.url"),
+        };
+
+        Assert.Equal(ShortcutRenameValidation.Empty, UrlShortcutFile.ValidateRename(current, "   ", existing.Contains, out _));
+        Assert.Equal(ShortcutRenameValidation.Unchanged, UrlShortcutFile.ValidateRename(current, "survival", existing.Contains, out _));
+        Assert.Equal(ShortcutRenameValidation.AlreadyExists, UrlShortcutFile.ValidateRename(current, "creative", existing.Contains, out _));
+
+        // Case-only rename is allowed even though a case-insensitive filesystem reports the path as existing.
+        Assert.Equal(ShortcutRenameValidation.Ok, UrlShortcutFile.ValidateRename(current, "Survival", existing.Contains, out var caseRenamed));
+        Assert.Equal(Path.Combine(@"C:\StartMenu\Fluorite Launcher", "Survival.url"), caseRenamed);
+
+        // Invalid filename characters and reserved device names are sanitized.
+        Assert.Equal(ShortcutRenameValidation.Ok, UrlShortcutFile.ValidateRename(current, "Sky:Block?", existing.Contains, out var sanitized));
+        Assert.Equal(Path.Combine(@"C:\StartMenu\Fluorite Launcher", "Sky_Block_.url"), sanitized);
     }
 }

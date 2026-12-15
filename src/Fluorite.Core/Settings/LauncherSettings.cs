@@ -142,6 +142,12 @@ public static class ShortcutPaths
     public static string? NormalizeIconPath(string? path) =>
         string.IsNullOrWhiteSpace(path) ? null : path.Trim();
 
+    /// <summary>Resolves Fluorite's Start menu shortcut folder, or <c>null</c> when the Programs folder is unavailable.</summary>
+    public static string? ResolveStartMenuFolder(string startMenuProgramsFolder) =>
+        string.IsNullOrWhiteSpace(startMenuProgramsFolder)
+            ? null
+            : Path.Combine(startMenuProgramsFolder, StartMenuFolderName);
+
     /// <summary>
     /// Resolves the target directory for <paramref name="location"/>, or <c>null</c> when the user should be asked
     /// (<see cref="ShortcutLocation.AskEachTime"/>, or <see cref="ShortcutLocation.CustomFolder"/> with no folder set).
@@ -150,9 +156,7 @@ public static class ShortcutPaths
         location switch
         {
             ShortcutLocation.Desktop => desktopFolder,
-            ShortcutLocation.StartMenu => string.IsNullOrWhiteSpace(startMenuProgramsFolder)
-                ? desktopFolder
-                : Path.Combine(startMenuProgramsFolder, StartMenuFolderName),
+            ShortcutLocation.StartMenu => ResolveStartMenuFolder(startMenuProgramsFolder) ?? desktopFolder,
             ShortcutLocation.CustomFolder => NormalizeFolder(customFolder),
             ShortcutLocation.AskEachTime => null,
             _ => desktopFolder,

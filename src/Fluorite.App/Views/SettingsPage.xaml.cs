@@ -27,6 +27,7 @@ public sealed partial class SettingsPage : Page
     public System.Collections.ObjectModel.ObservableCollection<ExternalRootItem> Roots { get; } = [];
 
     private static Services.OtherLaunchersService Launchers => App.Get<Services.OtherLaunchersService>();
+    private static Services.ShortcutService Shortcuts => App.Get<Services.ShortcutService>();
 
     private void LoadRoots()
     {
@@ -55,15 +56,19 @@ public sealed partial class SettingsPage : Page
         ShowCurrentSize();
         LoadRoots();
         Launchers.RootsChanged += OnRootsChanged;
+        Shortcuts.StartMenuShortcutsChanged += OnStartMenuShortcutsChanged;
         ViewModel.RefreshDeveloperState();
         if (e.Parameter is string setting && setting.StartsWith("Setting:", StringComparison.Ordinal))
         {
             Reveal(setting["Setting:".Length..]);
         }
+        // Start menu scanning runs off the UI thread; don't block it behind Java discovery.
+        var startMenuTask = ViewModel.RefreshStartMenuShortcutsAsync();
         if (ViewModel.JavaChoices.Count == 0)
             await ViewModel.ScanJavaAsync();
         ViewModel.SyncShortcutSettingsFromCurrent();
         await ViewModel.RefreshShortcutIconPreviewAsync();
+        await startMenuTask;
     }
 
     /// <summary>
@@ -131,6 +136,8 @@ public sealed partial class SettingsPage : Page
         if (App.Window is { } window)
             window.AppWindow.Changed -= OnWindowChanged;
         Launchers.RootsChanged -= OnRootsChanged;
+        Shortcuts.StartMenuShortcutsChanged -= OnStartMenuShortcutsChanged;
+        ViewModel.CancelStartMenuShortcutsLoad();
         DevUnlockBar.IsOpen = false;
         _versionTaps = 0;
     }
@@ -259,6 +266,59 @@ public sealed partial class SettingsPage : Page
     }
 
     private void ShortcutBgFlyout_Closed(object? sender, object e) => ViewModel.SaveShortcutIconBackground();
+
+    // ── Start menu shortcuts ─────────────────────────────────────────────
+
+    private void OnStartMenuShortcutsChanged(object? sender, EventArgs e) =>
+        DispatcherQueue.TryEnqueue(() => _ = ViewModel.RefreshStartMenuShortcutsAsync());
+
+    private async void AddStartMenuShortcut_Click(object sender, RoutedEventArgs e) =>
+        await ViewModel.AddStartMenuShortcutAsync();
+
+    private async void RefreshStartMenuShortcuts_Click(object sender, RoutedEventArgs e) =>
+        await ViewModel.RefreshStartMenuShortcutsAsync();
+
+    private async void RefreshAllStartMenuShortcuts_Click(object sender, RoutedEventArgs e) =>
+        await ViewModel.RefreshAllStartMenuShortcutsAsync();
+
+    private async void RemoveBrokenStartMenuShortcuts_Click(object sender, RoutedEventArgs e) =>
+        await ViewModel.RemoveBrokenStartMenuShortcutsAsync();
+
+    private async void LaunchStartMenuShortcut_Click(object sender, RoutedEventArgs e)
+    {
+        if (Bind.ItemOf<StartMenuShortcutItem>(sender) is { } item)
+            await ViewModel.LaunchStartMenuShortcutAsync(item);
+    }
+
+    private async void RenameStartMenuShortcut_Click(object sender, RoutedEventArgs e)
+    {
+        if (Bind.ItemOf<StartMenuShortcutItem>(sender) is { } item)
+            await ViewModel.RenameStartMenuShortcutAsync(item);
+    }
+
+    private async void EditStartMenuShortcut_Click(object sender, RoutedEventArgs e)
+    {
+        if (Bind.ItemOf<StartMenuShortcutItem>(sender) is { } item)
+            await ViewModel.EditStartMenuShortcutAsync(item);
+    }
+
+    private async void RefreshOneStartMenuShortcut_Click(object sender, RoutedEventArgs e)
+    {
+        if (Bind.ItemOf<StartMenuShortcutItem>(sender) is { } item)
+            await ViewModel.RefreshStartMenuShortcutAsync(item);
+    }
+
+    private void RevealStartMenuShortcut_Click(object sender, RoutedEventArgs e)
+    {
+        if (Bind.ItemOf<StartMenuShortcutItem>(sender) is { } item)
+            SettingsViewModel.RevealStartMenuShortcut(item);
+    }
+
+    private async void RemoveStartMenuShortcut_Click(object sender, RoutedEventArgs e)
+    {
+        if (Bind.ItemOf<StartMenuShortcutItem>(sender) is { } item)
+            await ViewModel.RemoveStartMenuShortcutAsync(item);
+    }
 
     private async void CloneRepo_Click(object sender, RoutedEventArgs e)
     {
