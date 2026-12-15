@@ -5,7 +5,7 @@ namespace Fluorite.App.Services;
 
 /// <summary>
 /// A normalized activation: command line (<c>--page</c>, <c>--launch</c> [<c>--world</c>|<c>--server</c>], <c>--install</c>),
-/// protocol (<c>fluorite://launch/&lt;id&gt;[?world=…|?server=…]</c>, <c>fluorite://instance/&lt;id&gt;</c>,
+/// protocol (<c>fluorite://launch/&lt;uuid|id&gt;[?world=…|?server=…]</c>, <c>fluorite://instance/&lt;uuid|id&gt;</c>,
 /// <c>fluorite://page/&lt;tag&gt;</c>, <c>fluorite://install?…</c>), or file (<c>.mrpack</c>, modpack <c>.zip</c>).
 /// </summary>
 public sealed record ActivationRequest(string? Page = null, string? LaunchInstanceId = null, string? OpenInstanceId = null, IReadOnlyList<string>? Files = null)

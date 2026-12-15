@@ -562,7 +562,7 @@ public sealed partial class MainWindow : Window
         if (instance is null)
             return;
         // A toast's session: where Settings › Open a game's log says.
-        if (session is not null && _runner.Games.FirstOrDefault(g => g.Id == session && g.Instance.Id == id) is { } toasted)
+        if (session is not null && _runner.Games.FirstOrDefault(g => g.Id == session && g.Instance.Id == instance.Id) is { } toasted)
         {
             OpenSession(toasted);
             return;

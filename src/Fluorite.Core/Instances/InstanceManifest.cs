@@ -66,6 +66,13 @@ public sealed class InstanceStats
 public sealed class InstanceManifest
 {
     public int FormatVersion { get; set; } = 1;
+
+    /// <summary>
+    /// Stable per-instance UUID (lowercase hyphenated RFC 4122). Assigned on creation/duplication (and on demand for
+    /// older manifests) so shortcuts and <c>fluorite://</c> links stay tied to this instance even if renamed or moved.
+    /// </summary>
+    public string? Uuid { get; set; }
+
     public string Name { get; set; } = "";
     public string? Group { get; set; }
     public string? Icon { get; set; }
