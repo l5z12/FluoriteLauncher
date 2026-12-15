@@ -55,6 +55,7 @@ public sealed partial class SettingsPage : Page
         ShowCurrentSize();
         LoadRoots();
         Launchers.RootsChanged += OnRootsChanged;
+        ViewModel.RefreshDeveloperState();
         if (e.Parameter is string setting && setting.StartsWith("Setting:", StringComparison.Ordinal))
         {
             Reveal(setting["Setting:".Length..]);
@@ -62,7 +63,6 @@ public sealed partial class SettingsPage : Page
         if (ViewModel.JavaChoices.Count == 0)
             await ViewModel.ScanJavaAsync();
         ViewModel.SyncShortcutSettingsFromCurrent();
-        ViewModel.RefreshDeveloperState();
         await ViewModel.RefreshShortcutIconPreviewAsync();
     }
 
@@ -131,6 +131,8 @@ public sealed partial class SettingsPage : Page
         if (App.Window is { } window)
             window.AppWindow.Changed -= OnWindowChanged;
         Launchers.RootsChanged -= OnRootsChanged;
+        DevUnlockBar.IsOpen = false;
+        _versionTaps = 0;
     }
 
     // ── Launcher window size ─────────────────────────────────────────────

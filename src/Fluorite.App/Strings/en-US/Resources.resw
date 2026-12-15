@@ -1690,7 +1690,7 @@
   <data name="Dev_JdwpPort.Description" xml:space="preserve"><value>TCP port for IntelliJ IDEA, Eclipse or VS Code to attach to (1024–65535)</value></data>
   <data name="Dev_JdwpSuspend.Header" xml:space="preserve"><value>Suspend JVM on startup</value></data>
   <data name="Dev_JdwpSuspend.Description" xml:space="preserve"><value>Wait for a debugger to attach before starting Minecraft (suspend=y)</value></data>
-  <data name="Dev_JdwpPreview.Header" xml:space="preserve"><value>Generated JVM argument (Java 9+)</value></data>
+  <data name="Dev_JdwpPreview.Header" xml:space="preserve"><value>Generated JVM argument (loopback 127.0.0.1)</value></data>
   <data name="Dev_LogLaunchCommand.Header" xml:space="preserve"><value>Echo launch command in session log</value></data>
   <data name="Dev_LogLaunchCommand.Description" xml:space="preserve"><value>Print the redacted command line, Java runtime and working directory into each game log</value></data>
   <data name="Dev_ArgFileMode.Header" xml:space="preserve"><value>Java @argfile mode</value></data>
@@ -1824,6 +1824,7 @@
   <data name="Instance_PreviewLaunch.Content" xml:space="preserve"><value>Preview launch command</value></data>
   <data name="Dev_DryRunTitle" xml:space="preserve"><value>Launch command preview (dry run)</value></data>
   <data name="Dev_DryRunPreparing" xml:space="preserve"><value>Resolving version, Java and classpath…</value></data>
+  <data name="Dev_DryRunActiveError" xml:space="preserve"><value>Stop the running or launching session for this instance before previewing its launch command.</value></data>
   <data name="Dev_CopyCommand" xml:space="preserve"><value>Copy command</value></data>
   <data name="Overview_InternalIds.Text" xml:space="preserve"><value>Internal IDs</value></data>
   <data name="Dev_SessionCommand.Text" xml:space="preserve"><value>Command</value></data>
@@ -1832,11 +1833,11 @@
   <data name="Dev_SessionCommandTitle" xml:space="preserve"><value>Session launch command</value></data>
   <data name="Dev_GroupAdvancedConfig.Text" xml:space="preserve"><value>Advanced configuration (Client IDs, API keys &amp; endpoints)</value></data>
   <data name="Dev_MsClientId.Header" xml:space="preserve"><value>Microsoft Azure Client ID</value></data>
-  <data name="Dev_MsClientId.Description" xml:space="preserve"><value>Custom Azure app client ID for Minecraft sign-in (empty uses Fluorite&apos;s built-in ID; restart for WAM)</value></data>
+  <data name="Dev_MsClientId.Description" xml:space="preserve"><value>Custom Azure app client ID for Minecraft sign-in (empty uses Fluorite&apos;s built-in ID; restart required)</value></data>
   <data name="Dev_MsAuthority.Header" xml:space="preserve"><value>Microsoft OAuth authority</value></data>
-  <data name="Dev_MsAuthority.Description" xml:space="preserve"><value>OAuth 2.0 base URL for device-code, browser and refresh requests (empty uses Microsoft consumers)</value></data>
+  <data name="Dev_MsAuthority.Description" xml:space="preserve"><value>OAuth 2.0 base URL for device-code, browser and refresh requests (empty uses Microsoft consumers; restart required)</value></data>
   <data name="Dev_CurseForgeKey.Header" xml:space="preserve"><value>CurseForge API key</value></data>
-  <data name="Dev_CurseForgeKey.Description" xml:space="preserve"><value>Overrides FLUORITE_CURSEFORGE_API_KEY and the build-time key (sent only to api.curseforge.com; restart required)</value></data>
+  <data name="Dev_CurseForgeKey.Description" xml:space="preserve"><value>Overrides FLUORITE_CURSEFORGE_API_KEY and the build-time key (sent only to api.curseforge.com; stored in settings.json; restart required)</value></data>
   <data name="Dev_CurseForgeKeyBox.PlaceholderText" xml:space="preserve"><value>Built-in / env var</value></data>
   <data name="Dev_ClearButton.Content" xml:space="preserve"><value>Clear</value></data>
   <data name="Dev_DiscordAppId.Header" xml:space="preserve"><value>Discord Application ID</value></data>

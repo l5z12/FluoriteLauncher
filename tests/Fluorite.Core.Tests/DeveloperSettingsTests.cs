@@ -1,5 +1,9 @@
+using System.Net;
+using System.Text;
 using System.Text.Json;
+using Fluorite.Core.Diagnostics;
 using Fluorite.Core.Json;
+using Fluorite.Core.Launch;
 using Fluorite.Core.Net;
 using Fluorite.Core.Settings;
 
@@ -80,22 +84,22 @@ public sealed class DeveloperSettingsTests
     }
 
     [Fact]
-    public void BuildJdwpArgument_RespectsJavaVersionAndEnabledState()
+    public void BuildJdwpArgument_AlwaysBindsLoopbackAndClampsPort()
     {
         var dev = new DeveloperSettings { Enabled = false, EnableJdwp = true, JdwpPort = 5005, JdwpSuspend = false };
         Assert.Null(dev.BuildJdwpArgument(21));
-        Assert.Equal("-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:5005", dev.BuildJdwpArgument(21, forceEnabled: true));
+        Assert.Equal("-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=127.0.0.1:5005", dev.BuildJdwpArgument(21, forceEnabled: true));
 
         dev.Enabled = true;
-        Assert.Equal("-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=5005", dev.BuildJdwpArgument(8));
-        Assert.Equal("-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:5005", dev.BuildJdwpArgument(9));
+        Assert.Equal("-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=127.0.0.1:5005", dev.BuildJdwpArgument(8));
+        Assert.Equal("-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=127.0.0.1:5005", dev.BuildJdwpArgument(9));
 
         dev.JdwpSuspend = true;
         dev.JdwpPort = 99999; // clamped to 65535
-        Assert.Equal("-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=*:65535", dev.BuildJdwpArgument(17));
+        Assert.Equal("-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=127.0.0.1:65535", dev.BuildJdwpArgument(17));
 
         dev.JdwpPort = 80; // clamped to 1024
-        Assert.Equal("-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=1024", dev.BuildJdwpArgument(8));
+        Assert.Equal("-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=127.0.0.1:1024", dev.BuildJdwpArgument(8));
     }
 
     [Fact]
@@ -123,16 +127,32 @@ public sealed class DeveloperSettingsTests
     }
 
     [Fact]
-    public void EnvironmentText_ParsesAndFormatsCleanly()
+    public void EnvironmentText_ParsesLfCrLfAndWinUiCrOnly()
     {
         Assert.Null(DeveloperSettings.ParseEnvironmentText(""));
-        Assert.Null(DeveloperSettings.ParseEnvironmentText("  # comment only\n\ninvalidline"));
+        Assert.Null(DeveloperSettings.ParseEnvironmentText("  # comment only\r\ninvalidline"));
 
-        var parsed = DeveloperSettings.ParseEnvironmentText("# comment\nFOO=bar\n  BAZ = qux=1 \n=emptykey\n");
-        Assert.NotNull(parsed);
-        Assert.Equal(2, parsed.Count);
-        Assert.Equal("bar", parsed["FOO"]);
-        Assert.Equal(" qux=1", parsed["BAZ"]);
+        // LF
+        var parsedLf = DeveloperSettings.ParseEnvironmentText("# comment\nFOO=bar\n  BAZ = qux=1 \n=emptykey\n");
+        Assert.NotNull(parsedLf);
+        Assert.Equal(2, parsedLf.Count);
+        Assert.Equal("bar", parsedLf["FOO"]);
+        Assert.Equal(" qux=1", parsedLf["BAZ"]);
+
+        // WinUI multiline TextBox uses standalone '\r' line breaks
+        var parsedCr = DeveloperSettings.ParseEnvironmentText("A=1\r# skipped\rB=2\rC=three=3");
+        Assert.NotNull(parsedCr);
+        Assert.Equal(3, parsedCr.Count);
+        Assert.Equal("1", parsedCr["A"]);
+        Assert.Equal("2", parsedCr["B"]);
+        Assert.Equal("three=3", parsedCr["C"]);
+
+        // CRLF
+        var parsedCrLf = DeveloperSettings.ParseEnvironmentText("X=10\r\nY=20\r\n");
+        Assert.NotNull(parsedCrLf);
+        Assert.Equal(2, parsedCrLf.Count);
+        Assert.Equal("10", parsedCrLf["X"]);
+        Assert.Equal("20", parsedCrLf["Y"]);
 
         var formatted = DeveloperSettings.FormatEnvironmentText(new Dictionary<string, string>
         {
@@ -156,6 +176,10 @@ public sealed class DeveloperSettingsTests
             FullHashVerification = true,
             DownloadRetryAttempts = 9,
             ShowPerformanceOverlay = true,
+            MicrosoftClientIdOverride = "id",
+            CurseForgeApiKeyOverride = "key",
+            DiscordAppIdOverride = "123456",
+            HttpProxyOverride = "http://127.0.0.1:8888",
         };
         Assert.True(dev.CountActiveOverrides() > 0);
 
@@ -172,13 +196,19 @@ public sealed class DeveloperSettingsTests
     }
 
     [Fact]
-    public void AdvancedConfigOverrides_ValidateNormalizeAndRoundTrip()
+    public void AdvancedConfigOverrides_ValidateNormalizeRedactAndRoundTrip()
     {
         Assert.Equal("https://example.com/api", DeveloperSettings.NormalizeHttpUrl("  https://example.com/api/  "));
         Assert.Equal("http://127.0.0.1:8888", DeveloperSettings.NormalizeHttpUrl("http://127.0.0.1:8888/"));
         Assert.Null(DeveloperSettings.NormalizeHttpUrl("ftp://example.com"));
+        Assert.Null(DeveloperSettings.NormalizeHttpUrl("https://example.com/api?foo=1"));
+        Assert.Null(DeveloperSettings.NormalizeHttpUrl("https://example.com/api#frag"));
         Assert.Null(DeveloperSettings.NormalizeHttpUrl("not a url"));
         Assert.Null(DeveloperSettings.NormalizeHttpUrl("   "));
+
+        Assert.Equal("http://127.0.0.1:8888", DeveloperSettings.RedactProxyUrl("http://user:secret@127.0.0.1:8888/"));
+        Assert.Equal("https://proxy.example.com:3128", DeveloperSettings.RedactProxyUrl("https://proxy.example.com:3128"));
+        Assert.Null(DeveloperSettings.RedactProxyUrl("invalid"));
 
         Assert.Equal("123456789012345678", DeveloperSettings.NormalizeDiscordAppId("  123456789012345678  "));
         Assert.Null(DeveloperSettings.NormalizeDiscordAppId("123abc"));
@@ -215,6 +245,11 @@ public sealed class DeveloperSettingsTests
         Assert.Equal("CustomAgent/1.0", back.Developer.HttpUserAgentOverride);
         Assert.Equal("http://127.0.0.1:8888", back.Developer.HttpProxyOverride);
 
+        // Invalid URLs / Discord IDs don't inflate CountActiveOverrides
+        back.Developer.MclogsEndpointOverride = "not-a-url";
+        back.Developer.DiscordAppIdOverride = "abc";
+        Assert.Equal(7, back.Developer.CountActiveOverrides());
+
         // Disabled master switch suppresses overrides unless forced by --dev.
         back.Developer.Enabled = false;
         Assert.Null(back.Developer.EffectiveOverride(back.Developer.CurseForgeApiKeyOverride));
@@ -222,7 +257,7 @@ public sealed class DeveloperSettingsTests
     }
 
     [Fact]
-    public void MirrorTable_SupportsCustomMirrorBaseUrls()
+    public void MirrorTable_SupportsCustomAndFallsBackOnInvalidMirrorBaseUrls()
     {
         var table = new MirrorTable(DownloadSourceKind.Bmclapi, "https://bmcl.local:8443/", "https://mcim.local:8443/");
         Assert.Equal("https://bmcl.local:8443", table.BmclapiBase);
@@ -233,5 +268,70 @@ public sealed class DeveloperSettingsTests
 
         var modrinthCandidates = table.Candidates("https://api.modrinth.com/v2/search");
         Assert.Equal(new Uri("https://mcim.local:8443/modrinth/v2/search"), modrinthCandidates[0]);
+
+        var fallback = new MirrorTable(DownloadSourceKind.Bmclapi, "ftp://bad", "https://bad?query=1");
+        Assert.Equal(MirrorTable.DefaultBmclapiBase, fallback.BmclapiBase);
+        Assert.Equal(MirrorTable.DefaultMcimBase, fallback.McimBase);
+    }
+
+    [Fact]
+    public void DownloadEngine_CreateDefaultHttpClient_AppliesCustomUserAgentAndIgnoresInvalid()
+    {
+        using var custom = DownloadEngine.CreateDefaultHttpClient("MyDevAgent/2.0", "http://127.0.0.1:8888");
+        Assert.Equal("MyDevAgent/2.0", custom.DefaultRequestHeaders.UserAgent.ToString());
+
+        using var fallback = DownloadEngine.CreateDefaultHttpClient("invalid\r\nheader", "not-a-proxy");
+        Assert.Contains("FluoriteLauncher/", fallback.DefaultRequestHeaders.UserAgent.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task MclogsClient_ValidatesEndpointAndReturnSchemes()
+    {
+        using var http = new HttpClient(new StubHttpHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent("""{"success":true,"id":"abc","url":"http://localhost:8080/abc"}""", Encoding.UTF8, "application/json"),
+        }));
+        var client = new MclogsClient(http);
+
+        Assert.Throws<ArgumentException>(() => client.Endpoint = new Uri("ftp://example.com/1/log"));
+        Assert.Throws<ArgumentException>(() => client.Endpoint = null!);
+
+        // Default HTTPS endpoint must reject an HTTP response URL.
+        await Assert.ThrowsAsync<MclogsException>(() => client.UploadAsync("hello", TestContext.Current.CancellationToken));
+
+        // Local HTTP endpoint allows HTTP response URLs.
+        client.Endpoint = new Uri("http://localhost:8080/1/log");
+        var uploaded = await client.UploadAsync("hello", TestContext.Current.CancellationToken);
+        Assert.Equal(new Uri("http://localhost:8080/abc"), uploaded);
+    }
+
+    [Fact]
+    public void ClasspathStrategy_WriteArgFile_RespectsPruneOldFlag()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "fluorite-argfile-test-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var stale = Path.Combine(dir, "launch-args-stale001.txt");
+            File.WriteAllText(stale, "\"old\"");
+            File.SetLastWriteTimeUtc(stale, DateTime.UtcNow - TimeSpan.FromHours(1));
+
+            var kept = ClasspathStrategy.WriteArgFile(["-Xmx2G"], dir, pruneOld: false);
+            Assert.True(File.Exists(stale));
+            Assert.True(File.Exists(kept));
+
+            _ = ClasspathStrategy.WriteArgFile(["-Xmx2G"], dir, pruneOld: true);
+            Assert.False(File.Exists(stale));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    private sealed class StubHttpHandler(Func<HttpRequestMessage, HttpResponseMessage> handler) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(handler(request));
     }
 }

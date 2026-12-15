@@ -192,9 +192,10 @@ public sealed class DownloadEngine(HttpClient http, DownloadEngineOptions? optio
         var part = item.Path + ".part";
         Exception? last = null;
 
+        var maxAttempts = Math.Max(1, _options.AttemptsPerSource);
         foreach (var source in item.Sources)
         {
-            for (var attempt = 1; attempt <= _options.AttemptsPerSource; attempt++)
+            for (var attempt = 1; attempt <= maxAttempts; attempt++)
             {
                 long countedThisAttempt = 0;
                 try
@@ -256,7 +257,7 @@ public sealed class DownloadEngine(HttpClient http, DownloadEngineOptions? optio
                     last = ex;
                     onBytes(-countedThisAttempt);
                     TryDelete(part);
-                    if (attempt < _options.AttemptsPerSource)
+                    if (attempt < maxAttempts)
                         await Task.Delay(TimeSpan.FromMilliseconds(250 * attempt * attempt + Random.Shared.Next(0, 250)), ct).ConfigureAwait(false);
                 }
             }

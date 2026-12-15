@@ -17,7 +17,7 @@ public static class ClasspathStrategy
     /// deleted first (Java reads its argfile only as it starts). Every argument is quoted; backslashes and quotes are
     /// escaped as Java requires.
     /// </summary>
-    public static string WriteArgFile(IEnumerable<string> args, string directory)
+    public static string WriteArgFile(IEnumerable<string> args, string directory, bool pruneOld = true)
     {
         var sb = new StringBuilder();
         foreach (var a in args)
@@ -38,10 +38,13 @@ public static class ClasspathStrategy
             sb.Append('"').Append('\n');
         }
         Directory.CreateDirectory(directory);
-        foreach (var old in Directory.EnumerateFiles(directory, ArgFilePrefix + "*.txt"))
+        if (pruneOld)
         {
-            if (File.GetLastWriteTimeUtc(old) < DateTime.UtcNow - TimeSpan.FromMinutes(10))
-                DeleteArgFile(old);
+            foreach (var old in Directory.EnumerateFiles(directory, ArgFilePrefix + "*.txt"))
+            {
+                if (File.GetLastWriteTimeUtc(old) < DateTime.UtcNow - TimeSpan.FromMinutes(10))
+                    DeleteArgFile(old);
+            }
         }
         var path = Path.Combine(directory, $"{ArgFilePrefix}-{Guid.NewGuid().ToString("N")[..8]}.txt");
         File.WriteAllText(path, sb.ToString(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));

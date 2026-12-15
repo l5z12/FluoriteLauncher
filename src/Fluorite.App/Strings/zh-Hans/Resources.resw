@@ -1690,7 +1690,7 @@
   <data name="Dev_JdwpPort.Description" xml:space="preserve"><value>供 IntelliJ IDEA、Eclipse 或 VS Code 附加的 TCP 端口 (1024–65535)</value></data>
   <data name="Dev_JdwpSuspend.Header" xml:space="preserve"><value>启动时挂起 JVM</value></data>
   <data name="Dev_JdwpSuspend.Description" xml:space="preserve"><value>在启动 Minecraft 前等待调试器附加 (suspend=y)</value></data>
-  <data name="Dev_JdwpPreview.Header" xml:space="preserve"><value>生成的 JVM 参数 (Java 9+)</value></data>
+  <data name="Dev_JdwpPreview.Header" xml:space="preserve"><value>生成的 JVM 参数（仅本机 127.0.0.1）</value></data>
   <data name="Dev_LogLaunchCommand.Header" xml:space="preserve"><value>在会话日志中输出启动命令</value></data>
   <data name="Dev_LogLaunchCommand.Description" xml:space="preserve"><value>在每个游戏会话日志开头打印脱敏后的启动命令、Java 运行时与工作目录</value></data>
   <data name="Dev_ArgFileMode.Header" xml:space="preserve"><value>Java @argfile 模式</value></data>
@@ -1824,6 +1824,7 @@
   <data name="Instance_PreviewLaunch.Content" xml:space="preserve"><value>预览启动命令</value></data>
   <data name="Dev_DryRunTitle" xml:space="preserve"><value>启动命令预览（试运行）</value></data>
   <data name="Dev_DryRunPreparing" xml:space="preserve"><value>正在解析版本、Java 与类路径…</value></data>
+  <data name="Dev_DryRunActiveError" xml:space="preserve"><value>请先停止此实例正在启动或运行中的会话，再预览启动命令。</value></data>
   <data name="Dev_CopyCommand" xml:space="preserve"><value>复制命令</value></data>
   <data name="Overview_InternalIds.Text" xml:space="preserve"><value>内部 ID</value></data>
   <data name="Dev_SessionCommand.Text" xml:space="preserve"><value>命令</value></data>
@@ -1832,11 +1833,11 @@
   <data name="Dev_SessionCommandTitle" xml:space="preserve"><value>会话启动命令</value></data>
   <data name="Dev_GroupAdvancedConfig.Text" xml:space="preserve"><value>高级配置（Client ID、API 密钥与端点）</value></data>
   <data name="Dev_MsClientId.Header" xml:space="preserve"><value>Microsoft Azure Client ID</value></data>
-  <data name="Dev_MsClientId.Description" xml:space="preserve"><value>用于 Minecraft 登录的自定义 Azure 应用客户端 ID（留空使用 Fluorite 内置 ID；WAM 需重启生效）</value></data>
+  <data name="Dev_MsClientId.Description" xml:space="preserve"><value>用于 Minecraft 登录的自定义 Azure 应用客户端 ID（留空使用 Fluorite 内置 ID；需重启生效）</value></data>
   <data name="Dev_MsAuthority.Header" xml:space="preserve"><value>Microsoft OAuth 授权地址</value></data>
-  <data name="Dev_MsAuthority.Description" xml:space="preserve"><value>设备码、浏览器与令牌刷新使用的 OAuth 2.0 基础 URL（留空使用 Microsoft consumers）</value></data>
+  <data name="Dev_MsAuthority.Description" xml:space="preserve"><value>设备码、浏览器与令牌刷新使用的 OAuth 2.0 基础 URL（留空使用 Microsoft consumers；需重启生效）</value></data>
   <data name="Dev_CurseForgeKey.Header" xml:space="preserve"><value>CurseForge API 密钥</value></data>
-  <data name="Dev_CurseForgeKey.Description" xml:space="preserve"><value>覆盖 FLUORITE_CURSEFORGE_API_KEY 与构建时密钥（仅发送至 api.curseforge.com；需重启生效）</value></data>
+  <data name="Dev_CurseForgeKey.Description" xml:space="preserve"><value>覆盖 FLUORITE_CURSEFORGE_API_KEY 与构建时密钥（仅发送至 api.curseforge.com；保存在 settings.json 中；需重启生效）</value></data>
   <data name="Dev_CurseForgeKeyBox.PlaceholderText" xml:space="preserve"><value>内置 / 环境变量</value></data>
   <data name="Dev_ClearButton.Content" xml:space="preserve"><value>清除</value></data>
   <data name="Dev_DiscordAppId.Header" xml:space="preserve"><value>Discord 应用 ID</value></data>

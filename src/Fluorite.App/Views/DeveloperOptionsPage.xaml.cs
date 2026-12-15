@@ -20,8 +20,6 @@ public sealed partial class DeveloperOptionsPage : Page
 
     public DeveloperOptionsViewModel ViewModel { get; } = App.Get<DeveloperOptionsViewModel>();
 
-    public static double EnabledOpacity(bool enabled) => enabled ? 1.0 : 0.45;
-
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
         ViewModel.SyncFromSettings();
@@ -112,18 +110,20 @@ public sealed partial class DeveloperOptionsPage : Page
             ? DeveloperService.GetLatestLauncherLogPath()
             : DeveloperService.ExceptionsLogPath;
 
-        void Load()
+        async Task LoadAsync()
         {
             var path = CurrentPath();
             pathLabel.Text = path ?? Loc.Get("Dev_LogViewerNone");
             clearExBtn.Visibility = sourcePicker.SelectedIndex == 1 ? Visibility.Visible : Visibility.Collapsed;
-            var text = DeveloperService.ReadLogTail(path, maxLines: 500);
-            logBox.Text = string.IsNullOrEmpty(text) ? Loc.Get("Dev_LogViewerEmpty") : text;
             openFileBtn.IsEnabled = path is not null && File.Exists(path);
+            var (text, error) = await Task.Run(() => DeveloperService.TryReadLogTail(path, maxLines: 500));
+            logBox.Text = error is not null
+                ? error
+                : string.IsNullOrEmpty(text) ? Loc.Get("Dev_LogViewerEmpty") : text;
         }
 
-        sourcePicker.SelectionChanged += (_, _) => Load();
-        refreshBtn.Click += (_, _) => Load();
+        sourcePicker.SelectionChanged += (_, _) => _ = LoadAsync();
+        refreshBtn.Click += (_, _) => _ = LoadAsync();
         copyBtn.Click += (_, _) =>
         {
             try
@@ -145,7 +145,7 @@ public sealed partial class DeveloperOptionsPage : Page
         clearExBtn.Click += (_, _) =>
         {
             DeveloperService.ClearExceptionsLog();
-            Load();
+            _ = LoadAsync();
         };
 
         var toolbar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
@@ -160,7 +160,7 @@ public sealed partial class DeveloperOptionsPage : Page
         panel.Children.Add(pathLabel);
         panel.Children.Add(logBox);
 
-        Load();
+        await LoadAsync();
         await Dialogs.ShowAsync(Dialogs.Create(Loc.Get("Dev_LogViewerTitle"), panel, close: Loc.Get("Common_Close")));
     }
 
@@ -197,41 +197,50 @@ public sealed partial class DeveloperOptionsPage : Page
         var loadFileBtn = new Button { Content = Loc.Get("Dev_CrashTestLoadFile") };
         var analyzeBtn = new Button { Content = Loc.Get("Dev_CrashTestRun"), Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
 
-        void RunAnalysis()
+        async Task RunAnalysisAsync()
         {
-            var text = input.Text ?? "";
+            // WinUI multiline TextBox stores line breaks as standalone '\r'; normalize to '\n' for CrashAnalyzer regexes and evidence slicing.
+            var text = (input.Text ?? "").Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
             if (string.IsNullOrWhiteSpace(text))
             {
                 output.Text = Loc.Get("Dev_CrashTestNoInput");
                 return;
             }
-            var analysis = CrashAnalyzer.Analyze(new CrashContext
+            analyzeBtn.IsEnabled = false;
+            try
             {
-                Log = text,
-                ExitCode = -1,
-                GameDirectory = "",
-            });
-            if (analysis.Findings.Count == 0)
-            {
-                output.Text = Loc.Get("Dev_CrashTestNoFindings");
-                return;
+                var analysis = await Task.Run(() => CrashAnalyzer.Analyze(new CrashContext
+                {
+                    Log = text,
+                    ExitCode = -1,
+                    GameDirectory = null,
+                }));
+                if (analysis.Findings.Count == 0)
+                {
+                    output.Text = Loc.Get("Dev_CrashTestNoFindings");
+                    return;
+                }
+                var lines = new List<string>();
+                foreach (var f in analysis.Findings)
+                {
+                    var item = CrashFindingItem.From(f);
+                    lines.Add($"[{f.Confidence}] {f.Id} — {item.Title}");
+                    if (f.Args.Count > 0)
+                        lines.Add($"  Args: {string.Join(" | ", f.Args)}");
+                    lines.Add($"  Advice: {item.Advice}");
+                    if (!string.IsNullOrEmpty(f.Details))
+                        lines.Add($"  Details: {f.Details}");
+                    lines.Add("");
+                }
+                output.Text = string.Join(Environment.NewLine, lines);
             }
-            var lines = new List<string>();
-            foreach (var f in analysis.Findings)
+            finally
             {
-                var item = CrashFindingItem.From(f);
-                lines.Add($"[{f.Confidence}] {f.Id} — {item.Title}");
-                if (f.Args.Count > 0)
-                    lines.Add($"  Args: {string.Join(" | ", f.Args)}");
-                lines.Add($"  Advice: {item.Advice}");
-                if (!string.IsNullOrEmpty(f.Details))
-                    lines.Add($"  Details: {f.Details}");
-                lines.Add("");
+                analyzeBtn.IsEnabled = true;
             }
-            output.Text = string.Join(Environment.NewLine, lines);
         }
 
-        analyzeBtn.Click += (_, _) => RunAnalysis();
+        analyzeBtn.Click += async (_, _) => await RunAnalysisAsync();
         loadFileBtn.Click += async (_, _) =>
         {
             if (App.Window is null)
@@ -243,15 +252,14 @@ public sealed partial class DeveloperOptionsPage : Page
             WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(App.Window));
             if (await picker.PickSingleFileAsync() is { Path: { Length: > 0 } path })
             {
-                try
+                var (text, error) = await Task.Run(() => DeveloperService.TryReadLogTail(path, maxLines: 2000));
+                if (error is not null)
                 {
-                    input.Text = DeveloperService.ReadLogTail(path, maxLines: 2000);
-                    RunAnalysis();
+                    output.Text = error;
+                    return;
                 }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                {
-                    output.Text = ex.Message;
-                }
+                input.Text = text;
+                await RunAnalysisAsync();
             }
         };
 

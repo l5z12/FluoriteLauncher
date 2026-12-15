@@ -21,8 +21,8 @@ public partial class App : Application
         Environment.SetEnvironmentVariable("WEBVIEW2_USER_DATA_FOLDER", Path.Combine(AppPaths.DataRoot, "cache", "webview2"));
         InitializeComponent();
         UnhandledException += OnUnhandledException;
-        // Initialize DeveloperService early so persisted VerboseLogging and TraceFirstChanceExceptions take effect right away.
-        Get<DeveloperService>().ApplyAll();
+        // Construct DeveloperService early (its constructor calls ApplyAll) so persisted VerboseLogging and TraceFirstChanceExceptions take effect right away.
+        _ = Get<DeveloperService>();
         var keepLogsDays = Get<SettingsService>().Current.LogRetentionDays;
         _ = Task.Run(() => Fluorite.Core.Diagnostics.LogRetention.Prune(AppPaths.LogsDir, keepLogsDays, DateTime.Now));
     }

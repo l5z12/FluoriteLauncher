@@ -230,11 +230,12 @@ public sealed partial class DeveloperOptionsViewModel : ObservableObject
     [ObservableProperty] public partial string WebView2CacheSize { get; set; } = "";
     [ObservableProperty] public partial bool IsBusyCache { get; set; }
     [ObservableProperty] public partial string? CacheStatus { get; set; }
-    [ObservableProperty] public partial string? ActionStatus { get; set; }
+    [ObservableProperty] public partial string? NotificationStatus { get; set; }
+    [ObservableProperty] public partial string? ResetStatus { get; set; }
 
     // ── Property change handlers ─────────────────────────────────────────
 
-    partial void OnEnabledChanged(bool value) => Persist(d => d.Enabled = value);
+    partial void OnEnabledChanged(bool value) => Persist(d => d.Enabled = value, restart: HasStartupOverrides());
     partial void OnVerboseLoggingChanged(bool value) => Persist(d => d.VerboseLogging = value);
     partial void OnTraceFirstChanceExceptionsChanged(bool value) => Persist(d => d.TraceFirstChanceExceptions = value);
     partial void OnShowDeveloperBadgeChanged(bool value) => Persist(d => d.ShowDeveloperBadge = value);
@@ -377,6 +378,14 @@ public sealed partial class DeveloperOptionsViewModel : ObservableObject
     [RelayCommand]
     public async Task RefreshCachesAsync()
     {
+        if (IsBusyCache)
+            return;
+        CacheStatus = null;
+        await MeasureCachesCoreAsync();
+    }
+
+    private async Task MeasureCachesCoreAsync()
+    {
         IsBusyCache = true;
         try
         {
@@ -412,6 +421,8 @@ public sealed partial class DeveloperOptionsViewModel : ObservableObject
 
     private async Task RunClearCacheAsync(Func<CancellationToken, Task<int>> clearAction)
     {
+        if (IsBusyCache)
+            return;
         IsBusyCache = true;
         CacheStatus = null;
         try
@@ -423,7 +434,7 @@ public sealed partial class DeveloperOptionsViewModel : ObservableObject
         {
             IsBusyCache = false;
         }
-        await RefreshCachesAsync();
+        await MeasureCachesCoreAsync();
     }
 
     [RelayCommand]
@@ -451,28 +462,30 @@ public sealed partial class DeveloperOptionsViewModel : ObservableObject
     private void SendTestNotification()
     {
         var sent = _notifications.ShowTestNotification();
-        ActionStatus = Loc.Get(sent ? "Dev_TestNotificationSent" : "Dev_TestNotificationUnavailable");
+        NotificationStatus = Loc.Get(sent ? "Dev_TestNotificationSent" : "Dev_TestNotificationUnavailable");
     }
 
     [RelayCommand]
     private void ResetDefaults()
     {
-        var hadStartupOverrides =
-            !string.IsNullOrWhiteSpace(_dev.Options.MicrosoftClientIdOverride)
-            || !string.IsNullOrWhiteSpace(_dev.Options.MicrosoftAuthorityOverride)
-            || !string.IsNullOrWhiteSpace(_dev.Options.CurseForgeApiKeyOverride)
-            || !string.IsNullOrWhiteSpace(_dev.Options.DiscordAppIdOverride)
-            || !string.IsNullOrWhiteSpace(_dev.Options.BmclapiMirrorOverride)
-            || !string.IsNullOrWhiteSpace(_dev.Options.McimMirrorOverride)
-            || !string.IsNullOrWhiteSpace(_dev.Options.HttpUserAgentOverride)
-            || !string.IsNullOrWhiteSpace(_dev.Options.HttpProxyOverride);
+        var hadStartupOverrides = HasStartupOverrides();
         _dev.Options.ResetToDefaults(keepEnabled: Enabled);
         _dev.SaveAndApply();
         SyncFromSettings();
         if (hadStartupOverrides)
             RestartRequired = true;
-        ActionStatus = Loc.Get("Dev_ResetDone");
+        ResetStatus = Loc.Get("Dev_ResetDone");
     }
+
+    private bool HasStartupOverrides() =>
+        !string.IsNullOrWhiteSpace(_dev.Options.MicrosoftClientIdOverride)
+        || !string.IsNullOrWhiteSpace(_dev.Options.MicrosoftAuthorityOverride)
+        || !string.IsNullOrWhiteSpace(_dev.Options.CurseForgeApiKeyOverride)
+        || !string.IsNullOrWhiteSpace(_dev.Options.DiscordAppIdOverride)
+        || !string.IsNullOrWhiteSpace(_dev.Options.BmclapiMirrorOverride)
+        || !string.IsNullOrWhiteSpace(_dev.Options.McimMirrorOverride)
+        || !string.IsNullOrWhiteSpace(_dev.Options.HttpUserAgentOverride)
+        || !string.IsNullOrWhiteSpace(_dev.Options.HttpProxyOverride);
 
     public Task<string> BuildEnvironmentReportAsync() =>
         _dev.BuildEnvironmentReportAsync(_instances, _java, _runner, _discord, _content, _accounts, _mirrors);

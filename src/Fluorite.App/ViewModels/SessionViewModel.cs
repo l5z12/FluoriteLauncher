@@ -17,7 +17,9 @@ public sealed partial class SessionViewModel : ObservableObject
     private readonly DeveloperService _developer = App.Get<DeveloperService>();
     private readonly DiagnosticsService _diagnostics = App.Get<DiagnosticsService>();
     private readonly GameRunner _runner = App.Get<GameRunner>();
+    private readonly Microsoft.UI.Dispatching.DispatcherQueue? _ui = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
     private bool _detached;
+    private bool _devSubscribed;
 
     /// <summary>The game it follows (while it's on screen): its changes update it, and its number stays taken.</summary>
     private RunningGame? _followed;
@@ -36,6 +38,11 @@ public sealed partial class SessionViewModel : ObservableObject
             _followed = newValue;
             newValue.PropertyChanged += OnGamePropertyChanged;
             newValue.Log.CollectionChanged += OnLogChanged;
+            if (!_devSubscribed)
+            {
+                _developer.Changed += OnDeveloperChanged;
+                _devSubscribed = true;
+            }
             _runner.Shown(newValue);
         }
         if (newValue is not null)
@@ -52,12 +59,27 @@ public sealed partial class SessionViewModel : ObservableObject
 
     private void Unfollow()
     {
+        if (_devSubscribed)
+        {
+            _developer.Changed -= OnDeveloperChanged;
+            _devSubscribed = false;
+        }
         if (_followed is not { } game)
             return;
         _followed = null;
         game.PropertyChanged -= OnGamePropertyChanged;
         game.Log.CollectionChanged -= OnLogChanged;
         _runner.Hidden(game);
+    }
+
+    private void OnDeveloperChanged(object? sender, EventArgs e)
+    {
+        if (_detached)
+            return;
+        if (_ui is { } ui)
+            ui.TryEnqueue(() => { if (!_detached) Update(); });
+        else
+            Update();
     }
 
     private void OnGamePropertyChanged(object? sender, PropertyChangedEventArgs e)

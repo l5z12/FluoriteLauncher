@@ -61,11 +61,13 @@ public sealed partial class MainWindow : Window
         _tray.ExitRequested += (_, _) => DispatcherQueue.TryEnqueue(ExitApplication);
         _notifications.OpenInstanceRequested += (_, open) => DispatcherQueue.TryEnqueue(() => _ = OpenInstanceAsync(open.Instance, launch: false, session: open.Session));
         AppWindow.Closing += OnClosing;
+        AppWindow.Changed += OnAppWindowChanged;
         Activated += (_, args) =>
         {
             // Dialogs open over the window they were asked from: this one, or a game's log window.
             if (args.WindowActivationState != WindowActivationState.Deactivated)
                 Dialogs.SetOwner(this);
+            UpdateHudTimerState();
         };
         ContentFrame.Navigated += (_, _) =>
         {
@@ -240,6 +242,8 @@ public sealed partial class MainWindow : Window
 
     public void NavigateTo(string tag, object? parameter = null)
     {
+        if (string.Equals(tag, "Developer", StringComparison.OrdinalIgnoreCase) && !_developer.IsEnabled)
+            return;
         if (!s_pages.TryGetValue(tag, out var page))
             return;
         SelectNavItem(tag);
@@ -339,7 +343,7 @@ public sealed partial class MainWindow : Window
 
     public void NavigateToDeveloperOptions()
     {
-        if (ContentFrame.CurrentSourcePageType == typeof(DeveloperOptionsPage))
+        if (!_developer.IsEnabled || ContentFrame.CurrentSourcePageType == typeof(DeveloperOptionsPage))
             return;
         ContentFrame.Navigate(typeof(DeveloperOptionsPage), null, new SlideNavigationTransitionInfo { Effect = SlideNavigationTransitionEffect.FromRight });
     }
@@ -699,6 +703,7 @@ public sealed partial class MainWindow : Window
             args.Cancel = true;
             _ = _tray.EnsureAsync();
             AppWindow.Hide();
+            _hudTimer?.Stop();
             return;
         }
         if (!_exiting && ContentFrame.Content is InstancePage { HasUnsavedNotes: true })
@@ -708,6 +713,7 @@ public sealed partial class MainWindow : Window
             ExitApplication();
             return;
         }
+        StopDeveloperChrome();
         SaveOpenSessions();
         SessionWindow.CloseAll(); // Or they'd keep Fluorite running with no launcher to go back to.
         UndoOffer.CommitAll(); // Removals still waiting for Undo are final.
@@ -718,6 +724,7 @@ public sealed partial class MainWindow : Window
     public async void ExitApplication()
     {
         _exiting = true;
+        StopDeveloperChrome();
         SavePlacement();
         await SaveUnsavedAsync();
         SaveOpenSessions();
@@ -1025,9 +1032,24 @@ public sealed partial class MainWindow : Window
     {
         ShowFlagsInTitle();
         DevBadgeButton.Visibility = _developer.ShowDeveloperBadge ? Visibility.Visible : Visibility.Collapsed;
+        if (!_developer.IsEnabled)
+            PruneDeveloperHistory();
+        UpdateHudTimerState();
+        UpdateTitleBarRegions();
+    }
+
+    private void OnAppWindowChanged(AppWindow sender, AppWindowChangedEventArgs args)
+    {
+        if (args.DidVisibilityChange || args.DidPresenterChange)
+            UpdateHudTimerState();
+    }
+
+    private void UpdateHudTimerState()
+    {
         var showHud = _developer.ShowPerformanceOverlay;
         DevHudText.Visibility = showHud ? Visibility.Visible : Visibility.Collapsed;
-        if (showHud)
+        var visible = AppWindow.IsVisible && AppWindow.Presenter is not OverlappedPresenter { State: OverlappedPresenterState.Minimized };
+        if (showHud && visible)
         {
             if (_hudTimer is null)
             {
@@ -1043,12 +1065,30 @@ public sealed partial class MainWindow : Window
         {
             _hudTimer?.Stop();
         }
-        UpdateTitleBarRegions();
+    }
+
+    private void StopDeveloperChrome()
+    {
+        _hudTimer?.Stop();
+        _developer.Changed -= OnDeveloperChanged;
+    }
+
+    private void PruneDeveloperHistory()
+    {
+        foreach (var stack in new[] { ContentFrame.BackStack, ContentFrame.ForwardStack })
+        {
+            for (var i = stack.Count - 1; i >= 0; i--)
+            {
+                if (stack[i].SourcePageType == typeof(DeveloperOptionsPage))
+                    stack.RemoveAt(i);
+            }
+        }
+        BackButton.IsEnabled = CanGoBack;
     }
 
     private void UpdateDevHud()
     {
-        var snap = DeveloperService.CaptureMemory();
+        var snap = DeveloperService.CaptureHudMemory();
         var page = ContentFrame.Content?.GetType().Name.Replace("Page", "", StringComparison.Ordinal) ?? "-";
         DevHudText.Text = string.Format(System.Globalization.CultureInfo.InvariantCulture,
             "{0} | {1:0.0} MB heap, {2:0.0} MB WS, GC {3}/{4}/{5}",

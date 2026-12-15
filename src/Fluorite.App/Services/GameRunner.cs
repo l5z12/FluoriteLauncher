@@ -1195,33 +1195,52 @@ public sealed class GameRunner(
     /// </summary>
     public async Task<(PreparedLaunch Prepared, string RedactedCommand)> PrepareDryRunAsync(GameInstance instance, CancellationToken ct = default)
     {
-        var secrets = new List<string>();
-        GameSession session;
+        if (Find(instance) is not null)
+            throw new InvalidOperationException(Loc.Get("Dev_DryRunActiveError"));
+
+        var gate = PreparingGate(instance);
+        await gate.WaitAsync(ct);
         try
         {
-            var account = await ResolveAccountAsync(instance, null, ct);
-            session = new GameSession(account.PlayerName, account.Uuid, "00000000000000000000000000000000", account.Kind switch
-            {
-                AccountKind.Microsoft => "msa",
-                AccountKind.Yggdrasil => "mojang",
-                _ => "legacy",
-            });
-            if (account.LoginName is { } login)
-                secrets.Add(login);
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException)
-        {
-            session = new GameSession("DevPreview", "00000000000000000000000000000000", "00000000000000000000000000000000", "legacy");
-        }
-        secrets.Add(session.AccessToken);
+            if (Find(instance) is not null)
+                throw new InvalidOperationException(Loc.Get("Dev_DryRunActiveError"));
 
-        var options = BuildOptions(instance, session, quickPlay: null, stdOutPath: null, stdErrPath: null, out _);
-        var versionId = ComponentResolver.LaunchVersionId(instance.Manifest);
-        var prepared = await Task.Run(() => pipeline.ForStore(instance.Store, http).PrepareAsync(versionId, options, null, ct), ct);
-        var redacted = prepared.Command.ToDisplayString(secrets);
-        if (prepared.ArgumentFile is { } argFile && !developer.KeepArgFile)
-            ClasspathStrategy.DeleteArgFile(argFile);
-        return (prepared, redacted);
+            var secrets = new List<string>();
+            GameSession session;
+            try
+            {
+                var account = await ResolveAccountAsync(instance, null, ct);
+                session = new GameSession(account.PlayerName, account.Uuid, "00000000000000000000000000000000", account.Kind switch
+                {
+                    AccountKind.Microsoft => "msa",
+                    AccountKind.Yggdrasil => "mojang",
+                    _ => "legacy",
+                });
+                if (account.LoginName is { } login)
+                    secrets.Add(login);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException)
+            {
+                session = new GameSession("DevPreview", "00000000000000000000000000000000", "00000000000000000000000000000000", "legacy");
+            }
+            secrets.Add(session.AccessToken);
+
+            // Ensure any mod loader profile is installed before resolving, just like a real launch.
+            var versionId = await Task.Run(() => loaders.EnsureInstalledAsync(instance, () => registry.SaveAsync(instance), null, null, ct), ct);
+            // Force inline arguments for dry-run inspection so the full redacted command is always visible without writing temp argfiles.
+            var options = BuildOptions(instance, session, quickPlay: null, stdOutPath: null, stdErrPath: null, out _) with
+            {
+                ArgFileThreshold = int.MaxValue,
+                KeepArgFile = false,
+            };
+            var prepared = await Task.Run(() => pipeline.ForStore(instance.Store, http).PrepareAsync(versionId, options, null, ct), ct);
+            var redacted = prepared.Command.ToDisplayString(secrets);
+            return (prepared, redacted);
+        }
+        finally
+        {
+            gate.Release();
+        }
     }
 
     /// <param name="autoMemory">Set when the memory was sized automatically: the inputs, for the log.</param>

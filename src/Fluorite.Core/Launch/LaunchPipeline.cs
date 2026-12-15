@@ -324,7 +324,7 @@ public sealed class LaunchPipeline(
         var scratch = Path.Combine(Dirs.VersionDir(versionId), ".fluorite");
         if (runtime.Major >= 9)
         {
-            var file = ClasspathStrategy.WriteArgFile(args, scratch);
+            var file = ClasspathStrategy.WriteArgFile(args, scratch, pruneOld: !o.KeepArgFile);
             CoreLog.UsingArgFile(_logger, length, file);
             return (["@" + file], file);
         }

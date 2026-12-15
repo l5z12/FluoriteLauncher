@@ -148,11 +148,10 @@ public sealed class DeveloperSettings
 
     public static string BuildJdwpArgument(int port, bool suspend, int javaMajor)
     {
+        _ = javaMajor; // Loopback 127.0.0.1:<port> is valid on Java 8 and Java 9+ and never exposes JDWP to the LAN.
         var clampedPort = Math.Clamp(port, MinJdwpPort, MaxJdwpPort);
         var suspendFlag = suspend ? "y" : "n";
-        // Java 9+ defaults address=port to loopback only unless prefixed with "*:"; Java 8 rejects "*:".
-        var address = javaMajor >= 9 ? $"*:{clampedPort}" : clampedPort.ToString(CultureInfo.InvariantCulture);
-        return $"-agentlib:jdwp=transport=dt_socket,server=y,suspend={suspendFlag},address={address}";
+        return $"-agentlib:jdwp=transport=dt_socket,server=y,suspend={suspendFlag},address=127.0.0.1:{clampedPort}";
     }
 
     public int ResolveArgFileThreshold(bool forceEnabled = false)
@@ -197,14 +196,14 @@ public sealed class DeveloperSettings
         if (PretendArm64) count++;
         if (ShowInternalIds) count++;
         if (!string.IsNullOrWhiteSpace(MicrosoftClientIdOverride)) count++;
-        if (!string.IsNullOrWhiteSpace(MicrosoftAuthorityOverride)) count++;
+        if (NormalizeHttpUrl(MicrosoftAuthorityOverride) is not null) count++;
         if (!string.IsNullOrWhiteSpace(CurseForgeApiKeyOverride)) count++;
-        if (!string.IsNullOrWhiteSpace(DiscordAppIdOverride)) count++;
-        if (!string.IsNullOrWhiteSpace(MclogsEndpointOverride)) count++;
-        if (!string.IsNullOrWhiteSpace(BmclapiMirrorOverride)) count++;
-        if (!string.IsNullOrWhiteSpace(McimMirrorOverride)) count++;
+        if (NormalizeDiscordAppId(DiscordAppIdOverride) is not null) count++;
+        if (NormalizeHttpUrl(MclogsEndpointOverride) is not null) count++;
+        if (NormalizeHttpUrl(BmclapiMirrorOverride) is not null) count++;
+        if (NormalizeHttpUrl(McimMirrorOverride) is not null) count++;
         if (!string.IsNullOrWhiteSpace(HttpUserAgentOverride)) count++;
-        if (!string.IsNullOrWhiteSpace(HttpProxyOverride)) count++;
+        if (NormalizeHttpUrl(HttpProxyOverride) is not null) count++;
         return count;
     }
 
@@ -212,16 +211,32 @@ public sealed class DeveloperSettings
     public static string? NormalizeText(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
-    /// <summary>Validates an absolute HTTP(S) base URL override (trailing slash trimmed), or null if invalid/empty.</summary>
+    /// <summary>
+    /// Validates an absolute HTTP(S) base URL override (trailing slash trimmed, non-empty host, no query/fragment),
+    /// or returns null if invalid/empty.
+    /// </summary>
     public static string? NormalizeHttpUrl(string? value)
     {
         if (string.IsNullOrWhiteSpace(value))
             return null;
         var trimmed = value.Trim().TrimEnd('/');
-        return Uri.TryCreate(trimmed, UriKind.Absolute, out var uri)
-            && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
-            ? trimmed
-            : null;
+        if (!Uri.TryCreate(trimmed, UriKind.Absolute, out var uri))
+            return null;
+        if (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)
+            return null;
+        if (string.IsNullOrEmpty(uri.Host) || !string.IsNullOrEmpty(uri.Query) || !string.IsNullOrEmpty(uri.Fragment))
+            return null;
+        return trimmed;
+    }
+
+    /// <summary>Removes any embedded <c>user:pass@</c> credentials from a proxy URL before logging or copying.</summary>
+    public static string? RedactProxyUrl(string? value)
+    {
+        if (NormalizeHttpUrl(value) is not { } valid || !Uri.TryCreate(valid, UriKind.Absolute, out var uri))
+            return null;
+        return string.IsNullOrEmpty(uri.UserInfo)
+            ? valid
+            : new UriBuilder(uri) { UserName = "", Password = "" }.Uri.GetLeftPart(UriPartial.Path).TrimEnd('/');
     }
 
     /// <summary>Validates a Discord application ID override (ASCII digits only), or null if invalid/empty.</summary>
@@ -282,7 +297,7 @@ public sealed class DeveloperSettings
         if (string.IsNullOrWhiteSpace(text))
             return null;
         Dictionary<string, string>? map = null;
-        foreach (var raw in text.Split('\n'))
+        foreach (var raw in text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
         {
             var line = raw.Trim();
             if (line.Length == 0 || line.StartsWith('#'))

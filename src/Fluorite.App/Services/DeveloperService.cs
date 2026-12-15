@@ -22,6 +22,8 @@ using Serilog.Events;
 
 namespace Fluorite.App.Services;
 
+public sealed record HudMemorySnapshot(double ManagedHeapMb, double WorkingSetMb, int Gen0, int Gen1, int Gen2);
+
 public sealed record MemorySnapshot(
     double ManagedHeapMb,
     double WorkingSetMb,
@@ -53,7 +55,10 @@ public sealed class DeveloperService
     private readonly DownloadEngineOptions _downloadOptions;
     private readonly MicrosoftAuthOptions _microsoftAuth;
     private readonly MclogsClient _mclogs;
-    private readonly Lock _exceptionLogGate = new();
+    private readonly string? _startupProxyRedacted;
+    private readonly string? _startupUserAgent;
+    private static readonly Lock s_exceptionLogGate = new();
+    [ThreadStatic] private static bool s_inFirstChance;
     private bool _firstChanceHooked;
 
     public DeveloperService(
@@ -68,6 +73,10 @@ public sealed class DeveloperService
         _downloadOptions = downloadOptions;
         _microsoftAuth = microsoftAuth;
         _mclogs = mclogs;
+        var dev = settings.Current.Developer;
+        var forceDev = StartupFlags.Current.Developer;
+        _startupProxyRedacted = DeveloperSettings.RedactProxyUrl(dev.EffectiveOverride(dev.HttpProxyOverride, forceDev));
+        _startupUserAgent = dev.EffectiveOverride(dev.HttpUserAgentOverride, forceDev);
         ApplyAll();
     }
 
@@ -117,16 +126,12 @@ public sealed class DeveloperService
 
     public void NotifyChanged() => Changed?.Invoke(this, EventArgs.Empty);
 
-    /// <summary>Applies all live runtime developer hooks (logging, exceptions, downloads, endpoints, WinUI DebugSettings).</summary>
+    /// <summary>Applies all live runtime developer hooks (logging, exceptions, downloads, mclo.gs endpoint, WinUI DebugSettings).</summary>
     public void ApplyAll()
     {
         _logLevel.MinimumLevel = EffectiveVerboseLogging ? LogEventLevel.Debug : LogEventLevel.Information;
         _downloadOptions.VerifyMode = Options.EffectiveVerifyMode(StartupFlags.Current.Developer);
         _downloadOptions.AttemptsPerSource = Options.EffectiveDownloadAttempts(StartupFlags.Current.Developer);
-        _microsoftAuth.ClientId = Options.EffectiveOverride(Options.MicrosoftClientIdOverride, StartupFlags.Current.Developer)
-            ?? MicrosoftAuthOptions.FluoriteClientId;
-        _microsoftAuth.Authority = DeveloperSettings.NormalizeHttpUrl(Options.EffectiveOverride(Options.MicrosoftAuthorityOverride, StartupFlags.Current.Developer))
-            ?? "https://login.microsoftonline.com/consumers/oauth2/v2.0";
         var mclogsUrl = DeveloperSettings.NormalizeHttpUrl(Options.EffectiveOverride(Options.MclogsEndpointOverride, StartupFlags.Current.Developer));
         _mclogs.Endpoint = mclogsUrl is not null ? new Uri(mclogsUrl) : new Uri(MclogsClient.DefaultEndpointUrl);
         ApplyFirstChanceTracing();
@@ -169,17 +174,26 @@ public sealed class DeveloperService
 
     private void OnFirstChanceException(object? sender, FirstChanceExceptionEventArgs e)
     {
-        var path = ExceptionsLogPath;
-        lock (_exceptionLogGate)
+        // Guard against re-entrant exceptions thrown while writing to exceptions.log (would otherwise StackOverflow).
+        if (s_inFirstChance)
+            return;
+        s_inFirstChance = true;
+        try
         {
-            try
+            var path = ExceptionsLogPath;
+            lock (s_exceptionLogGate)
             {
+                Directory.CreateDirectory(AppPaths.LogsDir);
                 File.AppendAllText(path,
                     $"{DateTime.Now:HH:mm:ss.fff} [T{Environment.CurrentManagedThreadId}] {e.Exception.GetType().FullName}: {e.Exception.Message}\n{Environment.StackTrace}\n\n");
             }
-            catch (IOException)
-            {
-            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+        }
+        finally
+        {
+            s_inFirstChance = false;
         }
     }
 
@@ -210,10 +224,10 @@ public sealed class DeveloperService
     }
 
     /// <summary>Reads the last <paramref name="maxLines"/> lines of a log file without locking out active writers.</summary>
-    public static string ReadLogTail(string? path, int maxLines = 400)
+    public static (string Text, string? Error) TryReadLogTail(string? path, int maxLines = 400)
     {
         if (string.IsNullOrEmpty(path) || !File.Exists(path))
-            return "";
+            return ("", null);
         try
         {
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
@@ -224,30 +238,41 @@ public sealed class DeveloperService
             var text = reader.ReadToEnd();
             var lines = text.Split('\n');
             if (lines.Length <= maxLines)
-                return text;
-            return string.Join('\n', lines[^maxLines..]);
+                return (text, null);
+            return (string.Join('\n', lines[^maxLines..]), null);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return ex.Message;
+            return ("", ex.Message);
         }
     }
 
     public static bool ClearExceptionsLog()
     {
-        try
+        lock (s_exceptionLogGate)
         {
-            if (File.Exists(ExceptionsLogPath))
-                File.WriteAllText(ExceptionsLogPath, "");
-            return true;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return false;
+            try
+            {
+                if (File.Exists(ExceptionsLogPath))
+                    File.WriteAllText(ExceptionsLogPath, "");
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return false;
+            }
         }
     }
 
     // ── Memory & GC ──────────────────────────────────────────────────────
+
+    /// <summary>Lightweight allocation-free snapshot for the 1s title-bar HUD (avoids Process.Threads enumeration).</summary>
+    public static HudMemorySnapshot CaptureHudMemory() => new(
+        GC.GetTotalMemory(forceFullCollection: false) / 1_048_576.0,
+        Environment.WorkingSet / 1_048_576.0,
+        GC.CollectionCount(0),
+        GC.CollectionCount(1),
+        GC.CollectionCount(2));
 
     public static MemorySnapshot CaptureMemory()
     {
@@ -369,28 +394,36 @@ public sealed class DeveloperService
             return 0;
         var count = 0;
         var dir = new DirectoryInfo(path);
-        foreach (var file in dir.EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint }))
+        var fileOpts = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
+        try
         {
-            ct.ThrowIfCancellationRequested();
-            try
+            foreach (var file in dir.EnumerateFiles("*", fileOpts))
             {
-                file.Delete();
-                count++;
+                ct.ThrowIfCancellationRequested();
+                try
+                {
+                    file.Delete();
+                    count++;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                }
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            var dirOpts = new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
+            foreach (var sub in dir.EnumerateDirectories("*", dirOpts))
             {
+                ct.ThrowIfCancellationRequested();
+                try
+                {
+                    sub.Delete(recursive: true);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                }
             }
         }
-        foreach (var sub in dir.EnumerateDirectories())
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            ct.ThrowIfCancellationRequested();
-            try
-            {
-                sub.Delete(recursive: true);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-            }
         }
         return count;
     }
@@ -401,7 +434,13 @@ public sealed class DeveloperService
     {
         if (Environment.ProcessPath is not { Length: > 0 } exe)
             return;
-        Process.Start(new ProcessStartInfo(exe, "--fresh") { UseShellExecute = false });
+        try
+        {
+            using var proc = Process.Start(new ProcessStartInfo(exe, "--fresh") { UseShellExecute = false });
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException or InvalidOperationException)
+        {
+        }
     }
 
     public static void OpenPath(string path, bool createDir = false)
@@ -471,8 +510,8 @@ public sealed class DeveloperService
         sb.AppendLine(inv, $"Microsoft Authority: {_microsoftAuth.Authority}");
         sb.AppendLine(inv, $"Discord RPC: {(discord.IsAvailable ? $"AppId {discord.ActiveApplicationId}" : "Unavailable")} (Enabled: {_settings.Current.ShowDiscordPresence})");
         sb.AppendLine(inv, $"mclo.gs Endpoint: {_mclogs.Endpoint}");
-        sb.AppendLine(inv, $"HTTP Proxy: {d.EffectiveOverride(d.HttpProxyOverride, StartupFlags.Current.Developer) ?? "(system)"}");
-        sb.AppendLine(inv, $"HTTP User-Agent: {d.EffectiveOverride(d.HttpUserAgentOverride, StartupFlags.Current.Developer) ?? "(default)"}");
+        sb.AppendLine(inv, $"HTTP Proxy: {_startupProxyRedacted ?? "(system)"}");
+        sb.AppendLine(inv, $"HTTP User-Agent: {_startupUserAgent ?? "(default)"}");
         sb.AppendLine(inv, $"WAM Broker Present: {accounts.Broker is not null}");
         sb.AppendLine();
 
