@@ -905,16 +905,30 @@ public sealed partial class SettingsViewModel : ObservableObject
     public ObservableCollection<StartMenuShortcutItem> StartMenuShortcuts { get; } = [];
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowStartMenuProgress))]
+    [NotifyPropertyChangedFor(nameof(CanRunStartMenuBulkAction))]
+    [NotifyPropertyChangedFor(nameof(HasStartMenuBulkActions))]
     [NotifyPropertyChangedFor(nameof(ShowStartMenuLoadingState))]
     [NotifyPropertyChangedFor(nameof(ShowStartMenuEmptyState))]
     [NotifyPropertyChangedFor(nameof(StartMenuShortcutsSummary))]
     public partial bool IsLoadingStartMenuShortcuts { get; set; }
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowStartMenuProgress))]
+    [NotifyPropertyChangedFor(nameof(CanRunStartMenuBulkAction))]
+    public partial bool IsBusyStartMenuShortcuts { get; set; }
+
     private CancellationTokenSource? _startMenuLoadCts;
     private bool _startMenuFolderExists;
     private bool _hasLoadedStartMenuShortcuts;
 
+    public bool ShowStartMenuProgress => IsLoadingStartMenuShortcuts || IsBusyStartMenuShortcuts;
+
+    public bool CanRunStartMenuBulkAction => !IsLoadingStartMenuShortcuts && !IsBusyStartMenuShortcuts;
+
     public bool CanOpenStartMenuFolder => _startMenuFolderExists;
+
+    public bool HasStartMenuShortcuts => StartMenuShortcuts.Count > 0;
 
     public int BrokenStartMenuCount => StartMenuShortcuts.Count(s => s.IsBroken);
 
@@ -922,7 +936,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public bool HasRefreshableStartMenuShortcuts => StartMenuShortcuts.Any(s => s.CanEdit);
 
-    public bool HasStartMenuBulkActions => HasRefreshableStartMenuShortcuts || HasBrokenStartMenuShortcuts;
+    public bool HasStartMenuBulkActions => _hasLoadedStartMenuShortcuts && !IsLoadingStartMenuShortcuts;
 
     public bool ShowStartMenuLoadingState => IsLoadingStartMenuShortcuts && StartMenuShortcuts.Count == 0;
 
@@ -1134,8 +1148,30 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
     }
 
+    public async Task AddAllStartMenuShortcutsAsync()
+    {
+        if (IsBusyStartMenuShortcuts)
+            return;
+        IsBusyStartMenuShortcuts = true;
+        try
+        {
+            await _shortcuts.AddAllMissingStartMenuShortcutsAsync(StartMenuShortcuts.Select(i => i.Entry).ToList());
+        }
+        catch (Exception ex) when (ShortcutService.IsWriteError(ex))
+        {
+            await Dialogs.ShowMessageAsync(Loc.Get("StartMenu_AddAllTitle"), Loc.Format("Shortcut_Failed", ex.Message));
+        }
+        finally
+        {
+            IsBusyStartMenuShortcuts = false;
+        }
+    }
+
     public async Task RefreshAllStartMenuShortcutsAsync()
     {
+        if (IsBusyStartMenuShortcuts)
+            return;
+        IsBusyStartMenuShortcuts = true;
         try
         {
             await _shortcuts.RefreshAllStartMenuShortcutsAsync(StartMenuShortcuts.Select(i => i.Entry).ToList());
@@ -1143,6 +1179,10 @@ public sealed partial class SettingsViewModel : ObservableObject
         catch (Exception ex) when (ShortcutService.IsWriteError(ex))
         {
             await Dialogs.ShowMessageAsync(Loc.Get("Settings_StartMenuShortcuts/Header"), Loc.Format("Shortcut_Failed", ex.Message));
+        }
+        finally
+        {
+            IsBusyStartMenuShortcuts = false;
         }
     }
 
@@ -1173,6 +1213,8 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public async Task RemoveBrokenStartMenuShortcutsAsync()
     {
+        if (IsBusyStartMenuShortcuts)
+            return;
         var broken = StartMenuShortcuts.Where(s => s.IsBroken).Select(s => s.FilePath).ToList();
         if (broken.Count == 0)
             return;
@@ -1184,19 +1226,57 @@ public sealed partial class SettingsViewModel : ObservableObject
             != Microsoft.UI.Xaml.Controls.ContentDialogResult.Primary)
             return;
 
+        IsBusyStartMenuShortcuts = true;
         try
         {
-            _shortcuts.DeleteStartMenuShortcuts(broken);
+            await Task.Run(() => _shortcuts.DeleteStartMenuShortcuts(broken));
         }
         catch (Exception ex) when (ShortcutService.IsWriteError(ex) || ex is System.ComponentModel.Win32Exception)
         {
             await Dialogs.ShowMessageAsync(Loc.Get("StartMenu_RemoveBrokenTitle"), ex.Message);
         }
+        finally
+        {
+            IsBusyStartMenuShortcuts = false;
+        }
+    }
+
+    public async Task RemoveAllStartMenuShortcutsAsync()
+    {
+        if (IsBusyStartMenuShortcuts)
+            return;
+        var all = StartMenuShortcuts.Select(s => s.FilePath).ToList();
+        if (all.Count == 0)
+            return;
+
+        var message = all.Count == 1
+            ? Loc.Get("StartMenu_RemoveAllConfirmOne")
+            : Loc.Format("StartMenu_RemoveAllConfirmMany", all.Count);
+        if (await Dialogs.ShowAsync(Loc.Get("StartMenu_RemoveAllTitle"), Dialogs.Text(message), Loc.Get("StartMenu_RemoveAllAction"))
+            != Microsoft.UI.Xaml.Controls.ContentDialogResult.Primary)
+            return;
+
+        IsBusyStartMenuShortcuts = true;
+        try
+        {
+            await Task.Run(() => _shortcuts.DeleteStartMenuShortcuts(all));
+        }
+        catch (Exception ex) when (ShortcutService.IsWriteError(ex) || ex is System.ComponentModel.Win32Exception)
+        {
+            await Dialogs.ShowMessageAsync(Loc.Get("StartMenu_RemoveAllTitle"), ex.Message);
+        }
+        finally
+        {
+            IsBusyStartMenuShortcuts = false;
+        }
     }
 
     private void NotifyStartMenuProperties()
     {
+        OnPropertyChanged(nameof(ShowStartMenuProgress));
+        OnPropertyChanged(nameof(CanRunStartMenuBulkAction));
         OnPropertyChanged(nameof(CanOpenStartMenuFolder));
+        OnPropertyChanged(nameof(HasStartMenuShortcuts));
         OnPropertyChanged(nameof(BrokenStartMenuCount));
         OnPropertyChanged(nameof(HasBrokenStartMenuShortcuts));
         OnPropertyChanged(nameof(HasRefreshableStartMenuShortcuts));

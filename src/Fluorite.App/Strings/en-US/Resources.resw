@@ -411,8 +411,10 @@
   <data name="Settings_StartMenuAdd.Content" xml:space="preserve"><value>Add…</value></data>
   <data name="Settings_StartMenuRefresh.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Refresh Start menu shortcuts</value></data>
   <data name="Settings_StartMenuRefresh.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Refresh</value></data>
+  <data name="Settings_StartMenuAddAll.Content" xml:space="preserve"><value>Add all instances</value></data>
   <data name="Settings_StartMenuRefreshAll.Content" xml:space="preserve"><value>Refresh all icons</value></data>
   <data name="Settings_StartMenuRemoveBroken" xml:space="preserve"><value>Remove broken ({0})</value></data>
+  <data name="Settings_StartMenuRemoveAll.Content" xml:space="preserve"><value>Remove all</value></data>
   <data name="Settings_StartMenuLaunch.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Launch shortcut</value></data>
   <data name="Settings_StartMenuLaunch.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Launch</value></data>
   <data name="Settings_StartMenuMore.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>More shortcut actions</value></data>
@@ -539,6 +541,10 @@
   <data name="StartMenu_AddAction" xml:space="preserve"><value>Add</value></data>
   <data name="StartMenu_CustomizeAction" xml:space="preserve"><value>Customize…</value></data>
   <data name="StartMenu_NoInstances" xml:space="preserve"><value>Create an instance first before adding a Start menu shortcut.</value></data>
+  <data name="StartMenu_AddAllTitle" xml:space="preserve"><value>Add all instances</value></data>
+  <data name="StartMenu_AddAllAlreadyPresent" xml:space="preserve"><value>Every visible instance already has a Start menu shortcut.</value></data>
+  <data name="StartMenu_AddAllConfirmOne" xml:space="preserve"><value>Create a Start menu shortcut for 1 instance?</value></data>
+  <data name="StartMenu_AddAllConfirmMany" xml:space="preserve"><value>Create Start menu shortcuts for {0} instances?</value></data>
   <data name="StartMenu_EditTitle" xml:space="preserve"><value>Edit Start menu shortcut</value></data>
   <data name="StartMenu_RenameTitle" xml:space="preserve"><value>Rename shortcut</value></data>
   <data name="StartMenu_RenameAction" xml:space="preserve"><value>Rename</value></data>
@@ -547,6 +553,10 @@
   <data name="StartMenu_RemoveBrokenConfirmOne" xml:space="preserve"><value>Move 1 broken Start menu shortcut to the Recycle Bin?</value></data>
   <data name="StartMenu_RemoveBrokenConfirmMany" xml:space="preserve"><value>Move {0} broken Start menu shortcuts to the Recycle Bin?</value></data>
   <data name="StartMenu_RemoveBrokenAction" xml:space="preserve"><value>Remove</value></data>
+  <data name="StartMenu_RemoveAllTitle" xml:space="preserve"><value>Remove all shortcuts</value></data>
+  <data name="StartMenu_RemoveAllConfirmOne" xml:space="preserve"><value>Move 1 Start menu shortcut to the Recycle Bin?</value></data>
+  <data name="StartMenu_RemoveAllConfirmMany" xml:space="preserve"><value>Move all {0} Start menu shortcuts to the Recycle Bin?</value></data>
+  <data name="StartMenu_RemoveAllAction" xml:space="preserve"><value>Remove all</value></data>
   <data name="StartMenu_MissingInstance" xml:space="preserve"><value>Instance not found</value></data>
   <data name="StartMenu_MissingWorld" xml:space="preserve"><value>World "{0}" not found · {1}</value></data>
   <data name="StartMenu_TargetInstance" xml:space="preserve"><value>{0} · {1}</value></data>

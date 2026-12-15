@@ -275,6 +275,9 @@ public sealed partial class SettingsPage : Page
     private async void AddStartMenuShortcut_Click(object sender, RoutedEventArgs e) =>
         await ViewModel.AddStartMenuShortcutAsync();
 
+    private async void AddAllStartMenuShortcuts_Click(object sender, RoutedEventArgs e) =>
+        await ViewModel.AddAllStartMenuShortcutsAsync();
+
     private async void RefreshStartMenuShortcuts_Click(object sender, RoutedEventArgs e) =>
         await ViewModel.RefreshStartMenuShortcutsAsync();
 
@@ -283,6 +286,9 @@ public sealed partial class SettingsPage : Page
 
     private async void RemoveBrokenStartMenuShortcuts_Click(object sender, RoutedEventArgs e) =>
         await ViewModel.RemoveBrokenStartMenuShortcutsAsync();
+
+    private async void RemoveAllStartMenuShortcuts_Click(object sender, RoutedEventArgs e) =>
+        await ViewModel.RemoveAllStartMenuShortcutsAsync();
 
     private async void LaunchStartMenuShortcut_Click(object sender, RoutedEventArgs e)
     {

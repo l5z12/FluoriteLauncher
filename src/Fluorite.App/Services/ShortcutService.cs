@@ -436,6 +436,69 @@ public sealed class ShortcutService(SettingsService settings, InstanceRegistry r
         return await CreateShortcutAsync(selected, quickPlay: null, initial);
     }
 
+    /// <summary>Creates Start menu shortcuts for all visible instances that do not yet have one.</summary>
+    public async Task<int> AddAllMissingStartMenuShortcutsAsync(IReadOnlyList<StartMenuShortcutEntry> existingEntries)
+    {
+        if (StartMenuFolder is not { } folder)
+            return 0;
+
+        IReadOnlyList<GameInstance> instances;
+        try
+        {
+            instances = await Task.Run(() => registry.GetInstancesAsync());
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            await Dialogs.ShowMessageAsync(Loc.Get("StartMenu_AddAllTitle"), ex.Message);
+            return 0;
+        }
+
+        var visible = instances
+            .Where(i => !settings.Current.IsHidden(i.Manifest))
+            .OrderBy(i => i.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+        if (visible.Count == 0)
+        {
+            await Dialogs.ShowMessageAsync(Loc.Get("StartMenu_AddAllTitle"), Loc.Get("StartMenu_NoInstances"));
+            return 0;
+        }
+
+        var existingInstanceIds = new HashSet<string>(
+            existingEntries
+                .Where(e => e.Instance is not null && e.LaunchTarget?.QuickPlay is null)
+                .Select(e => e.Instance!.Id),
+            StringComparer.OrdinalIgnoreCase);
+
+        var missing = visible.Where(i => !existingInstanceIds.Contains(i.Id)).ToList();
+        if (missing.Count == 0)
+        {
+            await Dialogs.ShowMessageAsync(Loc.Get("StartMenu_AddAllTitle"), Loc.Get("StartMenu_AddAllAlreadyPresent"));
+            return 0;
+        }
+
+        var message = missing.Count == 1
+            ? Loc.Get("StartMenu_AddAllConfirmOne")
+            : Loc.Format("StartMenu_AddAllConfirmMany", missing.Count);
+        if (await Dialogs.ShowAsync(Loc.Get("StartMenu_AddAllTitle"), Dialogs.Text(message), Loc.Get("StartMenu_AddAction"))
+            != ContentDialogResult.Primary)
+            return 0;
+
+        EnsureProtocolRegistered();
+        var added = 0;
+        foreach (var instance in missing)
+        {
+            var options = ShortcutCreationOptions.FromSettings(settings.Current, instance.Name, ShortcutLocation.StartMenu);
+            var uri = ActivationRequest.LaunchUri(await registry.EnsureUuidAsync(instance));
+            var iconPath = await ResolveIconPathAsync(instance, options, itemIcon: null);
+            ShellIntegration.CreateUrlShortcut(folder, instance.Name, uri, iconPath);
+            added++;
+        }
+
+        if (added > 0)
+            StartMenuShortcutsChanged?.Invoke(this, EventArgs.Empty);
+        return added;
+    }
+
     /// <summary>Edits a Start menu shortcut's name and icon style, replacing the <c>.url</c> file cleanly.</summary>
     public async Task<ShortcutResult?> EditStartMenuShortcutAsync(StartMenuShortcutEntry entry)
     {
