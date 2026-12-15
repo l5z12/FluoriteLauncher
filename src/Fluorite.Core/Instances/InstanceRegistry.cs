@@ -141,11 +141,11 @@ public sealed class InstanceRegistry(FluoriteLayout fluorite, Func<IReadOnlyList
         if (NormalizeUuid(instance.Manifest.Uuid) is { } existing)
             return existing;
 
-        if (instance.RootId is { } rootId)
+        var updateGate = Gate(_updating, instance.Id);
+        await updateGate.WaitAsync(ct).ConfigureAwait(false);
+        try
         {
-            var updateGate = Gate(_updating, instance.Id);
-            await updateGate.WaitAsync(ct).ConfigureAwait(false);
-            try
+            if (instance.RootId is { } rootId)
             {
                 var saveGate = Gate(_saving, instance.Id);
                 await saveGate.WaitAsync(ct).ConfigureAwait(false);
@@ -162,20 +162,23 @@ public sealed class InstanceRegistry(FluoriteLayout fluorite, Func<IReadOnlyList
                     saveGate.Release();
                 }
             }
-            finally
-            {
-                updateGate.Release();
-            }
-        }
 
-        var saved = await UpdateAsync(instance, m =>
+            var current = await Fluorite.GetByIdAsync(instance.Id, ct).ConfigureAwait(false) ?? instance;
+            if (NormalizeUuid(current.Manifest.Uuid) is { } persisted)
+            {
+                instance.Manifest.Uuid = persisted;
+                return persisted;
+            }
+            current.Manifest.Uuid = Guid.NewGuid().ToString("D");
+            await SaveAsync(current, ct).ConfigureAwait(false);
+            var assigned = NormalizeUuid(current.Manifest.Uuid) ?? current.Manifest.Uuid!;
+            instance.Manifest.Uuid = assigned;
+            return assigned;
+        }
+        finally
         {
-            if (NormalizeUuid(m.Uuid) is null)
-                m.Uuid = Guid.NewGuid().ToString("D");
-        }, ct).ConfigureAwait(false);
-        var assigned = NormalizeUuid(saved.Manifest.Uuid) ?? saved.Manifest.Uuid!;
-        instance.Manifest.Uuid = assigned;
-        return assigned;
+            updateGate.Release();
+        }
     }
 
     /// <summary>
@@ -215,7 +218,7 @@ public sealed class InstanceRegistry(FluoriteLayout fluorite, Func<IReadOnlyList
             var saved = instance;
             try
             {
-                saved = await GetAsync(instance.Id, ct).ConfigureAwait(false) ?? instance;
+                saved = await GetByStorageIdAsync(instance, ct).ConfigureAwait(false) ?? instance;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
             {
@@ -223,6 +226,8 @@ public sealed class InstanceRegistry(FluoriteLayout fluorite, Func<IReadOnlyList
             }
             change(saved.Manifest);
             await SaveAsync(saved, ct).ConfigureAwait(false);
+            if (NormalizeUuid(instance.Manifest.Uuid) is null && NormalizeUuid(saved.Manifest.Uuid) is { } uuid)
+                instance.Manifest.Uuid = uuid;
             return saved;
         }
         finally
@@ -230,6 +235,12 @@ public sealed class InstanceRegistry(FluoriteLayout fluorite, Func<IReadOnlyList
             gate.Release();
         }
     }
+
+    /// <summary>Reloads an instance strictly by its storage identity (never via UUID matching).</summary>
+    private async Task<GameInstance?> GetByStorageIdAsync(GameInstance instance, CancellationToken ct) =>
+        instance.RootId is { } rootId
+            ? LayoutFor(rootId) is { } layout ? await layout.GetAsync(instance.LocalId, ct).ConfigureAwait(false) : null
+            : await Fluorite.GetByIdAsync(instance.Id, ct).ConfigureAwait(false);
 
     /// <summary>Apart from <see cref="_saving"/>: an update saves while it holds its turn.</summary>
     private readonly Dictionary<string, SemaphoreSlim> _updating = new(StringComparer.OrdinalIgnoreCase);

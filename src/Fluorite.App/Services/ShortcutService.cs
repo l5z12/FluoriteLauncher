@@ -273,9 +273,9 @@ public sealed class ShortcutService(SettingsService settings, InstanceRegistry r
         _ => Loc.Format("Shortcut_CreatedIn", subject, Path.GetDirectoryName(result.Path) ?? result.Path),
     };
 
-    /// <summary>Exceptions that can occur when writing a shortcut to disk (e.g. unwritable folder or missing drive).</summary>
+    /// <summary>Exceptions that can occur when writing a shortcut (e.g. unwritable folder, missing drive, or removed external root).</summary>
     public static bool IsWriteError(Exception ex) =>
-        ex is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException;
+        ex is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException or InvalidOperationException;
 
     private static void EnsureProtocolRegistered()
     {

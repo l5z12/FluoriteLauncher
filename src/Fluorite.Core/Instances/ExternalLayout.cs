@@ -88,6 +88,8 @@ public abstract class ExternalLayout(string root, ExternalLayoutContext context)
     /// <summary>Ensures this instance has a persisted Fluorite UUID in its sidecar, without touching the other launcher's files.</summary>
     public async Task<string> EnsureSidecarUuidAsync(string localId, CancellationToken ct = default)
     {
+        if (await Task.Run(() => Read(localId), ct).ConfigureAwait(false) is null)
+            throw new DirectoryNotFoundException($"'{localId}' no longer exists in {Root}.");
         var sidecarDir = SidecarDirectory(localId);
         var sidecar = InstanceSidecar.Load(sidecarDir);
         if (InstanceRegistry.NormalizeUuid(sidecar.Uuid) is { } existing)

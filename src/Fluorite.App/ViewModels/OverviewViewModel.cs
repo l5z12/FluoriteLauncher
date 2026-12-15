@@ -191,11 +191,13 @@ public sealed partial class OverviewViewModel(GameRunner runner, InstanceRegistr
         Instance = instance;
         OnPropertyChanged(nameof(Folder));
         OnPropertyChanged(nameof(ShowInternalIds));
-        var profileId = ComponentResolver.PrimaryLoader(instance.Manifest)?.ProfileId;
-        var root = instance.RootId ?? "native";
-        InternalIdInfo = profileId is not null
-            ? $"id={instance.Id}, root={root}, profile={profileId}"
-            : $"id={instance.Id}, root={root}";
+        var parts = new List<string> { $"id={instance.Id}" };
+        if (instance.Uuid is { } uuid)
+            parts.Add($"uuid={uuid}");
+        parts.Add($"root={instance.RootId ?? "native"}");
+        if (ComponentResolver.PrimaryLoader(instance.Manifest)?.ProfileId is { } profileId)
+            parts.Add($"profile={profileId}");
+        InternalIdInfo = string.Join(", ", parts);
         _loadingNotes = true;
         Notes = instance.Manifest.Notes ?? "";
         _loadingNotes = false;

@@ -52,6 +52,10 @@ public sealed class FluoriteLayout(string root) : IGameLayout
         return all.FirstOrDefault(i => string.Equals(i.Id, id, StringComparison.OrdinalIgnoreCase));
     }
 
+    /// <summary>Looks up a Fluorite instance strictly by its folder id (ignoring UUID matching).</summary>
+    internal async Task<GameInstance?> GetByIdAsync(string id, CancellationToken ct = default) =>
+        (await GetInstancesAsync(ct).ConfigureAwait(false)).FirstOrDefault(i => string.Equals(i.Id, id, StringComparison.OrdinalIgnoreCase));
+
     public async Task<GameInstance> CreateAsync(InstanceManifest manifest, CancellationToken ct = default)
     {
         Directory.CreateDirectory(InstancesDir);
@@ -72,7 +76,8 @@ public sealed class FluoriteLayout(string root) : IGameLayout
     {
         var id = UniqueFolderName(InstancesDir, newName);
         var dir = Path.Combine(InstancesDir, id);
-        await Task.Run(() => CopyDirectory(source.Directory, dir, skip: rel => IsNatives(rel) || IsExportState(rel)), ct).ConfigureAwait(false);
+        await Task.Run(() => CopyDirectory(source.Directory, dir,
+            skip: rel => IsNatives(rel) || IsExportState(rel) || rel.Equals(ManifestFileName, StringComparison.OrdinalIgnoreCase)), ct).ConfigureAwait(false);
 
         var json = JsonSerializer.Serialize(source.Manifest, FluoriteJsonContext.Default.InstanceManifest);
         var manifest = JsonSerializer.Deserialize(json, FluoriteJsonContext.Default.InstanceManifest)!;
@@ -119,11 +124,32 @@ public sealed class FluoriteLayout(string root) : IGameLayout
 
     public async Task SaveAsync(GameInstance instance, CancellationToken ct = default)
     {
-        instance.Manifest.Uuid = InstanceRegistry.NormalizeUuid(instance.Manifest.Uuid) ?? Guid.NewGuid().ToString("D");
         var path = Path.Combine(instance.Directory, ManifestFileName);
+        instance.Manifest.Uuid = InstanceRegistry.NormalizeUuid(instance.Manifest.Uuid)
+            ?? TryReadExistingUuid(path)
+            ?? Guid.NewGuid().ToString("D");
         // The manifest as it is now (it may change while this writes), through a temp file no other save shares.
         var json = JsonSerializer.SerializeToUtf8Bytes(instance.Manifest, FluoriteJsonContext.Default.InstanceManifest);
         await AtomicFile.WriteAllBytesAsync(path, json, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// If a caller holds a stale manifest read before a UUID was assigned on disk, reuse the persisted UUID instead
+    /// of minting a new one and breaking existing shortcuts or Jump List items.
+    /// </summary>
+    private static string? TryReadExistingUuid(string manifestPath)
+    {
+        if (!File.Exists(manifestPath))
+            return null;
+        try
+        {
+            var existing = JsonSerializer.Deserialize(File.ReadAllBytes(manifestPath), FluoriteJsonContext.Default.InstanceManifest);
+            return InstanceRegistry.NormalizeUuid(existing?.Uuid);
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     private GameInstance ToInstance(string dir, InstanceManifest manifest) => new()

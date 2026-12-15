@@ -721,4 +721,35 @@ public class SidecarTests
         Assert.DoesNotContain(':', a);
         Assert.DoesNotContain('/', a);
     }
+
+    [Fact]
+    public async Task CopyAsync_AssignsFreshUuidDistinctFromExternalSource()
+    {
+        using var tmp = new TempFolder();
+        var prism = Path.Combine(tmp.Path, "prism");
+        var inst = Path.Combine(prism, "instances", "Pack A");
+        Directory.CreateDirectory(Path.Combine(inst, "minecraft"));
+        File.WriteAllText(Path.Combine(prism, "prismlauncher.cfg"), "[General]\nInstanceDir=instances\n");
+        File.WriteAllText(Path.Combine(inst, "instance.cfg"), "[General]\nInstanceType=OneSix\nname=Pack A\n");
+        File.WriteAllText(Path.Combine(inst, "mmc-pack.json"), """{"components":[{"uid":"net.minecraft","version":"1.21.4"}],"formatVersion":1}""");
+
+        var layout = new FluoriteLayout(Path.Combine(tmp.Path, "fluorite"));
+        var registry = new InstanceRegistry(layout, () => [new Fluorite.Core.Settings.ExternalRoot
+        {
+            Id = "prism",
+            Path = prism,
+            Kind = LayoutKind.MultiMC,
+            Launcher = OtherLauncher.PrismLauncher,
+        }]);
+        var ct = TestContext.Current.CancellationToken;
+
+        var external = (await registry.GetAsync("prism:Pack A", ct))!;
+        var externalUuid = await registry.EnsureUuidAsync(external, ct);
+
+        var copy = await InstanceImporter.CopyAsync(layout, external, ct: ct);
+        Assert.NotNull(copy.Uuid);
+        Assert.NotEqual(externalUuid, copy.Uuid);
+        Assert.Equal(external.Id, (await registry.GetAsync(externalUuid, ct))?.Id);
+        Assert.Equal(copy.Id, (await registry.GetAsync(copy.Uuid!, ct))?.Id);
+    }
 }

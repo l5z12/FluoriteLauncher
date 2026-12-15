@@ -36,7 +36,17 @@ public sealed class JumpListService(ILogger<JumpListService> logger, QuickPlaySu
 
             var uuids = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (var i in recent)
-                uuids[i.Id] = await registry.EnsureUuidAsync(i);
+            {
+                try
+                {
+                    uuids[i.Id] = await registry.EnsureUuidAsync(i);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+                {
+                    logger.LogWarning(ex, "Could not assign UUID for jump list entry {Instance}; falling back to storage id", i.Id);
+                    uuids[i.Id] = i.Id;
+                }
+            }
 
             var list = await JumpList.LoadCurrentAsync();
             list.SystemGroupKind = JumpListSystemGroupKind.None;
