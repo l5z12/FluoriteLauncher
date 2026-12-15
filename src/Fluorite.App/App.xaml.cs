@@ -36,15 +36,38 @@ public partial class App : Application
     /// <summary>Must run before any XAML/resources load; changing it later requires a restart.</summary>
     private static void ApplyLanguageOverride(string? language)
     {
+        var normalized = string.IsNullOrWhiteSpace(language) ? null : language.Trim();
+        if (normalized is null)
+        {
+            ClearLanguageOverride();
+            return;
+        }
         try
         {
-            Microsoft.Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride = language ?? "";
-            if (language is not null)
-                CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.CurrentUICulture = new CultureInfo(language);
+            var culture = new CultureInfo(normalized);
+            Microsoft.Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride = normalized;
+            CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.CurrentUICulture = culture;
         }
         catch (Exception ex) when (ex is ArgumentException or CultureNotFoundException or System.Runtime.InteropServices.COMException)
         {
             // Unknown tag in settings: fall back to the Windows language.
+            ClearLanguageOverride();
+        }
+    }
+
+    private static void ClearLanguageOverride()
+    {
+        // Microsoft.Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride rejects "" (E_INVALIDARG in
+        // MRTCore's ApplicationLanguages.cpp). Unpackaged processes start without an override, while MSIX packages
+        // persist the previous override in Windows' ResourcesConfig — clear it via the WinRT API instead.
+        if (!Fluorite.Platform.Windows.PackageInfo.HasPackageIdentity)
+            return;
+        try
+        {
+            Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride = "";
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.Runtime.InteropServices.COMException)
+        {
         }
     }
 
