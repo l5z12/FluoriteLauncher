@@ -399,6 +399,36 @@
   <data name="Settings_ShortcutIconPaddingBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Padding percentage</value></data>
   <data name="Settings_ShortcutIconBadge.Header" xml:space="preserve"><value>Fluorite corner badge</value></data>
   <data name="Settings_ShortcutIconBadge.Description" xml:space="preserve"><value>Show a small Fluorite emblem in the bottom-right corner of item and custom icons.</value></data>
+  <data name="Settings_ShortcutAdvanced.Header" xml:space="preserve"><value>Advanced shortcut settings</value></data>
+  <data name="Settings_ShortcutAdvanced.Description" xml:space="preserve"><value>Customize shortcut name templates, placeholders and file collision behavior.</value></data>
+  <data name="Settings_ShortcutAdvancedDefault" xml:space="preserve"><value>Default</value></data>
+  <data name="Settings_ShortcutAdvancedCustom" xml:space="preserve"><value>Customized</value></data>
+  <data name="Settings_ShortcutAdvancedReset.Content" xml:space="preserve"><value>Reset</value></data>
+  <data name="Settings_ShortcutAdvancedReset.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Reset shortcut templates and advanced options to defaults</value></data>
+  <data name="Settings_ShortcutInstanceTemplate.Header" xml:space="preserve"><value>Instance shortcut name template</value></data>
+  <data name="Settings_ShortcutInstanceTemplate.Description" xml:space="preserve"><value>Pattern used when naming new instance shortcuts. Leave empty for the default.</value></data>
+  <data name="Settings_ShortcutInstanceTemplateBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Instance shortcut name template</value></data>
+  <data name="Settings_ShortcutWorldTemplate.Header" xml:space="preserve"><value>World shortcut name template</value></data>
+  <data name="Settings_ShortcutWorldTemplate.Description" xml:space="preserve"><value>Pattern used when naming new world shortcuts. Leave empty for the default.</value></data>
+  <data name="Settings_ShortcutWorldTemplateBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>World shortcut name template</value></data>
+  <data name="Settings_ShortcutServerTemplate.Header" xml:space="preserve"><value>Server shortcut name template</value></data>
+  <data name="Settings_ShortcutServerTemplate.Description" xml:space="preserve"><value>Pattern used when naming new server shortcuts. Leave empty for the default.</value></data>
+  <data name="Settings_ShortcutServerTemplateBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Server shortcut name template</value></data>
+  <data name="Settings_ShortcutTemplatePreview" xml:space="preserve"><value>Preview: {0}</value></data>
+  <data name="Settings_ShortcutPlaceholders.Header" xml:space="preserve"><value>Placeholders</value></data>
+  <data name="Settings_ShortcutPlaceholders.Description" xml:space="preserve"><value>Click a placeholder to insert it into the focused template box.</value></data>
+  <data name="Settings_ShortcutTokenDisplayName.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Target display name (instance, world or server name)</value></data>
+  <data name="Settings_ShortcutTokenInstance.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Instance name</value></data>
+  <data name="Settings_ShortcutTokenVersion.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Minecraft version (e.g. 1.21.4)</value></data>
+  <data name="Settings_ShortcutTokenLoader.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Mod loader name (e.g. Fabric, NeoForge), empty for vanilla</value></data>
+  <data name="Settings_ShortcutTokenLoaderVersion.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Mod loader version, empty for vanilla</value></data>
+  <data name="Settings_ShortcutTokenGroup.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Instance group name, empty if ungrouped</value></data>
+  <data name="Settings_ShortcutTokenWorld.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>World name (world shortcuts only)</value></data>
+  <data name="Settings_ShortcutTokenServer.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Server name (server shortcuts only)</value></data>
+  <data name="Settings_ShortcutTokenAddress.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Server address (server shortcuts only)</value></data>
+  <data name="Settings_ShortcutTokenLauncher.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Launcher name (Fluorite Launcher)</value></data>
+  <data name="Settings_ShortcutAvoidOverwrite.Header" xml:space="preserve"><value>Keep existing shortcuts with the same name</value></data>
+  <data name="Settings_ShortcutAvoidOverwrite.Description" xml:space="preserve"><value>Append (2), (3), … instead of overwriting an existing shortcut file.</value></data>
   <data name="Settings_StartMenuShortcuts.Header" xml:space="preserve"><value>Start menu shortcuts</value></data>
   <data name="Settings_StartMenuShortcuts.Description" xml:space="preserve"><value>Manage Fluorite shortcuts in the Windows Start menu.</value></data>
   <data name="Settings_StartMenuShortcutsLoadingSummary" xml:space="preserve"><value>Loading Start menu shortcuts…</value></data>

@@ -399,6 +399,36 @@
   <data name="Settings_ShortcutIconPaddingBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>内边距百分比</value></data>
   <data name="Settings_ShortcutIconBadge.Header" xml:space="preserve"><value>Fluorite 角标</value></data>
   <data name="Settings_ShortcutIconBadge.Description" xml:space="preserve"><value>在实例或自定义图标的右下角叠加 Fluorite 小徽标。</value></data>
+  <data name="Settings_ShortcutAdvanced.Header" xml:space="preserve"><value>高级快捷方式设置</value></data>
+  <data name="Settings_ShortcutAdvanced.Description" xml:space="preserve"><value>自定义快捷方式名称模板、占位符和同名文件处理方式。</value></data>
+  <data name="Settings_ShortcutAdvancedDefault" xml:space="preserve"><value>默认</value></data>
+  <data name="Settings_ShortcutAdvancedCustom" xml:space="preserve"><value>已自定义</value></data>
+  <data name="Settings_ShortcutAdvancedReset.Content" xml:space="preserve"><value>重置</value></data>
+  <data name="Settings_ShortcutAdvancedReset.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>将快捷方式名称模板与高级选项恢复为默认</value></data>
+  <data name="Settings_ShortcutInstanceTemplate.Header" xml:space="preserve"><value>实例快捷方式名称模板</value></data>
+  <data name="Settings_ShortcutInstanceTemplate.Description" xml:space="preserve"><value>创建实例快捷方式时使用的命名模板，留空则使用默认名称。</value></data>
+  <data name="Settings_ShortcutInstanceTemplateBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>实例快捷方式名称模板</value></data>
+  <data name="Settings_ShortcutWorldTemplate.Header" xml:space="preserve"><value>世界快捷方式名称模板</value></data>
+  <data name="Settings_ShortcutWorldTemplate.Description" xml:space="preserve"><value>创建世界快捷方式时使用的命名模板，留空则使用默认名称。</value></data>
+  <data name="Settings_ShortcutWorldTemplateBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>世界快捷方式名称模板</value></data>
+  <data name="Settings_ShortcutServerTemplate.Header" xml:space="preserve"><value>服务器快捷方式名称模板</value></data>
+  <data name="Settings_ShortcutServerTemplate.Description" xml:space="preserve"><value>创建服务器快捷方式时使用的命名模板，留空则使用默认名称。</value></data>
+  <data name="Settings_ShortcutServerTemplateBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>服务器快捷方式名称模板</value></data>
+  <data name="Settings_ShortcutTemplatePreview" xml:space="preserve"><value>预览：{0}</value></data>
+  <data name="Settings_ShortcutPlaceholders.Header" xml:space="preserve"><value>可用占位符</value></data>
+  <data name="Settings_ShortcutPlaceholders.Description" xml:space="preserve"><value>点击任意占位符即可插入当前选中的模板输入框。</value></data>
+  <data name="Settings_ShortcutTokenDisplayName.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>目标显示名称（实例、世界或服务器名称）</value></data>
+  <data name="Settings_ShortcutTokenInstance.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>实例名称</value></data>
+  <data name="Settings_ShortcutTokenVersion.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Minecraft 版本（例如 1.21.4）</value></data>
+  <data name="Settings_ShortcutTokenLoader.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>模组加载器名称（如 Fabric、NeoForge），原版为空</value></data>
+  <data name="Settings_ShortcutTokenLoaderVersion.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>模组加载器版本，原版为空</value></data>
+  <data name="Settings_ShortcutTokenGroup.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>实例分组名称，未分组时为空</value></data>
+  <data name="Settings_ShortcutTokenWorld.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>世界名称（仅世界快捷方式）</value></data>
+  <data name="Settings_ShortcutTokenServer.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>服务器名称（仅服务器快捷方式）</value></data>
+  <data name="Settings_ShortcutTokenAddress.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>服务器地址（仅服务器快捷方式）</value></data>
+  <data name="Settings_ShortcutTokenLauncher.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>启动器名称（Fluorite Launcher）</value></data>
+  <data name="Settings_ShortcutAvoidOverwrite.Header" xml:space="preserve"><value>保留同名快捷方式</value></data>
+  <data name="Settings_ShortcutAvoidOverwrite.Description" xml:space="preserve"><value>存在同名快捷方式时自动追加 (2)、(3)…，而不是覆盖原文件。</value></data>
   <data name="Settings_StartMenuShortcuts.Header" xml:space="preserve"><value>开始菜单快捷方式</value></data>
   <data name="Settings_StartMenuShortcuts.Description" xml:space="preserve"><value>管理 Windows 开始菜单中的 Fluorite 快捷方式。</value></data>
   <data name="Settings_StartMenuShortcutsLoadingSummary" xml:space="preserve"><value>正在加载开始菜单快捷方式…</value></data>

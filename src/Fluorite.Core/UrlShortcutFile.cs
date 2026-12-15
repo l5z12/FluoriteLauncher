@@ -141,6 +141,31 @@ public static class UrlShortcutFile
     }
 
     /// <summary>
+    /// Computes a unique <c>.url</c> file path in <paramref name="folder"/> for <paramref name="displayName"/>,
+    /// appending <c> (2)</c>, <c> (3)</c>, … when <paramref name="fileExists"/> reports a collision.
+    /// </summary>
+    public static string ResolveUniquePath(string folder, string displayName, Func<string, bool> fileExists)
+    {
+        var stem = FileNames.Safe(displayName, "Shortcut");
+        var candidate = Path.Combine(folder, stem + Extension);
+        if (!fileExists(candidate))
+            return candidate;
+
+        for (var i = 2; i < 10_000; i++)
+        {
+            var suffix = $" ({i})";
+            var maxStem = Math.Max(1, FileNames.DefaultMaxLength - suffix.Length);
+            var trimmedStem = stem.Length > maxStem ? stem[..maxStem].TrimEnd('.', ' ') : stem;
+            if (trimmedStem.Length == 0)
+                trimmedStem = "Shortcut";
+            candidate = Path.Combine(folder, trimmedStem + suffix + Extension);
+            if (!fileExists(candidate))
+                return candidate;
+        }
+        return Path.Combine(folder, $"{stem}-{Guid.NewGuid():N}"[..Math.Min(FileNames.DefaultMaxLength, stem.Length + 9)] + Extension);
+    }
+
+    /// <summary>
     /// Validates renaming <paramref name="currentPath"/> to <paramref name="newName"/>. Case-only renames are allowed
     /// even though Windows filesystems treat both paths as existing.
     /// </summary>

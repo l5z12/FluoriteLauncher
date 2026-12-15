@@ -349,6 +349,18 @@ public sealed class LauncherSettings
     /// <summary>Draw a small Fluorite Launcher badge in the bottom-right corner of non-launcher shortcut icons.</summary>
     public bool ShortcutIconBadge { get; set; }
 
+    /// <summary>Name template for instance shortcuts (e.g. <c>Minecraft {$display_name}</c>); null uses <see cref="ShortcutNameTemplate.DefaultInstance"/>.</summary>
+    public string? ShortcutInstanceNameTemplate { get; set; }
+
+    /// <summary>Name template for world shortcuts; null uses <see cref="ShortcutNameTemplate.DefaultWorld"/>.</summary>
+    public string? ShortcutWorldNameTemplate { get; set; }
+
+    /// <summary>Name template for server shortcuts; null uses <see cref="ShortcutNameTemplate.DefaultServer"/>.</summary>
+    public string? ShortcutServerNameTemplate { get; set; }
+
+    /// <summary>Append <c> (2)</c>, <c> (3)</c>… instead of overwriting when a shortcut with the same filename already exists.</summary>
+    public bool ShortcutAvoidOverwrite { get; set; }
+
     public const int DefaultLogRetentionDays = 14;
 
     /// <summary>Days Fluorite's own logs (<c>logs/launcher-*.log</c>) are kept, 1–365. Applied when Fluorite starts.</summary>

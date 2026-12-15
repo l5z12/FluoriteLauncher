@@ -129,11 +129,25 @@ public sealed class ShortcutService(SettingsService settings, InstanceRegistry r
     public static string? ResolveFolder(ShortcutLocation location, string? customFolder) =>
         ShortcutPaths.ResolveFolder(location, customFolder, DesktopFolder, StartMenuProgramsFolder);
 
+    /// <summary>Formats the default shortcut label for <paramref name="instance"/> (and optional world/server) using configured name templates.</summary>
+    public string FormatShortcutName(GameInstance instance, QuickPlay? quickPlay = null, string? itemDisplayName = null)
+    {
+        var s = settings.Current;
+        var (template, defaultTemplate) = quickPlay?.Kind switch
+        {
+            QuickPlayKind.Singleplayer => (s.ShortcutWorldNameTemplate, ShortcutNameTemplate.DefaultWorld),
+            QuickPlayKind.Multiplayer => (s.ShortcutServerNameTemplate, ShortcutNameTemplate.DefaultServer),
+            _ => (s.ShortcutInstanceNameTemplate, ShortcutNameTemplate.DefaultInstance),
+        };
+        var context = ShortcutNameContext.FromInstance(instance, quickPlay, itemDisplayName);
+        return ShortcutNameTemplate.Render(template, context, defaultTemplate);
+    }
+
     /// <summary>
     /// Creates a shortcut at <paramref name="locationOverride"/>, or at the configured location when null (Desktop, Start
     /// Menu, custom folder, or via a Save dialog). Returns <c>null</c> if the user cancels the Save dialog.
     /// </summary>
-    /// <param name="label">Shortcut name; the instance name when null.</param>
+    /// <param name="label">Shortcut name; rendered from the configured name template when null.</param>
     public Task<ShortcutResult?> CreateShortcutAsync(
         GameInstance instance,
         QuickPlay? quickPlay = null,
@@ -141,7 +155,7 @@ public sealed class ShortcutService(SettingsService settings, InstanceRegistry r
         ShortcutLocation? locationOverride = null,
         ShortcutIconSource? itemIcon = null)
     {
-        var options = ShortcutCreationOptions.FromSettings(settings.Current, label ?? instance.Name, locationOverride);
+        var options = ShortcutCreationOptions.FromSettings(settings.Current, label ?? FormatShortcutName(instance, quickPlay), locationOverride);
         return CreateShortcutAsync(instance, quickPlay, options, itemIcon);
     }
 
@@ -155,7 +169,7 @@ public sealed class ShortcutService(SettingsService settings, InstanceRegistry r
         string? label = null,
         ShortcutIconSource? itemIcon = null)
     {
-        var initial = ShortcutCreationOptions.FromSettings(settings.Current, label ?? instance.Name);
+        var initial = ShortcutCreationOptions.FromSettings(settings.Current, label ?? FormatShortcutName(instance, quickPlay));
         if (await ShortcutDialog.ShowAsync(this, instance, initial, itemIcon) is not { } choice)
             return null;
         if (choice.SaveAsDefaults)
@@ -192,9 +206,12 @@ public sealed class ShortcutService(SettingsService settings, InstanceRegistry r
         EnsureProtocolRegistered();
         var uri = ActivationRequest.LaunchUri(await registry.EnsureUuidAsync(instance), quickPlay);
         var resolvedIcon = await ResolveIconPathAsync(instance, options, itemIcon);
-        var path = ShellIntegration.CreateUrlShortcut(folder, name, uri, resolvedIcon);
+        var path = settings.Current.ShortcutAvoidOverwrite
+            ? ShellIntegration.CreateUrlShortcutAt(UrlShortcutFile.ResolveUniquePath(folder, name, File.Exists), uri, resolvedIcon)
+            : ShellIntegration.CreateUrlShortcut(folder, name, uri, resolvedIcon);
         NotifyIfInStartMenu(path);
-        return new ShortcutResult(path, options.Location, name);
+        var actualLabel = settings.Current.ShortcutAvoidOverwrite ? Path.GetFileNameWithoutExtension(path) : name;
+        return new ShortcutResult(path, options.Location, actualLabel);
     }
 
     // ── Start menu shortcut manager ──────────────────────────────────────
@@ -348,10 +365,11 @@ public sealed class ShortcutService(SettingsService settings, InstanceRegistry r
         }
         instanceCombo.SelectedIndex = 0;
 
+        var initialLabel = FormatShortcutName(choices[0]);
         var nameBox = new TextBox
         {
             Header = Loc.Get("ShortcutDialog_Name"),
-            Text = choices[0].Name,
+            Text = initialLabel,
             MaxLength = 120,
         };
         var fileHint = new TextBlock
@@ -378,7 +396,7 @@ public sealed class ShortcutService(SettingsService settings, InstanceRegistry r
             primary: Loc.Get("StartMenu_AddAction"),
             secondary: Loc.Get("StartMenu_CustomizeAction"));
 
-        var lastAutoName = choices[0].Name;
+        var lastAutoName = initialLabel;
         void UpdateState()
         {
             var trimmed = nameBox.Text.Trim();
@@ -392,7 +410,7 @@ public sealed class ShortcutService(SettingsService settings, InstanceRegistry r
         {
             if (instanceCombo.SelectedIndex is >= 0 and var idx && idx < choices.Count)
             {
-                var nextName = choices[idx].Name;
+                var nextName = FormatShortcutName(choices[idx]);
                 if (string.IsNullOrWhiteSpace(nameBox.Text)
                     || string.Equals(nameBox.Text.Trim(), lastAutoName, StringComparison.Ordinal))
                 {
@@ -487,10 +505,14 @@ public sealed class ShortcutService(SettingsService settings, InstanceRegistry r
         var added = 0;
         foreach (var instance in missing)
         {
-            var options = ShortcutCreationOptions.FromSettings(settings.Current, instance.Name, ShortcutLocation.StartMenu);
+            var label = FormatShortcutName(instance);
+            var options = ShortcutCreationOptions.FromSettings(settings.Current, label, ShortcutLocation.StartMenu);
             var uri = ActivationRequest.LaunchUri(await registry.EnsureUuidAsync(instance));
             var iconPath = await ResolveIconPathAsync(instance, options, itemIcon: null);
-            ShellIntegration.CreateUrlShortcut(folder, instance.Name, uri, iconPath);
+            if (settings.Current.ShortcutAvoidOverwrite)
+                ShellIntegration.CreateUrlShortcutAt(UrlShortcutFile.ResolveUniquePath(folder, label, File.Exists), uri, iconPath);
+            else
+                ShellIntegration.CreateUrlShortcut(folder, label, uri, iconPath);
             added++;
         }
 

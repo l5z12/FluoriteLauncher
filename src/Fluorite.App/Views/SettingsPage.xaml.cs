@@ -267,6 +267,59 @@ public sealed partial class SettingsPage : Page
 
     private void ShortcutBgFlyout_Closed(object? sender, object e) => ViewModel.SaveShortcutIconBackground();
 
+    // ── Advanced shortcut templates ──────────────────────────────────────
+
+    private TextBox? _activeShortcutTemplateBox;
+
+    private void ShortcutTemplateBox_GotFocus(object sender, RoutedEventArgs e)
+    {
+        if (sender is TextBox box)
+            _activeShortcutTemplateBox = box;
+    }
+
+    private void ApplyShortcutPreset_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: string spec })
+            return;
+        var sep = spec.IndexOf(':', StringComparison.Ordinal);
+        if (sep <= 0)
+            return;
+        var target = spec[..sep];
+        var value = spec[(sep + 1)..];
+        switch (target)
+        {
+            case "instance":
+                ViewModel.ShortcutInstanceNameTemplate = value == Core.ShortcutNameTemplate.DefaultInstance ? "" : value;
+                _activeShortcutTemplateBox = InstanceTemplateBox;
+                break;
+            case "world":
+                ViewModel.ShortcutWorldNameTemplate = value == Core.ShortcutNameTemplate.DefaultWorld ? "" : value;
+                _activeShortcutTemplateBox = WorldTemplateBox;
+                break;
+            case "server":
+                ViewModel.ShortcutServerNameTemplate = value == Core.ShortcutNameTemplate.DefaultServer ? "" : value;
+                _activeShortcutTemplateBox = ServerTemplateBox;
+                break;
+        }
+    }
+
+    private void InsertShortcutToken_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: string token })
+            return;
+        var box = _activeShortcutTemplateBox ?? InstanceTemplateBox;
+        var text = box.Text ?? "";
+        var start = Math.Clamp(box.SelectionStart, 0, text.Length);
+        var length = Math.Clamp(box.SelectionLength, 0, text.Length - start);
+        var updated = text[..start] + token + text[(start + length)..];
+        if (updated.Length > box.MaxLength)
+            return;
+        box.Text = updated;
+        box.SelectionStart = start + token.Length;
+        box.SelectionLength = 0;
+        box.Focus(FocusState.Programmatic);
+    }
+
     // ── Start menu shortcuts ─────────────────────────────────────────────
 
     private void OnStartMenuShortcutsChanged(object? sender, EventArgs e) =>

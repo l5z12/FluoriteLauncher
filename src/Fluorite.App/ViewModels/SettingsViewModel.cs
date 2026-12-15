@@ -836,11 +836,122 @@ public sealed partial class SettingsViewModel : ObservableObject
                 ShortcutIconCustomBackground = shortcutBg!;
             ShortcutIconPadding = Math.Clamp(s.ShortcutIconPadding, 0, Core.Settings.LauncherSettings.MaxShortcutIconPadding);
             ShortcutIconBadge = s.ShortcutIconBadge;
+            ShortcutInstanceNameTemplate = s.ShortcutInstanceNameTemplate ?? "";
+            ShortcutWorldNameTemplate = s.ShortcutWorldNameTemplate ?? "";
+            ShortcutServerNameTemplate = s.ShortcutServerNameTemplate ?? "";
+            ShortcutAvoidOverwrite = s.ShortcutAvoidOverwrite;
         }
         finally
         {
             _loading = wasLoading;
         }
+    }
+
+    // ── Advanced shortcut settings (name templates & collisions) ─────────
+
+    private static readonly ShortcutNameContext s_sampleInstanceContext = new(
+        DisplayName: "Survival",
+        InstanceName: "Survival",
+        MinecraftVersion: "1.21.4",
+        Loader: "Fabric",
+        LoaderVersion: "0.16.10",
+        Group: "Modpacks");
+
+    private static readonly ShortcutNameContext s_sampleWorldContext = new(
+        DisplayName: "Overworld",
+        InstanceName: "Survival",
+        MinecraftVersion: "1.21.4",
+        Loader: "Fabric",
+        LoaderVersion: "0.16.10",
+        Group: "Modpacks",
+        WorldName: "Overworld");
+
+    private static readonly ShortcutNameContext s_sampleServerContext = new(
+        DisplayName: "Hypixel",
+        InstanceName: "Survival",
+        MinecraftVersion: "1.21.4",
+        Loader: "Fabric",
+        LoaderVersion: "0.16.10",
+        Group: "Modpacks",
+        ServerName: "Hypixel",
+        ServerAddress: "mc.hypixel.net");
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShortcutInstanceTemplatePreview))]
+    [NotifyPropertyChangedFor(nameof(HasCustomAdvancedShortcutSettings))]
+    [NotifyPropertyChangedFor(nameof(ShortcutAdvancedSummary))]
+    public partial string ShortcutInstanceNameTemplate { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShortcutWorldTemplatePreview))]
+    [NotifyPropertyChangedFor(nameof(HasCustomAdvancedShortcutSettings))]
+    [NotifyPropertyChangedFor(nameof(ShortcutAdvancedSummary))]
+    public partial string ShortcutWorldNameTemplate { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShortcutServerTemplatePreview))]
+    [NotifyPropertyChangedFor(nameof(HasCustomAdvancedShortcutSettings))]
+    [NotifyPropertyChangedFor(nameof(ShortcutAdvancedSummary))]
+    public partial string ShortcutServerNameTemplate { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasCustomAdvancedShortcutSettings))]
+    [NotifyPropertyChangedFor(nameof(ShortcutAdvancedSummary))]
+    public partial bool ShortcutAvoidOverwrite { get; set; }
+
+    public string ShortcutInstanceTemplatePreview =>
+        FormatTemplatePreview(ShortcutInstanceNameTemplate, s_sampleInstanceContext, ShortcutNameTemplate.DefaultInstance);
+
+    public string ShortcutWorldTemplatePreview =>
+        FormatTemplatePreview(ShortcutWorldNameTemplate, s_sampleWorldContext, ShortcutNameTemplate.DefaultWorld);
+
+    public string ShortcutServerTemplatePreview =>
+        FormatTemplatePreview(ShortcutServerNameTemplate, s_sampleServerContext, ShortcutNameTemplate.DefaultServer);
+
+    public bool HasCustomAdvancedShortcutSettings =>
+        ShortcutNameTemplate.Normalize(ShortcutInstanceNameTemplate, ShortcutNameTemplate.DefaultInstance) is not null
+        || ShortcutNameTemplate.Normalize(ShortcutWorldNameTemplate, ShortcutNameTemplate.DefaultWorld) is not null
+        || ShortcutNameTemplate.Normalize(ShortcutServerNameTemplate, ShortcutNameTemplate.DefaultServer) is not null
+        || ShortcutAvoidOverwrite;
+
+    public string ShortcutAdvancedSummary
+    {
+        get
+        {
+            if (ShortcutNameTemplate.Normalize(ShortcutInstanceNameTemplate, ShortcutNameTemplate.DefaultInstance) is { } inst)
+                return inst;
+            if (HasCustomAdvancedShortcutSettings)
+                return Loc.Get("Settings_ShortcutAdvancedCustom");
+            return Loc.Get("Settings_ShortcutAdvancedDefault");
+        }
+    }
+
+    partial void OnShortcutInstanceNameTemplateChanged(string value) =>
+        Persist(s => s.ShortcutInstanceNameTemplate = ShortcutNameTemplate.Normalize(value, ShortcutNameTemplate.DefaultInstance));
+
+    partial void OnShortcutWorldNameTemplateChanged(string value) =>
+        Persist(s => s.ShortcutWorldNameTemplate = ShortcutNameTemplate.Normalize(value, ShortcutNameTemplate.DefaultWorld));
+
+    partial void OnShortcutServerNameTemplateChanged(string value) =>
+        Persist(s => s.ShortcutServerNameTemplate = ShortcutNameTemplate.Normalize(value, ShortcutNameTemplate.DefaultServer));
+
+    partial void OnShortcutAvoidOverwriteChanged(bool value) =>
+        Persist(s => s.ShortcutAvoidOverwrite = value);
+
+    [RelayCommand]
+    private void ResetShortcutAdvancedSettings()
+    {
+        ShortcutInstanceNameTemplate = "";
+        ShortcutWorldNameTemplate = "";
+        ShortcutServerNameTemplate = "";
+        ShortcutAvoidOverwrite = false;
+    }
+
+    private static string FormatTemplatePreview(string? template, ShortcutNameContext sample, string defaultTemplate)
+    {
+        var rendered = ShortcutNameTemplate.Render(template, sample, defaultTemplate);
+        var fileName = Platform.Windows.Shell.ShellIntegration.SafeShortcutFileName(rendered) + UrlShortcutFile.Extension;
+        return Loc.Format("Settings_ShortcutTemplatePreview", fileName);
     }
 
     /// <summary>Re-renders the live shortcut icon preview(s) through the same compositor used to build <c>.ico</c> files.</summary>

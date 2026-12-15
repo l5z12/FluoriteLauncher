@@ -372,7 +372,8 @@ public sealed partial class ServersViewModel(ServerPinger pinger, GameRunner run
         try
         {
             var qp = new QuickPlay(QuickPlayKind.Multiplayer, item.Address);
-            if (await create(instance, qp, $"{item.Name} - {instance.Name}", ShortcutIconSource.FromBase64(item.IconBase64)) is { } created)
+            var label = shortcuts.FormatShortcutName(instance, qp, item.Name);
+            if (await create(instance, qp, label, ShortcutIconSource.FromBase64(item.IconBase64)) is { } created)
                 Status = ShortcutService.FormatCreated(subject ?? created.Label, created);
         }
         catch (Exception ex) when (ShortcutService.IsWriteError(ex))
