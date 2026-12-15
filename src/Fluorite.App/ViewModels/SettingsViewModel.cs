@@ -836,11 +836,151 @@ public sealed partial class SettingsViewModel : ObservableObject
                 ShortcutIconCustomBackground = shortcutBg!;
             ShortcutIconPadding = Math.Clamp(s.ShortcutIconPadding, 0, Core.Settings.LauncherSettings.MaxShortcutIconPadding);
             ShortcutIconBadge = s.ShortcutIconBadge;
+            ShortcutInstanceNameTemplate = s.ShortcutInstanceNameTemplate ?? "";
+            ShortcutWorldNameTemplate = s.ShortcutWorldNameTemplate ?? "";
+            ShortcutServerNameTemplate = s.ShortcutServerNameTemplate ?? "";
+            ShortcutAvoidOverwrite = s.ShortcutAvoidOverwrite;
         }
         finally
         {
             _loading = wasLoading;
         }
+    }
+
+    // ── Advanced shortcut settings (name templates & collisions) ─────────
+
+    private static readonly ShortcutNameContext s_sampleInstanceContext = new(
+        DisplayName: "Survival",
+        InstanceName: "Survival",
+        MinecraftVersion: "1.21.4",
+        Loader: "Fabric",
+        LoaderVersion: "0.16.10",
+        Group: "Modpacks");
+
+    private static readonly ShortcutNameContext s_sampleWorldContext = new(
+        DisplayName: "Overworld",
+        InstanceName: "Survival",
+        MinecraftVersion: "1.21.4",
+        Loader: "Fabric",
+        LoaderVersion: "0.16.10",
+        Group: "Modpacks",
+        WorldName: "Overworld");
+
+    private static readonly ShortcutNameContext s_sampleServerContext = new(
+        DisplayName: "Hypixel",
+        InstanceName: "Survival",
+        MinecraftVersion: "1.21.4",
+        Loader: "Fabric",
+        LoaderVersion: "0.16.10",
+        Group: "Modpacks",
+        ServerName: "Hypixel",
+        ServerAddress: "mc.hypixel.net");
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShortcutInstanceTemplatePreview))]
+    [NotifyPropertyChangedFor(nameof(HasCustomAdvancedShortcutSettings))]
+    [NotifyPropertyChangedFor(nameof(ShortcutAdvancedSummary))]
+    public partial string ShortcutInstanceNameTemplate { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShortcutWorldTemplatePreview))]
+    [NotifyPropertyChangedFor(nameof(HasCustomAdvancedShortcutSettings))]
+    [NotifyPropertyChangedFor(nameof(ShortcutAdvancedSummary))]
+    public partial string ShortcutWorldNameTemplate { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShortcutServerTemplatePreview))]
+    [NotifyPropertyChangedFor(nameof(HasCustomAdvancedShortcutSettings))]
+    [NotifyPropertyChangedFor(nameof(ShortcutAdvancedSummary))]
+    public partial string ShortcutServerNameTemplate { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasCustomAdvancedShortcutSettings))]
+    [NotifyPropertyChangedFor(nameof(ShortcutAdvancedSummary))]
+    public partial bool ShortcutAvoidOverwrite { get; set; }
+
+    public string ShortcutInstanceTemplatePreview =>
+        FormatTemplatePreview(ShortcutInstanceNameTemplate, s_sampleInstanceContext, ShortcutNameTemplate.DefaultInstance);
+
+    public string ShortcutWorldTemplatePreview =>
+        FormatTemplatePreview(ShortcutWorldNameTemplate, s_sampleWorldContext, ShortcutNameTemplate.DefaultWorld);
+
+    public string ShortcutServerTemplatePreview =>
+        FormatTemplatePreview(ShortcutServerNameTemplate, s_sampleServerContext, ShortcutNameTemplate.DefaultServer);
+
+    public bool HasCustomAdvancedShortcutSettings =>
+        ShortcutNameTemplate.Normalize(ShortcutInstanceNameTemplate, ShortcutNameTemplate.DefaultInstance) is not null
+        || ShortcutNameTemplate.Normalize(ShortcutWorldNameTemplate, ShortcutNameTemplate.DefaultWorld) is not null
+        || ShortcutNameTemplate.Normalize(ShortcutServerNameTemplate, ShortcutNameTemplate.DefaultServer) is not null
+        || ShortcutAvoidOverwrite;
+
+    public string ShortcutAdvancedSummary
+    {
+        get
+        {
+            if (ShortcutNameTemplate.Normalize(ShortcutInstanceNameTemplate, ShortcutNameTemplate.DefaultInstance) is { } inst)
+                return inst;
+            if (HasCustomAdvancedShortcutSettings)
+                return Loc.Get("Settings_ShortcutAdvancedCustom");
+            return Loc.Get("Settings_ShortcutAdvancedDefault");
+        }
+    }
+
+    /// <summary>Persists edited shortcut name templates to <c>settings.json</c> when any value changed.</summary>
+    public void SaveShortcutTemplates()
+    {
+        if (_loading)
+            return;
+        var nextInstance = ShortcutNameTemplate.Normalize(ShortcutInstanceNameTemplate, ShortcutNameTemplate.DefaultInstance);
+        var nextWorld = ShortcutNameTemplate.Normalize(ShortcutWorldNameTemplate, ShortcutNameTemplate.DefaultWorld);
+        var nextServer = ShortcutNameTemplate.Normalize(ShortcutServerNameTemplate, ShortcutNameTemplate.DefaultServer);
+        var current = _settings.Current;
+        if (string.Equals(current.ShortcutInstanceNameTemplate, nextInstance, StringComparison.Ordinal)
+            && string.Equals(current.ShortcutWorldNameTemplate, nextWorld, StringComparison.Ordinal)
+            && string.Equals(current.ShortcutServerNameTemplate, nextServer, StringComparison.Ordinal))
+            return;
+
+        Persist(s =>
+        {
+            s.ShortcutInstanceNameTemplate = nextInstance;
+            s.ShortcutWorldNameTemplate = nextWorld;
+            s.ShortcutServerNameTemplate = nextServer;
+        });
+    }
+
+    partial void OnShortcutAvoidOverwriteChanged(bool value) =>
+        Persist(s => s.ShortcutAvoidOverwrite = value);
+
+    [RelayCommand]
+    private void ResetShortcutAdvancedSettings()
+    {
+        var wasLoading = _loading;
+        _loading = true;
+        try
+        {
+            ShortcutInstanceNameTemplate = "";
+            ShortcutWorldNameTemplate = "";
+            ShortcutServerNameTemplate = "";
+            ShortcutAvoidOverwrite = false;
+        }
+        finally
+        {
+            _loading = wasLoading;
+        }
+        Persist(s =>
+        {
+            s.ShortcutInstanceNameTemplate = null;
+            s.ShortcutWorldNameTemplate = null;
+            s.ShortcutServerNameTemplate = null;
+            s.ShortcutAvoidOverwrite = false;
+        });
+    }
+
+    private static string FormatTemplatePreview(string? template, ShortcutNameContext sample, string defaultTemplate)
+    {
+        var rendered = ShortcutNameTemplate.Render(template, sample, defaultTemplate);
+        var fileName = Platform.Windows.Shell.ShellIntegration.SafeShortcutFileName(rendered) + UrlShortcutFile.Extension;
+        return Loc.Format("Settings_ShortcutTemplatePreview", fileName);
     }
 
     /// <summary>Re-renders the live shortcut icon preview(s) through the same compositor used to build <c>.ico</c> files.</summary>
@@ -905,16 +1045,45 @@ public sealed partial class SettingsViewModel : ObservableObject
     public ObservableCollection<StartMenuShortcutItem> StartMenuShortcuts { get; } = [];
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowStartMenuProgress))]
+    [NotifyPropertyChangedFor(nameof(CanRunStartMenuBulkAction))]
     [NotifyPropertyChangedFor(nameof(ShowStartMenuLoadingState))]
     [NotifyPropertyChangedFor(nameof(ShowStartMenuEmptyState))]
     [NotifyPropertyChangedFor(nameof(StartMenuShortcutsSummary))]
     public partial bool IsLoadingStartMenuShortcuts { get; set; }
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowStartMenuProgress))]
+    [NotifyPropertyChangedFor(nameof(CanRunStartMenuBulkAction))]
+    public partial bool IsBusyStartMenuShortcuts { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanRunStartMenuBulkAction))]
+    public partial bool IsStartMenuDialogOpen { get; set; }
+
     private CancellationTokenSource? _startMenuLoadCts;
     private bool _startMenuFolderExists;
     private bool _hasLoadedStartMenuShortcuts;
 
+    public bool ShowStartMenuProgress => IsLoadingStartMenuShortcuts || IsBusyStartMenuShortcuts;
+
+    public bool CanRunStartMenuBulkAction => !IsLoadingStartMenuShortcuts && !IsBusyStartMenuShortcuts && !IsStartMenuDialogOpen;
+
+    private bool CanMutateStartMenuRows => !IsBusyStartMenuShortcuts && !IsStartMenuDialogOpen;
+
+    partial void OnIsBusyStartMenuShortcutsChanged(bool value) => SyncStartMenuRowActionsEnabled();
+    partial void OnIsStartMenuDialogOpenChanged(bool value) => SyncStartMenuRowActionsEnabled();
+
+    private void SyncStartMenuRowActionsEnabled()
+    {
+        var enabled = CanMutateStartMenuRows;
+        foreach (var item in StartMenuShortcuts)
+            item.AreActionsEnabled = enabled;
+    }
+
     public bool CanOpenStartMenuFolder => _startMenuFolderExists;
+
+    public bool HasStartMenuShortcuts => StartMenuShortcuts.Count > 0;
 
     public int BrokenStartMenuCount => StartMenuShortcuts.Count(s => s.IsBroken);
 
@@ -922,7 +1091,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public bool HasRefreshableStartMenuShortcuts => StartMenuShortcuts.Any(s => s.CanEdit);
 
-    public bool HasStartMenuBulkActions => HasRefreshableStartMenuShortcuts || HasBrokenStartMenuShortcuts;
+    public bool HasStartMenuBulkActions => _hasLoadedStartMenuShortcuts;
 
     public bool ShowStartMenuLoadingState => IsLoadingStartMenuShortcuts && StartMenuShortcuts.Count == 0;
 
@@ -956,7 +1125,6 @@ public sealed partial class SettingsViewModel : ObservableObject
         {
             _startMenuLoadCts = null;
             cts.Cancel();
-            cts.Dispose();
         }
         IsLoadingStartMenuShortcuts = false;
     }
@@ -972,61 +1140,71 @@ public sealed partial class SettingsViewModel : ObservableObject
         List<StartMenuShortcutItem>? itemsToLoadIcons = null;
         try
         {
-            var snapshot = await _shortcuts.ListStartMenuShortcutsAsync(ct);
-            if (ct.IsCancellationRequested)
-                return;
-
-            _startMenuFolderExists = snapshot.FolderExists;
-            _hasLoadedStartMenuShortcuts = true;
-
-            foreach (var existing in StartMenuShortcuts)
-                existing.Dispose();
-            StartMenuShortcuts.Clear();
-
-            itemsToLoadIcons = new List<StartMenuShortcutItem>(snapshot.Entries.Count);
-            foreach (var entry in snapshot.Entries)
+            try
             {
-                var item = new StartMenuShortcutItem(entry);
-                StartMenuShortcuts.Add(item);
-                if (entry.HasExistingIcon)
-                    itemsToLoadIcons.Add(item);
+                var snapshot = await _shortcuts.ListStartMenuShortcutsAsync(ct);
+                if (ct.IsCancellationRequested)
+                    return;
+
+                _startMenuFolderExists = snapshot.FolderExists;
+                _hasLoadedStartMenuShortcuts = true;
+
+                foreach (var existing in StartMenuShortcuts)
+                    existing.Dispose();
+                StartMenuShortcuts.Clear();
+
+                var actionsEnabled = CanMutateStartMenuRows;
+                itemsToLoadIcons = new List<StartMenuShortcutItem>(snapshot.Entries.Count);
+                foreach (var entry in snapshot.Entries)
+                {
+                    var item = new StartMenuShortcutItem(entry) { AreActionsEnabled = actionsEnabled };
+                    StartMenuShortcuts.Add(item);
+                    if (entry.HasExistingIcon)
+                        itemsToLoadIcons.Add(item);
+                }
             }
-        }
-        catch (OperationCanceledException)
-        {
-            return;
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            finally
+            {
+                if (ReferenceEquals(_startMenuLoadCts, cts))
+                {
+                    IsLoadingStartMenuShortcuts = false;
+                    NotifyStartMenuProperties();
+                }
+            }
+
+            if (itemsToLoadIcons is { Count: > 0 } && !ct.IsCancellationRequested)
+            {
+                using var gate = new SemaphoreSlim(4, 4);
+                var tasks = itemsToLoadIcons.Select(async item =>
+                {
+                    await gate.WaitAsync(ct);
+                    try
+                    {
+                        await item.LoadIconAsync(ct);
+                    }
+                    finally
+                    {
+                        gate.Release();
+                    }
+                });
+                try
+                {
+                    await Task.WhenAll(tasks);
+                }
+                catch (OperationCanceledException)
+                {
+                }
+            }
         }
         finally
         {
             if (ReferenceEquals(_startMenuLoadCts, cts))
-            {
-                IsLoadingStartMenuShortcuts = false;
-                NotifyStartMenuProperties();
-            }
-        }
-
-        if (itemsToLoadIcons is { Count: > 0 } && !ct.IsCancellationRequested)
-        {
-            using var gate = new SemaphoreSlim(4, 4);
-            var tasks = itemsToLoadIcons.Select(async item =>
-            {
-                await gate.WaitAsync(ct);
-                try
-                {
-                    await item.LoadIconAsync(ct);
-                }
-                finally
-                {
-                    gate.Release();
-                }
-            });
-            try
-            {
-                await Task.WhenAll(tasks);
-            }
-            catch (OperationCanceledException)
-            {
-            }
+                _startMenuLoadCts = null;
+            cts.Dispose();
         }
     }
 
@@ -1046,6 +1224,10 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public async Task AddStartMenuShortcutAsync()
     {
+        if (!CanRunStartMenuBulkAction)
+            return;
+        SaveShortcutTemplates();
+        IsStartMenuDialogOpen = true;
         try
         {
             await _shortcuts.AddStartMenuShortcutInteractiveAsync();
@@ -1055,6 +1237,10 @@ public sealed partial class SettingsViewModel : ObservableObject
         catch (Exception ex) when (ShortcutService.IsWriteError(ex))
         {
             await Dialogs.ShowMessageAsync(Loc.Get("StartMenu_AddTitle"), Loc.Format("Shortcut_Failed", ex.Message));
+        }
+        finally
+        {
+            IsStartMenuDialogOpen = false;
         }
     }
 
@@ -1085,31 +1271,41 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public async Task RenameStartMenuShortcutAsync(StartMenuShortcutItem item)
     {
-        var renamed = await Dialogs.PromptAsync(
-            Loc.Get("StartMenu_RenameTitle"),
-            Loc.Get("StartMenu_RenameAction"),
-            Loc.Get("ShortcutDialog_Name"),
-            initial: item.Name,
-            validate: text => UrlShortcutFile.ValidateRename(item.FilePath, text, File.Exists, out _) switch
-            {
-                ShortcutRenameValidation.AlreadyExists => Loc.Get("StartMenu_RenameExists"),
-                _ => null,
-            });
-        if (renamed is null)
+        if (!CanMutateStartMenuRows)
             return;
-
+        IsStartMenuDialogOpen = true;
         try
         {
+            var renamed = await Dialogs.PromptAsync(
+                Loc.Get("StartMenu_RenameTitle"),
+                Loc.Get("StartMenu_RenameAction"),
+                Loc.Get("ShortcutDialog_Name"),
+                initial: item.Name,
+                validate: text => UrlShortcutFile.ValidateRename(item.FilePath, text, File.Exists, out _) switch
+                {
+                    ShortcutRenameValidation.AlreadyExists => Loc.Get("StartMenu_RenameExists"),
+                    _ => null,
+                });
+            if (renamed is null)
+                return;
+
             _shortcuts.RenameStartMenuShortcut(item.FilePath, renamed);
         }
         catch (Exception ex) when (ShortcutService.IsWriteError(ex))
         {
             await Dialogs.ShowMessageAsync(Loc.Get("StartMenu_RenameTitle"), ex.Message);
         }
+        finally
+        {
+            IsStartMenuDialogOpen = false;
+        }
     }
 
     public async Task EditStartMenuShortcutAsync(StartMenuShortcutItem item)
     {
+        if (!CanMutateStartMenuRows)
+            return;
+        IsStartMenuDialogOpen = true;
         try
         {
             await _shortcuts.EditStartMenuShortcutAsync(item.Entry);
@@ -1120,10 +1316,17 @@ public sealed partial class SettingsViewModel : ObservableObject
         {
             await Dialogs.ShowMessageAsync(Loc.Get("StartMenu_EditTitle"), Loc.Format("Shortcut_Failed", ex.Message));
         }
+        finally
+        {
+            IsStartMenuDialogOpen = false;
+        }
     }
 
     public async Task RefreshStartMenuShortcutAsync(StartMenuShortcutItem item)
     {
+        if (!CanMutateStartMenuRows)
+            return;
+        IsBusyStartMenuShortcuts = true;
         try
         {
             await _shortcuts.RefreshStartMenuShortcutAsync(item.Entry);
@@ -1132,10 +1335,40 @@ public sealed partial class SettingsViewModel : ObservableObject
         {
             await Dialogs.ShowMessageAsync(Loc.Get("Settings_StartMenuShortcuts/Header"), Loc.Format("Shortcut_Failed", ex.Message));
         }
+        finally
+        {
+            IsBusyStartMenuShortcuts = false;
+        }
+    }
+
+    public async Task AddAllStartMenuShortcutsAsync()
+    {
+        if (!CanRunStartMenuBulkAction)
+            return;
+        SaveShortcutTemplates();
+        IsStartMenuDialogOpen = true;
+        try
+        {
+            await _shortcuts.AddAllMissingStartMenuShortcutsAsync(
+                StartMenuShortcuts.Select(i => i.Entry).ToList(),
+                onWriteStarted: () => IsBusyStartMenuShortcuts = true);
+        }
+        catch (Exception ex) when (ShortcutService.IsWriteError(ex))
+        {
+            await Dialogs.ShowMessageAsync(Loc.Get("StartMenu_AddAllTitle"), Loc.Format("Shortcut_Failed", ex.Message));
+        }
+        finally
+        {
+            IsBusyStartMenuShortcuts = false;
+            IsStartMenuDialogOpen = false;
+        }
     }
 
     public async Task RefreshAllStartMenuShortcutsAsync()
     {
+        if (!CanRunStartMenuBulkAction)
+            return;
+        IsBusyStartMenuShortcuts = true;
         try
         {
             await _shortcuts.RefreshAllStartMenuShortcutsAsync(StartMenuShortcuts.Select(i => i.Entry).ToList());
@@ -1143,6 +1376,10 @@ public sealed partial class SettingsViewModel : ObservableObject
         catch (Exception ex) when (ShortcutService.IsWriteError(ex))
         {
             await Dialogs.ShowMessageAsync(Loc.Get("Settings_StartMenuShortcuts/Header"), Loc.Format("Shortcut_Failed", ex.Message));
+        }
+        finally
+        {
+            IsBusyStartMenuShortcuts = false;
         }
     }
 
@@ -1161,42 +1398,93 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public async Task RemoveStartMenuShortcutAsync(StartMenuShortcutItem item)
     {
+        if (!CanMutateStartMenuRows)
+            return;
+        IsBusyStartMenuShortcuts = true;
         try
         {
-            _shortcuts.DeleteStartMenuShortcut(item.FilePath);
+            await Task.Run(() => _shortcuts.DeleteStartMenuShortcut(item.FilePath));
         }
         catch (Exception ex) when (ShortcutService.IsWriteError(ex) || ex is System.ComponentModel.Win32Exception)
         {
             await Dialogs.ShowMessageAsync(Loc.Get("Settings_StartMenuShortcuts/Header"), ex.Message);
         }
+        finally
+        {
+            IsBusyStartMenuShortcuts = false;
+        }
     }
 
     public async Task RemoveBrokenStartMenuShortcutsAsync()
     {
+        if (!CanRunStartMenuBulkAction)
+            return;
         var broken = StartMenuShortcuts.Where(s => s.IsBroken).Select(s => s.FilePath).ToList();
         if (broken.Count == 0)
             return;
 
-        var message = broken.Count == 1
-            ? Loc.Get("StartMenu_RemoveBrokenConfirmOne")
-            : Loc.Format("StartMenu_RemoveBrokenConfirmMany", broken.Count);
-        if (await Dialogs.ShowAsync(Loc.Get("StartMenu_RemoveBrokenTitle"), Dialogs.Text(message), Loc.Get("StartMenu_RemoveBrokenAction"))
-            != Microsoft.UI.Xaml.Controls.ContentDialogResult.Primary)
-            return;
-
+        IsStartMenuDialogOpen = true;
         try
         {
-            _shortcuts.DeleteStartMenuShortcuts(broken);
+            var message = broken.Count == 1
+                ? Loc.Get("StartMenu_RemoveBrokenConfirmOne")
+                : Loc.Format("StartMenu_RemoveBrokenConfirmMany", broken.Count);
+            if (await Dialogs.ShowAsync(Loc.Get("StartMenu_RemoveBrokenTitle"), Dialogs.Text(message), Loc.Get("StartMenu_RemoveBrokenAction"))
+                != Microsoft.UI.Xaml.Controls.ContentDialogResult.Primary)
+                return;
+
+            IsBusyStartMenuShortcuts = true;
+            await Task.Run(() => _shortcuts.DeleteStartMenuShortcuts(broken));
         }
         catch (Exception ex) when (ShortcutService.IsWriteError(ex) || ex is System.ComponentModel.Win32Exception)
         {
             await Dialogs.ShowMessageAsync(Loc.Get("StartMenu_RemoveBrokenTitle"), ex.Message);
         }
+        finally
+        {
+            IsBusyStartMenuShortcuts = false;
+            IsStartMenuDialogOpen = false;
+        }
+    }
+
+    public async Task RemoveAllStartMenuShortcutsAsync()
+    {
+        if (!CanRunStartMenuBulkAction)
+            return;
+        var all = StartMenuShortcuts.Select(s => s.FilePath).ToList();
+        if (all.Count == 0)
+            return;
+
+        IsStartMenuDialogOpen = true;
+        try
+        {
+            var message = all.Count == 1
+                ? Loc.Get("StartMenu_RemoveAllConfirmOne")
+                : Loc.Format("StartMenu_RemoveAllConfirmMany", all.Count);
+            if (await Dialogs.ShowAsync(Loc.Get("StartMenu_RemoveAllTitle"), Dialogs.Text(message), Loc.Get("StartMenu_RemoveAllAction"))
+                != Microsoft.UI.Xaml.Controls.ContentDialogResult.Primary)
+                return;
+
+            IsBusyStartMenuShortcuts = true;
+            await Task.Run(() => _shortcuts.DeleteStartMenuShortcuts(all));
+        }
+        catch (Exception ex) when (ShortcutService.IsWriteError(ex) || ex is System.ComponentModel.Win32Exception)
+        {
+            await Dialogs.ShowMessageAsync(Loc.Get("StartMenu_RemoveAllTitle"), ex.Message);
+        }
+        finally
+        {
+            IsBusyStartMenuShortcuts = false;
+            IsStartMenuDialogOpen = false;
+        }
     }
 
     private void NotifyStartMenuProperties()
     {
+        OnPropertyChanged(nameof(ShowStartMenuProgress));
+        OnPropertyChanged(nameof(CanRunStartMenuBulkAction));
         OnPropertyChanged(nameof(CanOpenStartMenuFolder));
+        OnPropertyChanged(nameof(HasStartMenuShortcuts));
         OnPropertyChanged(nameof(BrokenStartMenuCount));
         OnPropertyChanged(nameof(HasBrokenStartMenuShortcuts));
         OnPropertyChanged(nameof(HasRefreshableStartMenuShortcuts));

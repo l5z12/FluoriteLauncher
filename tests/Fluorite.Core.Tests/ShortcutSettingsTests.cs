@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Text.Json;
 using Fluorite.Core;
+using Fluorite.Core.Instances;
 using Fluorite.Core.Json;
 using Fluorite.Core.Launch;
 using Fluorite.Core.Settings;
@@ -289,5 +290,178 @@ public sealed class ShortcutSettingsTests
         // Invalid filename characters and reserved device names are sanitized.
         Assert.Equal(ShortcutRenameValidation.Ok, UrlShortcutFile.ValidateRename(current, "Sky:Block?", existing.Contains, out var sanitized));
         Assert.Equal(Path.Combine(@"C:\StartMenu\Fluorite Launcher", "Sky_Block_.url"), sanitized);
+    }
+
+    [Fact]
+    public void UrlShortcutFile_ResolveUniquePath_AppendsCounterOnCollision()
+    {
+        const string folder = @"C:\StartMenu\Fluorite Launcher";
+        var existing = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            Path.Combine(folder, "Minecraft Survival.url"),
+            Path.Combine(folder, "Minecraft Survival (2).url"),
+        };
+
+        Assert.Equal(
+            Path.Combine(folder, "Minecraft Creative.url"),
+            UrlShortcutFile.ResolveUniquePath(folder, "Minecraft Creative", existing.Contains));
+        Assert.Equal(
+            Path.Combine(folder, "Minecraft Survival (3).url"),
+            UrlShortcutFile.ResolveUniquePath(folder, "Minecraft Survival", existing.Contains));
+        Assert.Equal(
+            Path.Combine(folder, "_CON_.url"),
+            UrlShortcutFile.ResolveUniquePath(folder, "CON", _ => false));
+    }
+
+    [Fact]
+    public void UrlShortcutFile_ResolveUniquePath_PreservesSuffixForMaxLengthAndFallbackGuid()
+    {
+        const string folder = @"C:\StartMenu\Fluorite Launcher";
+        var longName = new string('a', FileNames.DefaultMaxLength);
+        var colliding = Path.Combine(folder, longName + ".url");
+
+        var numbered = UrlShortcutFile.ResolveUniquePath(folder, longName, p => string.Equals(p, colliding, StringComparison.OrdinalIgnoreCase));
+        var numberedStem = Path.GetFileNameWithoutExtension(numbered);
+        Assert.EndsWith(" (2)", numberedStem, StringComparison.Ordinal);
+        Assert.InRange(numberedStem.Length, 1, FileNames.DefaultMaxLength);
+
+        var fallback = UrlShortcutFile.ResolveUniquePath(folder, longName, _ => true);
+        var fallbackStem = Path.GetFileNameWithoutExtension(fallback);
+        Assert.NotEqual(longName, fallbackStem);
+        Assert.Equal(FileNames.DefaultMaxLength, fallbackStem.Length);
+        Assert.Equal('-', fallbackStem[^9]);
+    }
+
+    [Fact]
+    public void ShortcutNameTemplate_Render_SupportsDollarAndBareTokensAndDefaults()
+    {
+        var instContext = new ShortcutNameContext(
+            DisplayName: "Survival",
+            InstanceName: "Survival",
+            MinecraftVersion: "1.21.4",
+            Loader: "Fabric",
+            LoaderVersion: "0.16.10",
+            Group: "Modpacks");
+
+        Assert.Equal("Minecraft Survival", ShortcutNameTemplate.Render("Minecraft {$display_name}", instContext));
+        Assert.Equal("Launch MC Survival", ShortcutNameTemplate.Render("Launch MC {$display_name}", instContext));
+        Assert.Equal("Survival (1.21.4 Fabric 0.16.10)", ShortcutNameTemplate.Render("{DISPLAY_NAME} ({$version} {$loader} {$loader_version})", instContext));
+        Assert.Equal("[Modpacks] Survival - Fluorite Launcher", ShortcutNameTemplate.Render("[{$group}] {$instance} - {$launcher}", instContext));
+        Assert.Equal("Survival {$unknown}", ShortcutNameTemplate.Render("{$display_name} {$unknown}", instContext));
+
+        // Vanilla / ungrouped collapses redundant spaces and falls back if template renders empty.
+        var vanilla = new ShortcutNameContext(DisplayName: "Vanilla", InstanceName: "Vanilla", MinecraftVersion: "1.21.4");
+        Assert.Equal("Launch Vanilla", ShortcutNameTemplate.Render("Launch {$loader} {$display_name}", vanilla));
+        Assert.Equal("Vanilla", ShortcutNameTemplate.Render("{$group}", vanilla));
+        Assert.Equal("Vanilla", ShortcutNameTemplate.Render(null, vanilla));
+
+        // World and server contexts use their respective tokens and defaults.
+        var world = new ShortcutNameContext(DisplayName: "Overworld", InstanceName: "Survival", WorldName: "Overworld");
+        Assert.Equal("Overworld - Survival", ShortcutNameTemplate.Render(null, world, ShortcutNameTemplate.DefaultWorld));
+        Assert.Equal("Minecraft Overworld", ShortcutNameTemplate.Render("Minecraft {$world}", world, ShortcutNameTemplate.DefaultWorld));
+
+        var server = new ShortcutNameContext(DisplayName: "Hypixel", InstanceName: "Survival", ServerName: "Hypixel", ServerAddress: "mc.hypixel.net");
+        Assert.Equal("Hypixel - Survival", ShortcutNameTemplate.Render(null, server, ShortcutNameTemplate.DefaultServer));
+        Assert.Equal("Join Hypixel (mc.hypixel.net)", ShortcutNameTemplate.Render("Join {$server} ({$address})", server, ShortcutNameTemplate.DefaultServer));
+    }
+
+    [Fact]
+    public void ShortcutNameTemplate_NormalizeAndResolveLoader_WorkAsExpected()
+    {
+        Assert.Null(ShortcutNameTemplate.Normalize(null, ShortcutNameTemplate.DefaultInstance));
+        Assert.Null(ShortcutNameTemplate.Normalize("   ", ShortcutNameTemplate.DefaultInstance));
+        Assert.Null(ShortcutNameTemplate.Normalize("{$display_name}", ShortcutNameTemplate.DefaultInstance));
+        Assert.Equal("Minecraft {$display_name}", ShortcutNameTemplate.Normalize("  Minecraft {$display_name}  ", ShortcutNameTemplate.DefaultInstance));
+
+        var manifest = new InstanceManifest
+        {
+            Name = "Modded",
+            Components =
+            [
+                new ComponentRef { Uid = ComponentUids.Minecraft, Version = "1.21.4" },
+                new ComponentRef { Uid = ComponentUids.NeoForge, Version = "21.4.50" },
+            ],
+        };
+        Assert.Equal(("NeoForge", "21.4.50"), ShortcutNameTemplate.ResolveLoader(manifest));
+
+        // Forge takes precedence over OptiFine even if OptiFine appears earlier in Components.
+        var forgeWithOptiFine = new InstanceManifest
+        {
+            Name = "ForgeOpti",
+            Components =
+            [
+                new ComponentRef { Uid = ComponentUids.Minecraft, Version = "1.20.1" },
+                new ComponentRef { Uid = ComponentUids.OptiFine, Version = "HD_U_I6" },
+                new ComponentRef { Uid = ComponentUids.Forge, Version = "47.3.0" },
+            ],
+        };
+        Assert.Equal(("Forge", "47.3.0"), ShortcutNameTemplate.ResolveLoader(forgeWithOptiFine));
+
+        var optiFineOnly = new InstanceManifest
+        {
+            Name = "OptiOnly",
+            Components =
+            [
+                new ComponentRef { Uid = ComponentUids.Minecraft, Version = "1.20.1" },
+                new ComponentRef { Uid = ComponentUids.OptiFine, Version = "HD_U_I6" },
+            ],
+        };
+        Assert.Equal(("OptiFine", "HD_U_I6"), ShortcutNameTemplate.ResolveLoader(optiFineOnly));
+        Assert.Equal((null, null), ShortcutNameTemplate.ResolveLoader(new InstanceManifest { Name = "Vanilla" }));
+    }
+
+    [Fact]
+    public void ShortcutNameContext_FromInstance_FallsBackToLaunchVersionAndQuickPlayTargets()
+    {
+        var rawInstance = new GameInstance
+        {
+            Id = "official:custom",
+            Layout = LayoutKind.Official,
+            Directory = @"C:\mc",
+            GameDirectory = @"C:\mc",
+            MetadataDirectory = @"C:\mc",
+            Store = new GameDirectories(@"C:\mc"),
+            LaunchVersionId = "1.21.4-custom",
+            Manifest = new InstanceManifest { Name = "Custom Pack", Group = "  Favorites  " },
+        };
+
+        var plain = ShortcutNameContext.FromInstance(rawInstance);
+        Assert.Equal("Custom Pack", plain.DisplayName);
+        Assert.Equal("1.21.4-custom", plain.MinecraftVersion);
+        Assert.Equal("Favorites", plain.Group);
+
+        var world = ShortcutNameContext.FromInstance(rawInstance, new QuickPlay(QuickPlayKind.Singleplayer, "New_World"), itemDisplayName: "   ");
+        Assert.Equal("New_World", world.DisplayName);
+        Assert.Equal("New_World", world.WorldName);
+
+        var server = ShortcutNameContext.FromInstance(rawInstance, new QuickPlay(QuickPlayKind.Multiplayer, "play.example.net"), itemDisplayName: "Example SMP");
+        Assert.Equal("Example SMP", server.DisplayName);
+        Assert.Equal("Example SMP", server.ServerName);
+        Assert.Equal("play.example.net", server.ServerAddress);
+    }
+
+    [Fact]
+    public void LauncherSettings_ShortcutAdvancedTemplates_RoundTrip()
+    {
+        var defaults = new LauncherSettings();
+        Assert.Null(defaults.ShortcutInstanceNameTemplate);
+        Assert.Null(defaults.ShortcutWorldNameTemplate);
+        Assert.Null(defaults.ShortcutServerNameTemplate);
+        Assert.False(defaults.ShortcutAvoidOverwrite);
+
+        var custom = new LauncherSettings
+        {
+            ShortcutInstanceNameTemplate = "Minecraft {$display_name}",
+            ShortcutWorldNameTemplate = "World {$display_name}",
+            ShortcutServerNameTemplate = "Play {$server}",
+            ShortcutAvoidOverwrite = true,
+        };
+        var json = JsonSerializer.Serialize(custom, FluoriteJsonContext.Default.LauncherSettings);
+        var back = JsonSerializer.Deserialize(json, FluoriteJsonContext.Default.LauncherSettings);
+        Assert.NotNull(back);
+        Assert.Equal("Minecraft {$display_name}", back!.ShortcutInstanceNameTemplate);
+        Assert.Equal("World {$display_name}", back.ShortcutWorldNameTemplate);
+        Assert.Equal("Play {$server}", back.ShortcutServerNameTemplate);
+        Assert.True(back.ShortcutAvoidOverwrite);
     }
 }

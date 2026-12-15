@@ -129,11 +129,25 @@ public sealed class ShortcutService(SettingsService settings, InstanceRegistry r
     public static string? ResolveFolder(ShortcutLocation location, string? customFolder) =>
         ShortcutPaths.ResolveFolder(location, customFolder, DesktopFolder, StartMenuProgramsFolder);
 
+    /// <summary>Formats the default shortcut label for <paramref name="instance"/> (and optional world/server) using configured name templates.</summary>
+    public string FormatShortcutName(GameInstance instance, QuickPlay? quickPlay = null, string? itemDisplayName = null)
+    {
+        var s = settings.Current;
+        var (template, defaultTemplate) = quickPlay?.Kind switch
+        {
+            QuickPlayKind.Singleplayer => (s.ShortcutWorldNameTemplate, ShortcutNameTemplate.DefaultWorld),
+            QuickPlayKind.Multiplayer => (s.ShortcutServerNameTemplate, ShortcutNameTemplate.DefaultServer),
+            _ => (s.ShortcutInstanceNameTemplate, ShortcutNameTemplate.DefaultInstance),
+        };
+        var context = ShortcutNameContext.FromInstance(instance, quickPlay, itemDisplayName);
+        return ShortcutNameTemplate.Render(template, context, defaultTemplate);
+    }
+
     /// <summary>
     /// Creates a shortcut at <paramref name="locationOverride"/>, or at the configured location when null (Desktop, Start
     /// Menu, custom folder, or via a Save dialog). Returns <c>null</c> if the user cancels the Save dialog.
     /// </summary>
-    /// <param name="label">Shortcut name; the instance name when null.</param>
+    /// <param name="label">Shortcut name; rendered from the configured name template when null.</param>
     public Task<ShortcutResult?> CreateShortcutAsync(
         GameInstance instance,
         QuickPlay? quickPlay = null,
@@ -141,7 +155,7 @@ public sealed class ShortcutService(SettingsService settings, InstanceRegistry r
         ShortcutLocation? locationOverride = null,
         ShortcutIconSource? itemIcon = null)
     {
-        var options = ShortcutCreationOptions.FromSettings(settings.Current, label ?? instance.Name, locationOverride);
+        var options = ShortcutCreationOptions.FromSettings(settings.Current, label ?? FormatShortcutName(instance, quickPlay), locationOverride);
         return CreateShortcutAsync(instance, quickPlay, options, itemIcon);
     }
 
@@ -155,7 +169,7 @@ public sealed class ShortcutService(SettingsService settings, InstanceRegistry r
         string? label = null,
         ShortcutIconSource? itemIcon = null)
     {
-        var initial = ShortcutCreationOptions.FromSettings(settings.Current, label ?? instance.Name);
+        var initial = ShortcutCreationOptions.FromSettings(settings.Current, label ?? FormatShortcutName(instance, quickPlay));
         if (await ShortcutDialog.ShowAsync(this, instance, initial, itemIcon) is not { } choice)
             return null;
         if (choice.SaveAsDefaults)
@@ -192,9 +206,14 @@ public sealed class ShortcutService(SettingsService settings, InstanceRegistry r
         EnsureProtocolRegistered();
         var uri = ActivationRequest.LaunchUri(await registry.EnsureUuidAsync(instance), quickPlay);
         var resolvedIcon = await ResolveIconPathAsync(instance, options, itemIcon);
-        var path = ShellIntegration.CreateUrlShortcut(folder, name, uri, resolvedIcon);
+        var path = settings.Current.ShortcutAvoidOverwrite
+            ? ShellIntegration.CreateUrlShortcutAt(UrlShortcutFile.ResolveUniquePath(folder, name, File.Exists), uri, resolvedIcon)
+            : ShellIntegration.CreateUrlShortcut(folder, name, uri, resolvedIcon);
         NotifyIfInStartMenu(path);
-        return new ShortcutResult(path, options.Location, name);
+        var expectedStem = ShellIntegration.SafeShortcutFileName(name);
+        var actualStem = Path.GetFileNameWithoutExtension(path);
+        var actualLabel = string.Equals(actualStem, expectedStem, StringComparison.OrdinalIgnoreCase) ? name : actualStem;
+        return new ShortcutResult(path, options.Location, actualLabel);
     }
 
     // ── Start menu shortcut manager ──────────────────────────────────────
@@ -348,10 +367,11 @@ public sealed class ShortcutService(SettingsService settings, InstanceRegistry r
         }
         instanceCombo.SelectedIndex = 0;
 
+        var initialLabel = FormatShortcutName(choices[0]);
         var nameBox = new TextBox
         {
             Header = Loc.Get("ShortcutDialog_Name"),
-            Text = choices[0].Name,
+            Text = initialLabel,
             MaxLength = 120,
         };
         var fileHint = new TextBlock
@@ -378,7 +398,7 @@ public sealed class ShortcutService(SettingsService settings, InstanceRegistry r
             primary: Loc.Get("StartMenu_AddAction"),
             secondary: Loc.Get("StartMenu_CustomizeAction"));
 
-        var lastAutoName = choices[0].Name;
+        var lastAutoName = initialLabel;
         void UpdateState()
         {
             var trimmed = nameBox.Text.Trim();
@@ -392,7 +412,7 @@ public sealed class ShortcutService(SettingsService settings, InstanceRegistry r
         {
             if (instanceCombo.SelectedIndex is >= 0 and var idx && idx < choices.Count)
             {
-                var nextName = choices[idx].Name;
+                var nextName = FormatShortcutName(choices[idx]);
                 if (string.IsNullOrWhiteSpace(nameBox.Text)
                     || string.Equals(nameBox.Text.Trim(), lastAutoName, StringComparison.Ordinal))
                 {
@@ -436,6 +456,94 @@ public sealed class ShortcutService(SettingsService settings, InstanceRegistry r
         return await CreateShortcutAsync(selected, quickPlay: null, initial);
     }
 
+    /// <summary>Creates Start menu shortcuts for all visible instances that do not yet have one.</summary>
+    public async Task<int> AddAllMissingStartMenuShortcutsAsync(
+        IReadOnlyList<StartMenuShortcutEntry> existingEntries,
+        Action? onWriteStarted = null)
+    {
+        if (StartMenuFolder is not { } folder)
+            return 0;
+
+        IReadOnlyList<GameInstance> instances;
+        try
+        {
+            instances = await Task.Run(() => registry.GetInstancesAsync());
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            await Dialogs.ShowMessageAsync(Loc.Get("StartMenu_AddAllTitle"), ex.Message);
+            return 0;
+        }
+
+        var visible = instances
+            .Where(i => !settings.Current.IsHidden(i.Manifest))
+            .OrderBy(i => i.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+        if (visible.Count == 0)
+        {
+            await Dialogs.ShowMessageAsync(Loc.Get("StartMenu_AddAllTitle"), Loc.Get("StartMenu_NoInstances"));
+            return 0;
+        }
+
+        var existingInstanceIds = new HashSet<string>(
+            existingEntries
+                .Where(e => e.Instance is not null && e.LaunchTarget?.QuickPlay is null)
+                .Select(e => e.Instance!.Id),
+            StringComparer.OrdinalIgnoreCase);
+
+        var missing = visible.Where(i => !existingInstanceIds.Contains(i.Id)).ToList();
+        if (missing.Count == 0)
+        {
+            await Dialogs.ShowMessageAsync(Loc.Get("StartMenu_AddAllTitle"), Loc.Get("StartMenu_AddAllAlreadyPresent"));
+            return 0;
+        }
+
+        var message = missing.Count == 1
+            ? Loc.Get("StartMenu_AddAllConfirmOne")
+            : Loc.Format("StartMenu_AddAllConfirmMany", missing.Count);
+        if (await Dialogs.ShowAsync(Loc.Get("StartMenu_AddAllTitle"), Dialogs.Text(message), Loc.Get("StartMenu_AddAction"))
+            != ContentDialogResult.Primary)
+            return 0;
+
+        onWriteStarted?.Invoke();
+        var avoidOverwrite = settings.Current.ShortcutAvoidOverwrite;
+        var batch = missing
+            .Select(instance =>
+            {
+                var label = FormatShortcutName(instance);
+                return (Instance: instance, Label: label, Options: ShortcutCreationOptions.FromSettings(settings.Current, label, ShortcutLocation.StartMenu));
+            })
+            .ToList();
+
+        var added = 0;
+        try
+        {
+            await Task.Run(async () =>
+            {
+                EnsureProtocolRegistered();
+                var batchPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var (instance, label, options) in batch)
+                {
+                    var uri = ActivationRequest.LaunchUri(await registry.EnsureUuidAsync(instance).ConfigureAwait(false));
+                    var iconPath = await ResolveIconPathAsync(instance, options, itemIcon: null).ConfigureAwait(false);
+                    var targetPath = UrlShortcutFile.ResolveUniquePath(
+                        folder,
+                        label,
+                        p => batchPaths.Contains(p) || (avoidOverwrite && File.Exists(p)));
+                    ShellIntegration.CreateUrlShortcutAt(targetPath, uri, iconPath);
+                    batchPaths.Add(targetPath);
+                    added++;
+                }
+            });
+        }
+        finally
+        {
+            if (added > 0)
+                StartMenuShortcutsChanged?.Invoke(this, EventArgs.Empty);
+        }
+        return added;
+    }
+
     /// <summary>Edits a Start menu shortcut's name and icon style, replacing the <c>.url</c> file cleanly.</summary>
     public async Task<ShortcutResult?> EditStartMenuShortcutAsync(StartMenuShortcutEntry entry)
     {
@@ -463,7 +571,14 @@ public sealed class ShortcutService(SettingsService settings, InstanceRegistry r
 
         var options = choice.Options with { Location = ShortcutLocation.StartMenu };
         var newName = string.IsNullOrWhiteSpace(options.Label) ? entry.Name : options.Label.Trim();
-        var targetPath = UrlShortcutFile.ResolveRenamePath(entry.FilePath, newName);
+        var renameCheck = UrlShortcutFile.ValidateRename(entry.FilePath, newName, File.Exists, out var targetPath);
+        if (renameCheck == ShortcutRenameValidation.AlreadyExists)
+        {
+            await Dialogs.ShowMessageAsync(Loc.Get("StartMenu_EditTitle"), Loc.Get("StartMenu_RenameExists"));
+            return null;
+        }
+        if (string.IsNullOrEmpty(targetPath))
+            targetPath = entry.FilePath;
 
         // Handle case-only rename first so NTFS updates the filename casing before rewriting content.
         if (string.Equals(entry.FilePath, targetPath, StringComparison.OrdinalIgnoreCase)
@@ -473,13 +588,17 @@ public sealed class ShortcutService(SettingsService settings, InstanceRegistry r
             MoveCaseOnly(entry.FilePath, targetPath);
         }
 
-        EnsureProtocolRegistered();
-        var uri = ActivationRequest.LaunchUri(await registry.EnsureUuidAsync(instance), quickPlay);
-        var resolvedIcon = await ResolveIconPathAsync(instance, options, itemIcon);
-        var saved = ShellIntegration.CreateUrlShortcutAt(targetPath, uri, resolvedIcon);
+        var saved = await Task.Run(async () =>
+        {
+            EnsureProtocolRegistered();
+            var uri = ActivationRequest.LaunchUri(await registry.EnsureUuidAsync(instance).ConfigureAwait(false), quickPlay);
+            var resolvedIcon = await ResolveIconPathAsync(instance, options, itemIcon).ConfigureAwait(false);
+            var written = ShellIntegration.CreateUrlShortcutAt(targetPath, uri, resolvedIcon);
 
-        if (!string.Equals(entry.FilePath, saved, StringComparison.OrdinalIgnoreCase) && File.Exists(entry.FilePath))
-            File.Delete(entry.FilePath);
+            if (!string.Equals(entry.FilePath, written, StringComparison.OrdinalIgnoreCase) && File.Exists(entry.FilePath))
+                File.Delete(entry.FilePath);
+            return written;
+        });
 
         StartMenuShortcutsChanged?.Invoke(this, EventArgs.Empty);
         return new ShortcutResult(saved, ShortcutLocation.StartMenu, newName);
@@ -490,7 +609,13 @@ public sealed class ShortcutService(SettingsService settings, InstanceRegistry r
     /// </summary>
     public async Task<bool> RefreshStartMenuShortcutAsync(StartMenuShortcutEntry entry)
     {
-        if (!await RefreshStartMenuShortcutCoreAsync(entry))
+        var options = ShortcutCreationOptions.FromSettings(settings.Current, entry.Name, ShortcutLocation.StartMenu);
+        var updated = await Task.Run(async () =>
+        {
+            EnsureProtocolRegistered();
+            return await RefreshStartMenuShortcutCoreAsync(entry, options).ConfigureAwait(false);
+        });
+        if (!updated)
             return false;
         StartMenuShortcutsChanged?.Invoke(this, EventArgs.Empty);
         return true;
@@ -499,14 +624,28 @@ public sealed class ShortcutService(SettingsService settings, InstanceRegistry r
     /// <summary>Refreshes all valid Fluorite launch shortcuts in the Start menu folder with current icon defaults and UUIDs.</summary>
     public async Task<int> RefreshAllStartMenuShortcutsAsync(IReadOnlyList<StartMenuShortcutEntry> entries)
     {
+        var snapshot = entries
+            .Select(e => (Entry: e, Options: ShortcutCreationOptions.FromSettings(settings.Current, e.Name, ShortcutLocation.StartMenu)))
+            .ToList();
+
         var updated = 0;
-        foreach (var entry in entries)
+        try
         {
-            if (await RefreshStartMenuShortcutCoreAsync(entry))
-                updated++;
+            await Task.Run(async () =>
+            {
+                EnsureProtocolRegistered();
+                foreach (var (entry, options) in snapshot)
+                {
+                    if (await RefreshStartMenuShortcutCoreAsync(entry, options).ConfigureAwait(false))
+                        updated++;
+                }
+            });
         }
-        if (updated > 0)
-            StartMenuShortcutsChanged?.Invoke(this, EventArgs.Empty);
+        finally
+        {
+            if (updated > 0)
+                StartMenuShortcutsChanged?.Invoke(this, EventArgs.Empty);
+        }
         return updated;
     }
 
@@ -542,30 +681,33 @@ public sealed class ShortcutService(SettingsService settings, InstanceRegistry r
     public int DeleteStartMenuShortcuts(IEnumerable<string> filePaths)
     {
         var deleted = 0;
-        foreach (var path in filePaths)
+        try
         {
-            if (!File.Exists(path))
-                continue;
-            RecycleBin.Send(path);
-            deleted++;
+            foreach (var path in filePaths)
+            {
+                if (!File.Exists(path))
+                    continue;
+                RecycleBin.Send(path);
+                deleted++;
+            }
         }
-        if (deleted > 0)
-            StartMenuShortcutsChanged?.Invoke(this, EventArgs.Empty);
+        finally
+        {
+            if (deleted > 0)
+                StartMenuShortcutsChanged?.Invoke(this, EventArgs.Empty);
+        }
         return deleted;
     }
 
-    private async Task<bool> RefreshStartMenuShortcutCoreAsync(StartMenuShortcutEntry entry)
+    private async Task<bool> RefreshStartMenuShortcutCoreAsync(StartMenuShortcutEntry entry, ShortcutCreationOptions options)
     {
         if (entry.Instance is not { } instance || entry.IsWorldMissing || !File.Exists(entry.FilePath))
             return false;
 
         var quickPlay = entry.LaunchTarget?.QuickPlay;
-        var itemIcon = await ResolveItemIconAsync(instance, quickPlay);
-        var options = ShortcutCreationOptions.FromSettings(settings.Current, entry.Name, ShortcutLocation.StartMenu);
-
-        EnsureProtocolRegistered();
-        var uri = ActivationRequest.LaunchUri(await registry.EnsureUuidAsync(instance), quickPlay);
-        var resolvedIcon = await ResolveIconPathAsync(instance, options, itemIcon);
+        var itemIcon = await ResolveItemIconAsync(instance, quickPlay).ConfigureAwait(false);
+        var uri = ActivationRequest.LaunchUri(await registry.EnsureUuidAsync(instance).ConfigureAwait(false), quickPlay);
+        var resolvedIcon = await ResolveIconPathAsync(instance, options, itemIcon).ConfigureAwait(false);
         ShellIntegration.CreateUrlShortcutAt(entry.FilePath, uri, resolvedIcon);
         return true;
     }

@@ -24,6 +24,7 @@ public sealed partial class StartMenuShortcutItem : ObservableObject, IDisposabl
     public bool CanLaunch => Entry.CanManageTarget || (Entry.LaunchTarget is null && !string.IsNullOrWhiteSpace(Entry.Url));
     public bool CanEdit => Entry.CanManageTarget;
 
+    [ObservableProperty] public partial bool AreActionsEnabled { get; set; } = true;
     [ObservableProperty] public partial ImageSource? Icon { get; set; }
 
     public async Task LoadIconAsync(CancellationToken ct = default)

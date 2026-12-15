@@ -137,6 +137,7 @@ public sealed partial class SettingsPage : Page
             window.AppWindow.Changed -= OnWindowChanged;
         Launchers.RootsChanged -= OnRootsChanged;
         Shortcuts.StartMenuShortcutsChanged -= OnStartMenuShortcutsChanged;
+        ViewModel.SaveShortcutTemplates();
         ViewModel.CancelStartMenuShortcutsLoad();
         DevUnlockBar.IsOpen = false;
         _versionTaps = 0;
@@ -267,6 +268,73 @@ public sealed partial class SettingsPage : Page
 
     private void ShortcutBgFlyout_Closed(object? sender, object e) => ViewModel.SaveShortcutIconBackground();
 
+    // ── Advanced shortcut templates ──────────────────────────────────────
+
+    private TextBox? _activeShortcutTemplateBox;
+
+    private void ShortcutTemplateBox_GotFocus(object sender, RoutedEventArgs e)
+    {
+        if (sender is TextBox box)
+            _activeShortcutTemplateBox = box;
+    }
+
+    private void ShortcutTemplateBox_LostFocus(object sender, RoutedEventArgs e) =>
+        ViewModel.SaveShortcutTemplates();
+
+    private void ApplyShortcutPreset_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: string spec })
+            return;
+        var sep = spec.IndexOf(':', StringComparison.Ordinal);
+        if (sep <= 0)
+            return;
+        var target = spec[..sep];
+        var value = spec[(sep + 1)..];
+        TextBox? box = null;
+        switch (target)
+        {
+            case "instance":
+                ViewModel.ShortcutInstanceNameTemplate = value == Core.ShortcutNameTemplate.DefaultInstance ? "" : value;
+                box = InstanceTemplateBox;
+                break;
+            case "world":
+                ViewModel.ShortcutWorldNameTemplate = value == Core.ShortcutNameTemplate.DefaultWorld ? "" : value;
+                box = WorldTemplateBox;
+                break;
+            case "server":
+                ViewModel.ShortcutServerNameTemplate = value == Core.ShortcutNameTemplate.DefaultServer ? "" : value;
+                box = ServerTemplateBox;
+                break;
+        }
+        if (box is not null)
+        {
+            _activeShortcutTemplateBox = box;
+            box.SelectionStart = (box.Text ?? "").Length;
+            box.SelectionLength = 0;
+            ViewModel.SaveShortcutTemplates();
+        }
+    }
+
+    private void InsertShortcutToken_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: string token })
+            return;
+        var hadFocusTarget = _activeShortcutTemplateBox is not null;
+        var box = _activeShortcutTemplateBox ?? InstanceTemplateBox;
+        var text = box.Text ?? "";
+        var start = hadFocusTarget ? Math.Clamp(box.SelectionStart, 0, text.Length) : text.Length;
+        var length = hadFocusTarget ? Math.Clamp(box.SelectionLength, 0, text.Length - start) : 0;
+        var updated = text[..start] + token + text[(start + length)..];
+        if (updated.Length > box.MaxLength)
+            return;
+        _activeShortcutTemplateBox = box;
+        box.Text = updated;
+        box.SelectionStart = start + token.Length;
+        box.SelectionLength = 0;
+        box.Focus(FocusState.Programmatic);
+        ViewModel.SaveShortcutTemplates();
+    }
+
     // ── Start menu shortcuts ─────────────────────────────────────────────
 
     private void OnStartMenuShortcutsChanged(object? sender, EventArgs e) =>
@@ -274,6 +342,9 @@ public sealed partial class SettingsPage : Page
 
     private async void AddStartMenuShortcut_Click(object sender, RoutedEventArgs e) =>
         await ViewModel.AddStartMenuShortcutAsync();
+
+    private async void AddAllStartMenuShortcuts_Click(object sender, RoutedEventArgs e) =>
+        await ViewModel.AddAllStartMenuShortcutsAsync();
 
     private async void RefreshStartMenuShortcuts_Click(object sender, RoutedEventArgs e) =>
         await ViewModel.RefreshStartMenuShortcutsAsync();
@@ -283,6 +354,9 @@ public sealed partial class SettingsPage : Page
 
     private async void RemoveBrokenStartMenuShortcuts_Click(object sender, RoutedEventArgs e) =>
         await ViewModel.RemoveBrokenStartMenuShortcutsAsync();
+
+    private async void RemoveAllStartMenuShortcuts_Click(object sender, RoutedEventArgs e) =>
+        await ViewModel.RemoveAllStartMenuShortcutsAsync();
 
     private async void LaunchStartMenuShortcut_Click(object sender, RoutedEventArgs e)
     {
