@@ -116,6 +116,65 @@ public sealed partial class SessionLogPanel : UserControl
         CopiedFeedback.Show(CopyLogButton, CopyLogIcon);
     }
 
+    private async void LaunchCommand_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel?.Game is not { RedactedLaunchCommand: { Length: > 0 } cmd } game)
+            return;
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine(inv, $"Session:     {game.Id} ({game.Label})");
+        if (game.VersionId is not null)
+            sb.AppendLine(inv, $"Version:     {game.VersionId}");
+        if (game.JavaDescription is not null)
+            sb.AppendLine(inv, $"Java:        {game.JavaDescription}");
+        if (game.Process is { Id: > 0 } proc)
+            sb.AppendLine(inv, $"PID:         {proc.Id}");
+        if (game.ExitCode is { } code)
+            sb.AppendLine(inv, $"Exit code:   {code}");
+        if (game.ArgumentFile is { } argFile)
+            sb.AppendLine(inv, $"@argfile:    {argFile}");
+        sb.AppendLine();
+        sb.AppendLine("Command:");
+        sb.AppendLine(cmd);
+
+        var box = new TextBox
+        {
+            IsReadOnly = true,
+            AcceptsReturn = true,
+            TextWrapping = TextWrapping.Wrap,
+            FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Cascadia Mono, Consolas"),
+            FontSize = 12,
+            Height = 320,
+            Width = 700,
+            Text = sb.ToString(),
+        };
+        ScrollViewer.SetVerticalScrollBarVisibility(box, ScrollBarVisibility.Auto);
+
+        var copyIcon = new CopyIcon { FontSize = 12 };
+        var copyContent = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+        copyContent.Children.Add(copyIcon);
+        copyContent.Children.Add(new TextBlock { Text = Loc.Get("Dev_CopyCommand") });
+        var copyBtn = new Button { Content = copyContent };
+        copyBtn.Click += (_, _) =>
+        {
+            try
+            {
+                var dp = new DataPackage();
+                dp.SetText(cmd);
+                Clipboard.SetContent(dp);
+                CopiedFeedback.Show(copyBtn, copyIcon);
+            }
+            catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or UnauthorizedAccessException)
+            {
+            }
+        };
+
+        var panel = new StackPanel { Spacing = 8 };
+        panel.Children.Add(copyBtn);
+        panel.Children.Add(box);
+        await Dialogs.ShowAsync(Dialogs.Create(Loc.Get("Dev_SessionCommandTitle"), panel, close: Loc.Get("Common_Close")));
+    }
+
     private void LogList_Loaded(object sender, RoutedEventArgs e)
     {
         ApplyAutoScroll();

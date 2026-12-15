@@ -365,4 +365,87 @@ public sealed partial class InstancePage : Page
     }
 
     private void RunningBadge_Click(object sender, RoutedEventArgs e) => ShowTab("Sessions");
+
+    private async void PreviewLaunch_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.Instance is null)
+            return;
+        await ViewModel.SaveSettingsCommand.ExecuteAsync(null);
+        (Core.Launch.PreparedLaunch Prepared, string RedactedCommand) result;
+        try
+        {
+            result = await Dialogs.BusyAsync(
+                Loc.Get("Dev_DryRunTitle"),
+                Loc.Get("Dev_DryRunPreparing"),
+                ct => ViewModel.PrepareDryRunAsync(ct));
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (Exception ex)
+        {
+            await Dialogs.ShowMessageAsync(Loc.Get("Dev_DryRunTitle"), ex.Message);
+            return;
+        }
+
+        var mono = new Microsoft.UI.Xaml.Media.FontFamily("Cascadia Mono, Consolas");
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine(inv, $"Version:     {result.Prepared.Version.Id}");
+        sb.AppendLine(inv, $"Java:        {result.Prepared.Java}");
+        sb.AppendLine(inv, $"WorkingDir:  {result.Prepared.Command.WorkingDirectory}");
+        sb.AppendLine(inv, $"Executable:  {result.Prepared.Command.Executable}");
+        if (result.Prepared.ArgumentFile is { } argFile)
+            sb.AppendLine(inv, $"@argfile:    {argFile}");
+        if (result.Prepared.Command.Environment.Count > 0)
+            sb.AppendLine(inv, $"Environment: {string.Join(", ", result.Prepared.Command.Environment.Keys)}");
+        if (result.Prepared.Warnings.Count > 0)
+        {
+            sb.AppendLine();
+            sb.AppendLine("Warnings:");
+            foreach (var w in result.Prepared.Warnings)
+                sb.AppendLine(inv, $"  - {w}");
+        }
+        sb.AppendLine();
+        sb.AppendLine("Command:");
+        sb.AppendLine(result.RedactedCommand);
+
+        var box = new TextBox
+        {
+            IsReadOnly = true,
+            AcceptsReturn = true,
+            TextWrapping = TextWrapping.Wrap,
+            FontFamily = mono,
+            FontSize = 12,
+            Height = 360,
+            Width = 700,
+            Text = sb.ToString(),
+        };
+        ScrollViewer.SetVerticalScrollBarVisibility(box, ScrollBarVisibility.Auto);
+
+        var copyIcon = new CopyIcon { FontSize = 12 };
+        var copyContent = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+        copyContent.Children.Add(copyIcon);
+        copyContent.Children.Add(new TextBlock { Text = Loc.Get("Dev_CopyCommand") });
+        var copyBtn = new Button { Content = copyContent };
+        copyBtn.Click += (_, _) =>
+        {
+            try
+            {
+                var dp = new Windows.ApplicationModel.DataTransfer.DataPackage();
+                dp.SetText(result.RedactedCommand);
+                Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(dp);
+                CopiedFeedback.Show(copyBtn, copyIcon);
+            }
+            catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or UnauthorizedAccessException)
+            {
+            }
+        };
+
+        var panel = new StackPanel { Spacing = 8 };
+        panel.Children.Add(copyBtn);
+        panel.Children.Add(box);
+        await Dialogs.ShowAsync(Dialogs.Create(Loc.Get("Dev_DryRunTitle"), panel, close: Loc.Get("Common_Close")));
+    }
 }

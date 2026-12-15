@@ -14,9 +14,12 @@ namespace Fluorite.App.ViewModels;
 public sealed partial class SessionViewModel : ObservableObject
 {
     private readonly SettingsService _settings = App.Get<SettingsService>();
+    private readonly DeveloperService _developer = App.Get<DeveloperService>();
     private readonly DiagnosticsService _diagnostics = App.Get<DiagnosticsService>();
     private readonly GameRunner _runner = App.Get<GameRunner>();
+    private readonly Microsoft.UI.Dispatching.DispatcherQueue? _ui = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
     private bool _detached;
+    private bool _devSubscribed;
 
     /// <summary>The game it follows (while it's on screen): its changes update it, and its number stays taken.</summary>
     private RunningGame? _followed;
@@ -35,6 +38,11 @@ public sealed partial class SessionViewModel : ObservableObject
             _followed = newValue;
             newValue.PropertyChanged += OnGamePropertyChanged;
             newValue.Log.CollectionChanged += OnLogChanged;
+            if (!_devSubscribed)
+            {
+                _developer.Changed += OnDeveloperChanged;
+                _devSubscribed = true;
+            }
             _runner.Shown(newValue);
         }
         if (newValue is not null)
@@ -51,12 +59,27 @@ public sealed partial class SessionViewModel : ObservableObject
 
     private void Unfollow()
     {
+        if (_devSubscribed)
+        {
+            _developer.Changed -= OnDeveloperChanged;
+            _devSubscribed = false;
+        }
         if (_followed is not { } game)
             return;
         _followed = null;
         game.PropertyChanged -= OnGamePropertyChanged;
         game.Log.CollectionChanged -= OnLogChanged;
         _runner.Hidden(game);
+    }
+
+    private void OnDeveloperChanged(object? sender, EventArgs e)
+    {
+        if (_detached)
+            return;
+        if (_ui is { } ui)
+            ui.TryEnqueue(() => { if (!_detached) Update(); });
+        else
+            Update();
     }
 
     private void OnGamePropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -92,6 +115,10 @@ public sealed partial class SessionViewModel : ObservableObject
 
     public string LogEmptyHint => Loc.Get(Game?.IsActive == true ? "Instance_LogEmptyStarting" : "Session_LogEmptyEnded");
 
+    public bool ShowDeveloperTools => _developer.IsEnabled;
+
+    [ObservableProperty] public partial bool ShowLaunchCommandButton { get; set; }
+
     private void Update()
     {
         var game = Game;
@@ -101,6 +128,7 @@ public sealed partial class SessionViewModel : ObservableObject
         ShowCrash = game is { IsActive: false, CrashedOrFailed: true };
         ShowLaunchStatus = game is { IsPreparing: true } || ShowCrash;
         HasLog = game is { HasAnyLog: true };
+        ShowLaunchCommandButton = _developer.IsEnabled && !string.IsNullOrEmpty(game?.RedactedLaunchCommand);
         StateText = game is null ? null : StateOf(game);
         Details = game is null ? null : string.Join("  ·  ", new[]
         {
@@ -108,9 +136,12 @@ public sealed partial class SessionViewModel : ObservableObject
             game.StartedAt is not { } started ? null
                 : game.IsActive ? Loc.Format("Session_Started", started.ToLocalTime().ToString("t", System.Globalization.CultureInfo.CurrentCulture))
                 : Formats.Duration(game.PlayTime) is { Length: > 0 } played ? Loc.Format("Session_Played", played) : null, // Not under a minute.
+            _developer.ShowInternalIds ? $"id:{game.Id}" : null,
+            _developer.ShowInternalIds && game.Process is { Id: > 0 } proc ? $"pid:{proc.Id}" : null,
         }.OfType<string>());
         UpdateDiagnosis();
         OnPropertyChanged(nameof(LogEmptyHint));
+        OnPropertyChanged(nameof(ShowDeveloperTools));
     }
 
     /// <summary>"Launching", "Running", "Crashed", "Closed"…</summary>

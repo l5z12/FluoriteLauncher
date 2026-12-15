@@ -1650,4 +1650,210 @@
   <data name="Instance_LogSearchCount" xml:space="preserve"><value>{0} of {1}</value></data>
   <data name="Instance_LogSearchCountCapped" xml:space="preserve"><value>{0} of {1}+</value></data>
   <data name="Instance_LogSearchNoResults" xml:space="preserve"><value>No results</value></data>
+  <!-- Developer options -->
+  <data name="Flags_Dev" xml:space="preserve"><value>Enable Developer options for this run without changing saved settings.</value></data>
+  <data name="Settings_AboutBuild.Header" xml:space="preserve"><value>Build</value></data>
+  <data name="Settings_AboutBuild.Description" xml:space="preserve"><value>Version, architecture, configuration and packaging</value></data>
+  <data name="Settings_DeveloperOptions.Header" xml:space="preserve"><value>Developer options</value></data>
+  <data name="Settings_DeveloperOptions.Description" xml:space="preserve"><value>JVM debugging, launch inspection, WinUI rendering tools, caches and diagnostics</value></data>
+  <data name="Dev_OpenOptionsButton.Content" xml:space="preserve"><value>Open</value></data>
+  <data name="Dev_AlreadyDeveloper" xml:space="preserve"><value>No need, you are already a developer.</value></data>
+  <data name="Dev_NowDeveloper" xml:space="preserve"><value>You are now a developer! Developer options are unlocked below.</value></data>
+  <data name="Dev_UnlockOneStep" xml:space="preserve"><value>You are now 1 step away from being a developer.</value></data>
+  <data name="Dev_UnlockSteps" xml:space="preserve"><value>You are now {0} steps away from being a developer.</value></data>
+  <data name="Dev_TitleBadgeButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Developer options are enabled — click to open</value></data>
+  <data name="Dev_TitleBadgeButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Developer options</value></data>
+  <data name="Dev_Title.Text" xml:space="preserve"><value>Developer options</value></data>
+  <data name="Dev_ActiveOverridesNone" xml:space="preserve"><value>No active overrides</value></data>
+  <data name="Dev_ActiveOverridesCount" xml:space="preserve"><value>{0} active override(s)</value></data>
+  <data name="Dev_MasterToggle.Header" xml:space="preserve"><value>Use developer options</value></data>
+  <data name="Dev_MasterToggle.Description" xml:space="preserve"><value>Turn off to deactivate all developer overrides and hide Developer options</value></data>
+  <data name="Dev_WillHideBar.Title" xml:space="preserve"><value>Developer options are off</value></data>
+  <data name="Dev_WillHideBar.Message" xml:space="preserve"><value>All developer overrides are paused. Leaving this page hides Developer options until you click the version 7 times in Settings › About.</value></data>
+  <data name="Dev_ForcedByFlagBar.Title" xml:space="preserve"><value>Forced by --dev</value></data>
+  <data name="Dev_ForcedByFlagBar.Message" xml:space="preserve"><value>This process was started with --dev or FLUORITE_DEV=1, so developer options stay active for this session.</value></data>
+  <data name="Dev_GroupDebugging.Text" xml:space="preserve"><value>Debugging &amp; logging</value></data>
+  <data name="Dev_VerboseLogging.Header" xml:space="preserve"><value>Verbose launcher logging</value></data>
+  <data name="Dev_VerboseLogging.Description" xml:space="preserve"><value>Write Debug-level entries to logs\launcher-*.log immediately without restarting</value></data>
+  <data name="Dev_TraceExceptions.Header" xml:space="preserve"><value>Trace first-chance exceptions</value></data>
+  <data name="Dev_TraceExceptions.Description" xml:space="preserve"><value>Log every thrown exception, including handled ones, to logs\exceptions.log</value></data>
+  <data name="Dev_ShowBadge.Header" xml:space="preserve"><value>Show DEV badge in title bar</value></data>
+  <data name="Dev_ShowBadge.Description" xml:space="preserve"><value>Display a quick-access DEV pill in the window title bar while developer options are on</value></data>
+  <data name="Dev_LogViewer.Header" xml:space="preserve"><value>Launcher log viewer</value></data>
+  <data name="Dev_LogViewer.Description" xml:space="preserve"><value>Inspect the tail of the current launcher log and first-chance exception log</value></data>
+  <data name="Dev_StartupFlags.Header" xml:space="preserve"><value>Startup flags &amp; environment variables</value></data>
+  <data name="Dev_StartupFlags.Description" xml:space="preserve"><value>View all supported command-line switches and environment variables</value></data>
+  <data name="Dev_GroupLaunch.Text" xml:space="preserve"><value>Game launch &amp; JVM</value></data>
+  <data name="Dev_Jdwp.Header" xml:space="preserve"><value>Java remote debugging (JDWP)</value></data>
+  <data name="Dev_Jdwp.Description" xml:space="preserve"><value>Attach a JDWP socket debugger agent to every launched Minecraft JVM</value></data>
+  <data name="Dev_JdwpPort.Header" xml:space="preserve"><value>Debugger port</value></data>
+  <data name="Dev_JdwpPort.Description" xml:space="preserve"><value>TCP port for IntelliJ IDEA, Eclipse or VS Code to attach to (1024–65535)</value></data>
+  <data name="Dev_JdwpSuspend.Header" xml:space="preserve"><value>Suspend JVM on startup</value></data>
+  <data name="Dev_JdwpSuspend.Description" xml:space="preserve"><value>Wait for a debugger to attach before starting Minecraft (suspend=y)</value></data>
+  <data name="Dev_JdwpPreview.Header" xml:space="preserve"><value>Generated JVM argument (loopback 127.0.0.1)</value></data>
+  <data name="Dev_LogLaunchCommand.Header" xml:space="preserve"><value>Echo launch command in session log</value></data>
+  <data name="Dev_LogLaunchCommand.Description" xml:space="preserve"><value>Print the redacted command line, Java runtime and working directory into each game log</value></data>
+  <data name="Dev_ArgFileMode.Header" xml:space="preserve"><value>Java @argfile mode</value></data>
+  <data name="Dev_ArgFileMode.Description" xml:space="preserve"><value>Control when launch arguments are passed via an @argfile (Java 9+) or pathing jar (Java 8)</value></data>
+  <data name="Dev_ArgFileDefault.Content" xml:space="preserve"><value>Automatic (&gt; 30,000 chars)</value></data>
+  <data name="Dev_ArgFileAlways.Content" xml:space="preserve"><value>Always use @argfile</value></data>
+  <data name="Dev_ArgFileNever.Content" xml:space="preserve"><value>Never (inline arguments)</value></data>
+  <data name="Dev_KeepArgFile.Header" xml:space="preserve"><value>Keep @argfile after game exits</value></data>
+  <data name="Dev_KeepArgFile.Description" xml:space="preserve"><value>Leave generated @argfile files in .fluorite\ for inspection (warning: contains session token)</value></data>
+  <data name="Dev_ForceDemoMode.Header" xml:space="preserve"><value>Force Minecraft demo mode</value></data>
+  <data name="Dev_ForceDemoMode.Description" xml:space="preserve"><value>Pass --demo to launched Minecraft sessions</value></data>
+  <data name="Dev_VersionTypeOverride.Header" xml:space="preserve"><value>Override version type (${version_type})</value></data>
+  <data name="Dev_VersionTypeOverride.Description" xml:space="preserve"><value>Replace the version tag shown on Minecraft&apos;s title screen</value></data>
+  <data name="Dev_VersionTypeBox.PlaceholderText" xml:space="preserve"><value>Default (release / snapshot)</value></data>
+  <data name="Dev_GlobalWrapper.Header" xml:space="preserve"><value>Global wrapper command</value></data>
+  <data name="Dev_GlobalWrapper.Description" xml:space="preserve"><value>Command prepended before Java on every launch unless an instance sets its own</value></data>
+  <data name="Dev_GlobalWrapperBox.PlaceholderText" xml:space="preserve"><value>e.g. renderdoccmd capture</value></data>
+  <data name="Dev_GroupNetworking.Text" xml:space="preserve"><value>Networking &amp; downloads</value></data>
+  <data name="Dev_FullHashVerify.Header" xml:space="preserve"><value>Full SHA-1 verification on launch</value></data>
+  <data name="Dev_FullHashVerify.Description" xml:space="preserve"><value>Re-hash every library, asset and jar before launching instead of fast size checks</value></data>
+  <data name="Dev_DownloadRetries.Header" xml:space="preserve"><value>Download retries per source</value></data>
+  <data name="Dev_DownloadRetries.Description" xml:space="preserve"><value>Attempts per mirror before falling back to the next source (1–10)</value></data>
+  <data name="Dev_Integrations.Header" xml:space="preserve"><value>Active endpoints &amp; integrations</value></data>
+  <data name="Dev_Integrations.Description" xml:space="preserve"><value>Inspect download mirror routing, content platforms, Discord RPC and WAM broker</value></data>
+  <data name="Dev_IntegrationsMirror.Header" xml:space="preserve"><value>Download mirror routing</value></data>
+  <data name="Dev_IntegrationsPlatforms.Header" xml:space="preserve"><value>Content platforms</value></data>
+  <data name="Dev_IntegrationsDiscord.Header" xml:space="preserve"><value>Discord Rich Presence</value></data>
+  <data name="Dev_IntegrationsBroker.Header" xml:space="preserve"><value>Windows Account Manager (WAM)</value></data>
+  <data name="Dev_StatusEnabled" xml:space="preserve"><value>Available (On)</value></data>
+  <data name="Dev_StatusAvailableOff" xml:space="preserve"><value>Available (Off in Settings)</value></data>
+  <data name="Dev_StatusAvailable" xml:space="preserve"><value>Available</value></data>
+  <data name="Dev_StatusUnavailable" xml:space="preserve"><value>Unavailable</value></data>
+  <data name="Dev_GroupUi.Text" xml:space="preserve"><value>UI, rendering &amp; layout</value></data>
+  <data name="Dev_PerfHud.Header" xml:space="preserve"><value>Performance HUD in title bar</value></data>
+  <data name="Dev_PerfHud.Description" xml:space="preserve"><value>Show active page, managed heap, working set and GC collection counts live</value></data>
+  <data name="Dev_WinUiFps.Header" xml:space="preserve"><value>WinUI frame rate counter</value></data>
+  <data name="Dev_WinUiFps.Description" xml:space="preserve"><value>Display WinUI&apos;s built-in GPU/CPU compositor frame rate overlay</value></data>
+  <data name="Dev_WinUiTextPerf.Header" xml:space="preserve"><value>Text fast-path visualization</value></data>
+  <data name="Dev_WinUiTextPerf.Description" xml:space="preserve"><value>Highlight text elements rendered via WinUI&apos;s optimized text fast path</value></data>
+  <data name="Dev_WinUiFailFast.Header" xml:space="preserve"><value>Fail fast on XAML errors</value></data>
+  <data name="Dev_WinUiFailFast.Description" xml:space="preserve"><value>Terminate immediately on XAML / WinRT framework errors instead of continuing</value></data>
+  <data name="Dev_PretendArm64.Header" xml:space="preserve"><value>Pretend to be an ARM64 PC</value></data>
+  <data name="Dev_PretendArm64.Description" xml:space="preserve"><value>Show Windows on ARM instance UI on non-ARM64 machines (same as --pretend-arm64)</value></data>
+  <data name="Dev_ShowInternalIds.Header" xml:space="preserve"><value>Show internal IDs &amp; metadata</value></data>
+  <data name="Dev_ShowInternalIds.Description" xml:space="preserve"><value>Display instance IDs, root IDs, profile IDs, session IDs and game PIDs in the UI</value></data>
+  <data name="Dev_AdvancedInstanceSettings.Header" xml:space="preserve"><value>Advanced per-instance launch controls</value></data>
+  <data name="Dev_AdvancedInstanceSettings.Description" xml:space="preserve"><value>Reveal min memory, fullscreen override, game args, wrapper, env vars and dry-run preview</value></data>
+  <data name="Dev_GroupStorage.Text" xml:space="preserve"><value>Memory, storage &amp; caches</value></data>
+  <data name="Dev_MemoryInspector.Header" xml:space="preserve"><value>Memory &amp; garbage collector</value></data>
+  <data name="Dev_MemorySummary" xml:space="preserve"><value>Managed heap {0:0.0} MB, working set {1:0.0} MB</value></data>
+  <data name="Dev_MemoryProcess.Header" xml:space="preserve"><value>Process</value></data>
+  <data name="Dev_MemoryProcess.Description" xml:space="preserve"><value>Process ID, OS threads, open handles and uptime</value></data>
+  <data name="Dev_MemoryProcessInfo" xml:space="preserve"><value>PID {0}, {1} threads, {2} handles, up {3}</value></data>
+  <data name="Dev_MemoryBreakdown.Header" xml:space="preserve"><value>Memory breakdown</value></data>
+  <data name="Dev_MemoryBreakdown.Description" xml:space="preserve"><value>Managed .NET heap, private bytes, working set and peak working set</value></data>
+  <data name="Dev_MemoryBreakdownInfo" xml:space="preserve"><value>Heap {0:0.0} MB, Private {1:0.0} MB, WS {2:0.0} MB (peak {3:0.0} MB)</value></data>
+  <data name="Dev_MemoryGc.Header" xml:space="preserve"><value>GC collections</value></data>
+  <data name="Dev_MemoryGc.Description" xml:space="preserve"><value>Gen 0 / Gen 1 / Gen 2 collection counts and GC mode</value></data>
+  <data name="Dev_MemoryGcInfo" xml:space="preserve"><value>Gen 0: {0}, Gen 1: {1}, Gen 2: {2} — {3}</value></data>
+  <data name="Dev_MemoryLastTrim.Header" xml:space="preserve"><value>Last trim</value></data>
+  <data name="Dev_MemoryTrimmed" xml:space="preserve"><value>Trimmed: freed {0:0.0} MB managed heap, {1:0.0} MB working set.</value></data>
+  <data name="Dev_Refresh.Content" xml:space="preserve"><value>Refresh</value></data>
+  <data name="Dev_TrimMemory.Content" xml:space="preserve"><value>Trim memory now</value></data>
+  <data name="Dev_Caches.Header" xml:space="preserve"><value>Launcher caches</value></data>
+  <data name="Dev_ClearCaches.Content" xml:space="preserve"><value>Clear all</value></data>
+  <data name="Dev_CacheNews.Header" xml:space="preserve"><value>News &amp; patch notes cache</value></data>
+  <data name="Dev_CacheNews.Description" xml:space="preserve"><value>cache\news</value></data>
+  <data name="Dev_CacheSkins.Header" xml:space="preserve"><value>Skins cache</value></data>
+  <data name="Dev_CacheSkins.Description" xml:space="preserve"><value>cache\skins</value></data>
+  <data name="Dev_CacheManifest.Header" xml:space="preserve"><value>Version manifest cache</value></data>
+  <data name="Dev_CacheManifest.Description" xml:space="preserve"><value>versions\version_manifest_v2.json</value></data>
+  <data name="Dev_CacheWebView2.Header" xml:space="preserve"><value>WebView2 browser cache</value></data>
+  <data name="Dev_CacheWebView2.Description" xml:space="preserve"><value>cache\webview2</value></data>
+  <data name="Dev_CacheCleared" xml:space="preserve"><value>removed {0} file(s)</value></data>
+  <data name="Dev_QuickPaths.Header" xml:space="preserve"><value>Internal paths &amp; files</value></data>
+  <data name="Dev_QuickPaths.Description" xml:space="preserve"><value>Jump straight to settings.json or internal launcher directories</value></data>
+  <data name="Dev_OpenSettingsJson.Content" xml:space="preserve"><value>settings.json</value></data>
+  <data name="Dev_OpenDataFolder.Content" xml:space="preserve"><value>Data root</value></data>
+  <data name="Dev_OpenLogs.Content" xml:space="preserve"><value>Logs</value></data>
+  <data name="Dev_OpenSessions.Content" xml:space="preserve"><value>Sessions</value></data>
+  <data name="Dev_OpenRuntimes.Content" xml:space="preserve"><value>Java runtimes</value></data>
+  <data name="Dev_OpenVersions.Content" xml:space="preserve"><value>Versions</value></data>
+  <data name="Dev_GroupTesting.Text" xml:space="preserve"><value>Testing &amp; diagnostics</value></data>
+  <data name="Dev_CrashAnalyzerTest.Header" xml:space="preserve"><value>Test crash analyzer</value></data>
+  <data name="Dev_CrashAnalyzerTest.Description" xml:space="preserve"><value>Run Fluorite&apos;s crash analyzer on any log file or pasted text to inspect findings</value></data>
+  <data name="Dev_CopyEnvReport.Header" xml:space="preserve"><value>Copy environment &amp; runtime report</value></data>
+  <data name="Dev_CopyEnvReport.Description" xml:space="preserve"><value>Copy system, build, integration, Java and developer configuration details to the clipboard (unredacted: includes local paths with your Windows username and other personal/system info — review before sharing)</value></data>
+  <data name="Dev_TestNotification.Header" xml:space="preserve"><value>Send test notification</value></data>
+  <data name="Dev_SendButton.Content" xml:space="preserve"><value>Send</value></data>
+  <data name="Dev_TestNotificationSent" xml:space="preserve"><value>Test notification dispatched to Windows.</value></data>
+  <data name="Dev_TestNotificationUnavailable" xml:space="preserve"><value>Windows notifications are not registered in this session.</value></data>
+  <data name="Dev_TestNotificationToastTitle" xml:space="preserve"><value>Fluorite Developer Test</value></data>
+  <data name="Dev_TestNotificationToastBody" xml:space="preserve"><value>Windows app notifications are working.</value></data>
+  <data name="Dev_ShowWelcome.Header" xml:space="preserve"><value>Show welcome screen</value></data>
+  <data name="Dev_ShowWelcome.Description" xml:space="preserve"><value>Preview the first-run welcome dialog without resetting your data</value></data>
+  <data name="Dev_OpenButton.Content" xml:space="preserve"><value>Open</value></data>
+  <data name="Dev_LaunchFresh.Header" xml:space="preserve"><value>Launch fresh isolated window</value></data>
+  <data name="Dev_LaunchFresh.Description" xml:space="preserve"><value>Start a separate Fluorite process with --fresh using a temporary empty data folder</value></data>
+  <data name="Dev_LaunchButton.Content" xml:space="preserve"><value>Launch</value></data>
+  <data name="Dev_ResetAll.Header" xml:space="preserve"><value>Reset developer options</value></data>
+  <data name="Dev_ResetAll.Description" xml:space="preserve"><value>Restore every developer setting on this page to its default value</value></data>
+  <data name="Dev_ResetButton.Content" xml:space="preserve"><value>Reset</value></data>
+  <data name="Dev_ResetDone" xml:space="preserve"><value>Developer options reset to defaults.</value></data>
+  <data name="Dev_LogViewerTitle" xml:space="preserve"><value>Launcher log viewer</value></data>
+  <data name="Dev_LogViewerLauncher" xml:space="preserve"><value>Launcher log (latest)</value></data>
+  <data name="Dev_LogViewerExceptions" xml:space="preserve"><value>First-chance exceptions (exceptions.log)</value></data>
+  <data name="Dev_LogViewerNone" xml:space="preserve"><value>No log file found</value></data>
+  <data name="Dev_LogViewerEmpty" xml:space="preserve"><value>(Log file is empty or does not exist yet.)</value></data>
+  <data name="Dev_CopyAll" xml:space="preserve"><value>Copy</value></data>
+  <data name="Dev_OpenFile" xml:space="preserve"><value>Open file</value></data>
+  <data name="Dev_ClearExceptions" xml:space="preserve"><value>Clear</value></data>
+  <data name="Dev_CrashAnalyzerTitle" xml:space="preserve"><value>Crash analyzer sandbox</value></data>
+  <data name="Dev_CrashTestPlaceholder" xml:space="preserve"><value>Paste a Minecraft log or crash report here, or load a file…</value></data>
+  <data name="Dev_CrashTestLoadFile" xml:space="preserve"><value>Load file…</value></data>
+  <data name="Dev_CrashTestRun" xml:space="preserve"><value>Analyze</value></data>
+  <data name="Dev_CrashTestNoInput" xml:space="preserve"><value>Paste or load a log first.</value></data>
+  <data name="Dev_CrashTestNoFindings" xml:space="preserve"><value>No known crash patterns matched.</value></data>
+  <data name="Instance_DevSection.Text" xml:space="preserve"><value>Developer overrides</value></data>
+  <data name="Instance_MinMemory.Header" xml:space="preserve"><value>Minimum memory (MB)</value></data>
+  <data name="Instance_MinMemory.PlaceholderText" xml:space="preserve"><value>Inherit global</value></data>
+  <data name="Instance_Fullscreen.Header" xml:space="preserve"><value>Fullscreen</value></data>
+  <data name="Instance_FullscreenGlobal.Content" xml:space="preserve"><value>Inherit global</value></data>
+  <data name="Instance_FullscreenOff.Content" xml:space="preserve"><value>Windowed</value></data>
+  <data name="Instance_FullscreenOn.Content" xml:space="preserve"><value>Fullscreen</value></data>
+  <data name="Instance_GameArgs.Header" xml:space="preserve"><value>Extra game arguments</value></data>
+  <data name="Instance_GameArgs.PlaceholderText" xml:space="preserve"><value>Appended after Minecraft&apos;s own arguments</value></data>
+  <data name="Instance_WrapperCommand.Header" xml:space="preserve"><value>Wrapper command</value></data>
+  <data name="Instance_WrapperCommand.PlaceholderText" xml:space="preserve"><value>Overrides global wrapper command</value></data>
+  <data name="Instance_EnvironmentVars.Header" xml:space="preserve"><value>Environment variables</value></data>
+  <data name="Instance_EnvironmentVars.PlaceholderText" xml:space="preserve"><value>KEY=VALUE (one per line, # for comments)</value></data>
+  <data name="Instance_PreviewLaunch.Content" xml:space="preserve"><value>Preview launch command</value></data>
+  <data name="Dev_DryRunTitle" xml:space="preserve"><value>Launch command preview (dry run)</value></data>
+  <data name="Dev_DryRunPreparing" xml:space="preserve"><value>Resolving version, Java and classpath…</value></data>
+  <data name="Dev_DryRunActiveError" xml:space="preserve"><value>Stop the running or launching session for this instance before previewing its launch command.</value></data>
+  <data name="Dev_CopyCommand" xml:space="preserve"><value>Copy command</value></data>
+  <data name="Overview_InternalIds.Text" xml:space="preserve"><value>Internal IDs</value></data>
+  <data name="Dev_SessionCommand.Text" xml:space="preserve"><value>Command</value></data>
+  <data name="Dev_SessionCommandA11y.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Inspect launch command</value></data>
+  <data name="Dev_SessionCommandA11y.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Inspect launch command</value></data>
+  <data name="Dev_SessionCommandTitle" xml:space="preserve"><value>Session launch command</value></data>
+  <data name="Dev_GroupAdvancedConfig.Text" xml:space="preserve"><value>Advanced configuration (Client IDs, API keys &amp; endpoints)</value></data>
+  <data name="Dev_MsClientId.Header" xml:space="preserve"><value>Microsoft Azure Client ID</value></data>
+  <data name="Dev_MsClientId.Description" xml:space="preserve"><value>Custom Azure app client ID for Minecraft sign-in (empty uses Fluorite&apos;s built-in ID; restart required)</value></data>
+  <data name="Dev_MsAuthority.Header" xml:space="preserve"><value>Microsoft OAuth authority</value></data>
+  <data name="Dev_MsAuthority.Description" xml:space="preserve"><value>OAuth 2.0 base URL for device-code, browser and refresh requests (empty uses Microsoft consumers; restart required)</value></data>
+  <data name="Dev_CurseForgeKey.Header" xml:space="preserve"><value>CurseForge API key</value></data>
+  <data name="Dev_CurseForgeKey.Description" xml:space="preserve"><value>Overrides FLUORITE_CURSEFORGE_API_KEY and the build-time key (sent only to api.curseforge.com; stored in settings.json; restart required)</value></data>
+  <data name="Dev_CurseForgeKeyBox.PlaceholderText" xml:space="preserve"><value>Built-in / env var</value></data>
+  <data name="Dev_ClearButton.Content" xml:space="preserve"><value>Clear</value></data>
+  <data name="Dev_DiscordAppId.Header" xml:space="preserve"><value>Discord Application ID</value></data>
+  <data name="Dev_DiscordAppId.Description" xml:space="preserve"><value>Overrides FLUORITE_DISCORD_APP_ID and the build-time ID for Rich Presence (restart required)</value></data>
+  <data name="Dev_DiscordAppIdBox.PlaceholderText" xml:space="preserve"><value>Built-in / env var (numeric ID)</value></data>
+  <data name="Dev_MclogsEndpoint.Header" xml:space="preserve"><value>mclo.gs upload endpoint</value></data>
+  <data name="Dev_MclogsEndpoint.Description" xml:space="preserve"><value>Custom paste API URL for uploading session logs (applies immediately)</value></data>
+  <data name="Dev_BmclapiMirror.Header" xml:space="preserve"><value>BMCLAPI mirror base URL</value></data>
+  <data name="Dev_BmclapiMirror.Description" xml:space="preserve"><value>Custom base URL replacing BMCLAPI for Mojang, Maven, Fabric and Forge mirrors (restart required)</value></data>
+  <data name="Dev_McimMirror.Header" xml:space="preserve"><value>MCIM content mirror base URL</value></data>
+  <data name="Dev_McimMirror.Description" xml:space="preserve"><value>Custom base URL replacing MCIM for Modrinth and CurseForge mirror traffic (restart required)</value></data>
+  <data name="Dev_HttpUserAgent.Header" xml:space="preserve"><value>HTTP User-Agent</value></data>
+  <data name="Dev_HttpUserAgent.Description" xml:space="preserve"><value>Custom User-Agent header sent on launcher HTTP requests (restart required)</value></data>
+  <data name="Dev_HttpProxy.Header" xml:space="preserve"><value>HTTP proxy</value></data>
+  <data name="Dev_HttpProxy.Description" xml:space="preserve"><value>Route launcher HTTP traffic through a proxy such as Fiddler or mitmproxy (empty uses Windows system proxy; restart required)</value></data>
+  <data name="Dev_HttpProxyBox.PlaceholderText" xml:space="preserve"><value>System proxy (e.g. http://127.0.0.1:8888)</value></data>
+  <data name="Dev_InvalidUrl.Text" xml:space="preserve"><value>Enter a valid http:// or https:// URL (ignored until valid).</value></data>
+  <data name="Dev_InvalidDigits.Text" xml:space="preserve"><value>Enter a numeric Discord application ID (digits only).</value></data>
 </root>

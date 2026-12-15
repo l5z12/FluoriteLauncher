@@ -33,6 +33,9 @@ public enum GameProcessPriority
     Idle,
 }
 
+/// <summary>Remote JVM debugging (JDWP) configuration injected into the launched Minecraft process.</summary>
+public sealed record JdwpOptions(int Port, bool Suspend);
+
 public sealed record LaunchOptions
 {
     public required string GameDirectory { get; init; }
@@ -71,6 +74,12 @@ public sealed record LaunchOptions
 
     /// <summary>Use a Java @argfile when the command line would exceed this many characters.</summary>
     public int ArgFileThreshold { get; init; } = 30_000;
+
+    /// <summary>Developer option: keep the generated @argfile after the game exits instead of deleting it.</summary>
+    public bool KeepArgFile { get; init; }
+
+    /// <summary>Developer option: attach a JDWP remote debugger agent to the launched JVM.</summary>
+    public JdwpOptions? Jdwp { get; init; }
 
     /// <summary>Optional files the child writes stdout/stderr to directly, enabling reattach after launcher restart.</summary>
     public string? StdOutPath { get; init; }

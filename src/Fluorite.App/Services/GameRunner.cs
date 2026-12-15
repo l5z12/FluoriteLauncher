@@ -216,7 +216,7 @@ internal sealed class LogArchive
 
 /// <summary>Launches instances, streams their logs to the UI thread in batches and records play statistics.</summary>
 public sealed class GameRunner(
-    LaunchPipeline pipeline, AccountService accounts, AccountSignIn signIn, SettingsService settings, InstanceRegistry registry,
+    LaunchPipeline pipeline, AccountService accounts, AccountSignIn signIn, SettingsService settings, DeveloperService developer, InstanceRegistry registry,
     Fluorite.Modding.Loaders.LoaderService loaders, Fluorite.Modding.Content.ContentService content, HttpClient http,
     SessionStore sessions, IGameProcessLauncher processLauncher)
 {
@@ -783,6 +783,8 @@ public sealed class GameRunner(
 
     private void CleanupArgFile(string? path)
     {
+        if (developer.KeepArgFile)
+            return;
         if (ClasspathStrategy.IsOwnedArgFile(path, AllowedArgFileRoots()))
             ClasspathStrategy.DeleteArgFile(path!);
     }
@@ -877,6 +879,14 @@ public sealed class GameRunner(
             // Its files are in place and its Java has them open: a copy waiting may prepare now.
             gate.Release();
             preparing = false;
+            if (developer.LogLaunchCommand)
+            {
+                AppendLocal(game, GameLogLevel.Info, $"[DEV] Java: {launched.Prepared.Java}");
+                AppendLocal(game, GameLogLevel.Info, $"[DEV] Version: {launched.Prepared.Version.Id} | WorkingDir: {launched.Prepared.Command.WorkingDirectory}");
+                if (launched.Prepared.ArgumentFile is { } argFilePath)
+                    AppendLocal(game, GameLogLevel.Info, $"[DEV] @argfile: {argFilePath}{(developer.KeepArgFile ? " (kept on exit)" : "")}");
+                AppendLocal(game, GameLogLevel.Info, $"[DEV] Command: {game.RedactedLaunchCommand}");
+            }
             foreach (var w in launched.Prepared.Warnings)
                 AppendLocal(game, GameLogLevel.Warn, w);
 
@@ -1179,11 +1189,68 @@ public sealed class GameRunner(
         }
     }
 
+    /// <summary>
+    /// Developer option: resolves the version, Java, classpath and command line without starting Minecraft.
+    /// Uses a placeholder session when no account is signed in so dry-run inspection always works.
+    /// </summary>
+    public async Task<(PreparedLaunch Prepared, string RedactedCommand)> PrepareDryRunAsync(GameInstance instance, CancellationToken ct = default)
+    {
+        if (Find(instance) is not null)
+            throw new InvalidOperationException(Loc.Get("Dev_DryRunActiveError"));
+
+        var gate = PreparingGate(instance);
+        await gate.WaitAsync(ct);
+        try
+        {
+            if (Find(instance) is not null)
+                throw new InvalidOperationException(Loc.Get("Dev_DryRunActiveError"));
+
+            var secrets = new List<string>();
+            GameSession session;
+            try
+            {
+                var account = await ResolveAccountAsync(instance, null, ct);
+                session = new GameSession(account.PlayerName, account.Uuid, "00000000000000000000000000000000", account.Kind switch
+                {
+                    AccountKind.Microsoft => "msa",
+                    AccountKind.Yggdrasil => "mojang",
+                    _ => "legacy",
+                });
+                if (account.LoginName is { } login)
+                    secrets.Add(login);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException)
+            {
+                session = new GameSession("DevPreview", "00000000000000000000000000000000", "00000000000000000000000000000000", "legacy");
+            }
+            secrets.Add(session.AccessToken);
+
+            // Ensure any mod loader profile is installed before resolving, just like a real launch.
+            var versionId = await Task.Run(() => loaders.EnsureInstalledAsync(instance, () => registry.SaveAsync(instance), null, null, ct), ct);
+            // Force inline arguments for dry-run inspection so the full redacted command is always visible without writing temp argfiles.
+            var options = BuildOptions(instance, session, quickPlay: null, stdOutPath: null, stdErrPath: null, out _) with
+            {
+                ArgFileThreshold = int.MaxValue,
+                KeepArgFile = false,
+            };
+            var prepared = await Task.Run(() => pipeline.ForStore(instance.Store, http).PrepareAsync(versionId, options, null, ct), ct);
+            var redacted = prepared.Command.ToDisplayString(secrets);
+            return (prepared, redacted);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
     /// <param name="autoMemory">Set when the memory was sized automatically: the inputs, for the log.</param>
     private LaunchOptions BuildOptions(GameInstance instance, GameSession session, QuickPlay? quickPlay, string? stdOutPath, string? stdErrPath, out (int Mods, long SystemGb)? autoMemory)
     {
         var g = settings.Current;
         var o = instance.Manifest.Settings;
+        var dev = developer.IsEnabled ? developer.Options : null;
+        if (developer.ForceDemoMode && !session.IsDemo)
+            session = session with { IsDemo = true };
         var jvm = CommandLine.Split(g.JvmArguments);
         jvm.AddRange(CommandLine.Split(o.JvmArguments));
         var env = new Dictionary<string, string?>();
@@ -1218,7 +1285,11 @@ public sealed class GameRunner(
             Fullscreen = o.Fullscreen ?? g.Fullscreen,
             QuickPlay = quickPlay,
             Environment = env,
-            WrapperCommand = o.WrapperCommand,
+            WrapperCommand = !string.IsNullOrWhiteSpace(o.WrapperCommand) ? o.WrapperCommand : dev?.GlobalWrapperCommand,
+            VersionTypeOverride = dev?.VersionTypeOverride,
+            ArgFileThreshold = dev?.ResolveArgFileThreshold(DeveloperService.ForcedByFlag) ?? Core.Settings.DeveloperSettings.DefaultArgFileThreshold,
+            KeepArgFile = developer.KeepArgFile,
+            Jdwp = dev is { EnableJdwp: true } ? new JdwpOptions(dev.ClampedJdwpPort, dev.JdwpSuspend) : null,
             StdOutPath = stdOutPath,
             StdErrPath = stdErrPath,
         };

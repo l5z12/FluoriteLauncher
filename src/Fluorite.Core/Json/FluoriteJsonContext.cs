@@ -31,6 +31,7 @@ namespace Fluorite.Core.Json;
 [JsonSerializable(typeof(SnapshotManifest))]
 [JsonSerializable(typeof(List<ComponentRef>))]
 [JsonSerializable(typeof(LauncherSettings))]
+[JsonSerializable(typeof(DeveloperSettings))]
 [JsonSerializable(typeof(News.PatchNotesFeed))]
 [JsonSerializable(typeof(News.PatchNoteContent))]
 [JsonSerializable(typeof(News.NewsFeed))]

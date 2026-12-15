@@ -13,7 +13,7 @@ public sealed record AccountChoice(string? Id, string Label);
 public sealed partial class InstanceViewModel(
     GameRunner runner, InstanceRegistry layout, AccountService accounts, ShortcutService shortcuts,
     Core.Versions.VersionRepository versions, LoaderPickerViewModel loaderPicker,
-    Core.Java.JavaManager java, SettingsService settings) : ObservableObject
+    Core.Java.JavaManager java, SettingsService settings, DeveloperService developer) : ObservableObject
 {
     /// <summary>
     /// Its sessions still listed (in Activity), #1 first: each a card on the Sessions tab, opening its own page or
@@ -189,8 +189,17 @@ public sealed partial class InstanceViewModel(
 
     // ── Windows on ARM ───────────────────────────────────────────────────
 
-    /// <summary>An ARM64 PC, or <c>--pretend-arm64</c> (which only shows this UI; launches are unaffected).</summary>
-    public static bool IsArm64Pc => Core.Platform.RuntimePlatform.Current.OsArch == Core.Platform.CpuArch.Arm64 || StartupFlags.Current.PretendArm64;
+    /// <summary>An ARM64 PC, or <c>--pretend-arm64</c> / Developer Options › Pretend ARM64 (which only shows this UI).</summary>
+    public bool IsArm64Pc => Core.Platform.RuntimePlatform.Current.OsArch == Core.Platform.CpuArch.Arm64 || developer.EffectivePretendArm64;
+
+    /// <summary>Reveals developer-only per-instance settings (min memory, game args, wrapper, env vars, dry-run preview).</summary>
+    public bool ShowDeveloperInstanceSettings => developer.ShowAdvancedInstanceSettings;
+
+    [ObservableProperty] public partial double MinMemory { get; set; } = double.NaN;
+    [ObservableProperty] public partial int FullscreenModeIndex { get; set; }
+    [ObservableProperty] public partial string GameArguments { get; set; } = "";
+    [ObservableProperty] public partial string WrapperCommand { get; set; } = "";
+    [ObservableProperty] public partial string EnvironmentText { get; set; } = "";
 
     /// <summary>0: native where possible; 1: always x64 emulation.</summary>
     [ObservableProperty] public partial int Arm64ModeIndex { get; set; }
@@ -280,10 +289,15 @@ public sealed partial class InstanceViewModel(
         _ = Task.Run(() => Services.RemovalStash.CommitLeftovers(gameDirectory));
         var s = Instance.Manifest.Settings;
         MaxMemory = s.MaxMemoryMb ?? double.NaN;
+        MinMemory = s.MinMemoryMb ?? double.NaN;
         GlobalMemory = settings.Current.AutoMemory
             ? Loc.Get("Instance_MemoryAutomatic")
             : settings.Current.MaxMemoryMb.ToString(System.Globalization.CultureInfo.CurrentCulture);
         JvmArguments = s.JvmArguments ?? "";
+        GameArguments = s.GameArguments ?? "";
+        WrapperCommand = s.WrapperCommand ?? "";
+        EnvironmentText = Core.Settings.DeveloperSettings.FormatEnvironmentText(s.Environment);
+        FullscreenModeIndex = s.Fullscreen switch { false => 1, true => 2, null => 0 };
         WindowWidth = s.WindowWidth ?? double.NaN;
         WindowHeight = s.WindowHeight ?? double.NaN;
         GlobalWindowWidth = settings.Current.WindowWidth.ToString(System.Globalization.CultureInfo.CurrentCulture);
@@ -419,6 +433,14 @@ public sealed partial class InstanceViewModel(
         var s = Instance.Manifest.Settings;
         s.MaxMemoryMb = double.IsNaN(MaxMemory) ? null : (int)MaxMemory;
         s.JvmArguments = Core.Launch.CommandLine.ToSingleLine(JvmArguments);
+        if (ShowDeveloperInstanceSettings)
+        {
+            s.MinMemoryMb = double.IsNaN(MinMemory) ? null : (int)MinMemory;
+            s.Fullscreen = FullscreenModeIndex switch { 1 => false, 2 => true, _ => null };
+            s.GameArguments = Core.Launch.CommandLine.ToSingleLine(GameArguments);
+            s.WrapperCommand = Core.Launch.CommandLine.ToSingleLine(WrapperCommand);
+            s.Environment = Core.Settings.DeveloperSettings.ParseEnvironmentText(EnvironmentText);
+        }
         s.WindowWidth = double.IsNaN(WindowWidth) ? null : (int)WindowWidth;
         s.WindowHeight = double.IsNaN(WindowHeight) ? null : (int)WindowHeight;
         if (JavaIndex >= 0 && JavaIndex < JavaChoices.Count && !JavaChoices[JavaIndex].IsBrowse)
@@ -429,4 +451,9 @@ public sealed partial class InstanceViewModel(
         await layout.SaveAsync(Instance);
         SaveStatus = Loc.Get("Settings_Saved");
     }
+
+    public Task<(Core.Launch.PreparedLaunch Prepared, string RedactedCommand)> PrepareDryRunAsync(CancellationToken ct = default) =>
+        Instance is null
+            ? throw new InvalidOperationException("No instance loaded.")
+            : runner.PrepareDryRunAsync(Instance, ct);
 }

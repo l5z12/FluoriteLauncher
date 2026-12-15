@@ -22,7 +22,7 @@ public sealed class DownloadEngine(HttpClient http, DownloadEngineOptions? optio
     private readonly DownloadEngineOptions _options = options ?? new DownloadEngineOptions();
     private readonly ILogger _logger = logger ?? NullLogger<DownloadEngine>.Instance;
 
-    public static HttpClient CreateDefaultHttpClient()
+    public static HttpClient CreateDefaultHttpClient(string? userAgentOverride = null, string? proxyUrl = null)
     {
         var handler = new SocketsHttpHandler
         {
@@ -32,8 +32,15 @@ public sealed class DownloadEngine(HttpClient http, DownloadEngineOptions? optio
             ConnectTimeout = TimeSpan.FromSeconds(15),
             EnableMultipleHttp2Connections = true,
         };
+        if (Settings.DeveloperSettings.NormalizeHttpUrl(proxyUrl) is { } validProxy)
+        {
+            handler.Proxy = new WebProxy(validProxy);
+            handler.UseProxy = true;
+        }
         var client = new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd(FluoriteInfo.UserAgent);
+        var ua = Settings.DeveloperSettings.NormalizeText(userAgentOverride);
+        if (ua is null || !client.DefaultRequestHeaders.UserAgent.TryParseAdd(ua))
+            client.DefaultRequestHeaders.UserAgent.ParseAdd(FluoriteInfo.UserAgent);
         return client;
     }
 
@@ -185,9 +192,10 @@ public sealed class DownloadEngine(HttpClient http, DownloadEngineOptions? optio
         var part = item.Path + ".part";
         Exception? last = null;
 
+        var maxAttempts = Math.Max(1, _options.AttemptsPerSource);
         foreach (var source in item.Sources)
         {
-            for (var attempt = 1; attempt <= _options.AttemptsPerSource; attempt++)
+            for (var attempt = 1; attempt <= maxAttempts; attempt++)
             {
                 long countedThisAttempt = 0;
                 try
@@ -249,7 +257,7 @@ public sealed class DownloadEngine(HttpClient http, DownloadEngineOptions? optio
                     last = ex;
                     onBytes(-countedThisAttempt);
                     TryDelete(part);
-                    if (attempt < _options.AttemptsPerSource)
+                    if (attempt < maxAttempts)
                         await Task.Delay(TimeSpan.FromMilliseconds(250 * attempt * attempt + Random.Shared.Next(0, 250)), ct).ConfigureAwait(false);
                 }
             }

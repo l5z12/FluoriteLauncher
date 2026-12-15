@@ -535,9 +535,17 @@
                         </ImageIcon.Source>
                     </ImageIcon>
                 </toolkit:SettingsExpander.HeaderIcon>
-                <TextBlock Text="{x:Bind ViewModel.Version}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                           IsTextSelectionEnabled="True" VerticalAlignment="Center" />
+                <Button Style="{StaticResource SubtleButtonStyle}" Padding="8,4" Click="VersionTap_Click" VerticalAlignment="Center">
+                    <TextBlock Text="{x:Bind ViewModel.Version}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </Button>
                 <toolkit:SettingsExpander.Items>
+                    <toolkit:SettingsCard x:Uid="Settings_AboutBuild" IsClickEnabled="True" Click="VersionTap_Click">
+                        <TextBlock Text="{x:Bind vm:SettingsViewModel.BuildBadge}" FontFamily="Cascadia Mono, Consolas" FontSize="12"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <toolkit:SettingsCard.ActionIcon>
+                            <FontIcon Glyph="&#xE946;" />
+                        </toolkit:SettingsCard.ActionIcon>
+                    </toolkit:SettingsCard>
                     <toolkit:SettingsCard x:Uid="Settings_AboutClone" IsClickEnabled="True" Click="CloneRepo_Click">
                         <TextBlock Text="{x:Bind vm:SettingsViewModel.CloneCommand}" FontFamily="Cascadia Mono, Consolas"
                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" IsTextSelectionEnabled="True" />
@@ -576,6 +584,20 @@
                     </toolkit:SettingsCard>
                 </toolkit:SettingsExpander.Items>
             </toolkit:SettingsExpander>
+
+            <!-- Android-style countdown & unlocked feedback -->
+            <InfoBar x:Name="DevUnlockBar" IsOpen="False" IsClosable="True">
+                <InfoBar.ActionButton>
+                    <Button x:Name="OpenDevFromBarButton" x:Uid="Dev_OpenOptionsButton" Click="OpenDeveloperOptions_Click" Visibility="Collapsed" />
+                </InfoBar.ActionButton>
+            </InfoBar>
+
+            <toolkit:SettingsCard x:Uid="Settings_DeveloperOptions" IsClickEnabled="True" Click="OpenDeveloperOptions_Click"
+                                  Visibility="{x:Bind local:Bind.Visible(ViewModel.DeveloperOptionsUnlocked), Mode=OneWay, FallbackValue=Collapsed}">
+                <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xEC7A;" /></toolkit:SettingsCard.HeaderIcon>
+                <TextBlock Text="{x:Bind ViewModel.DeveloperSummary, Mode=OneWay}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+            </toolkit:SettingsCard>
+
             <TextBlock x:Uid="Home_Disclaimer" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" TextWrapping="Wrap" Margin="0,8,0,0" />
         </StackPanel>
     </ScrollViewer>

@@ -18,34 +18,35 @@ public enum DownloadSourceKind
 /// </summary>
 public sealed class MirrorTable
 {
-    private const string Bmcl = "https://bmclapi2.bangbang93.com";
+    public const string DefaultBmclapiBase = "https://bmclapi2.bangbang93.com";
+    public const string DefaultMcimBase = "https://mod.mcimirror.top";
 
-    // Prefix rewrites (upstream → BMCLAPI). Order matters: longer/more specific prefixes first.
-    private static readonly (string From, string To)[] s_bmclapi =
+    private static (string From, string To)[] BuildRules(string bmcl, string mcim) =>
     [
-        ("https://piston-meta.mojang.com", Bmcl),
-        ("https://piston-data.mojang.com", Bmcl),
-        ("https://launchermeta.mojang.com", Bmcl),
-        ("https://launcher.mojang.com", Bmcl),
-        ("https://libraries.minecraft.net", Bmcl + "/maven"),
-        ("https://resources.download.minecraft.net", Bmcl + "/assets"),
-        ("https://files.minecraftforge.net/maven", Bmcl + "/maven"),
-        ("https://maven.minecraftforge.net", Bmcl + "/maven"),
-        ("https://maven.neoforged.net/releases", Bmcl + "/maven"),
-        ("https://maven.fabricmc.net", Bmcl + "/maven"),
-        ("https://meta.fabricmc.net", Bmcl + "/fabric-meta"),
-        ("https://maven.quiltmc.org/repository/release", Bmcl + "/maven"),
-        ("https://authlib-injector.yushi.moe", Bmcl + "/mirrors/authlib-injector"),
+        ("https://piston-meta.mojang.com", bmcl),
+        ("https://piston-data.mojang.com", bmcl),
+        ("https://launchermeta.mojang.com", bmcl),
+        ("https://launcher.mojang.com", bmcl),
+        ("https://libraries.minecraft.net", bmcl + "/maven"),
+        ("https://resources.download.minecraft.net", bmcl + "/assets"),
+        ("https://files.minecraftforge.net/maven", bmcl + "/maven"),
+        ("https://maven.minecraftforge.net", bmcl + "/maven"),
+        ("https://maven.neoforged.net/releases", bmcl + "/maven"),
+        ("https://maven.fabricmc.net", bmcl + "/maven"),
+        ("https://meta.fabricmc.net", bmcl + "/fabric-meta"),
+        ("https://maven.quiltmc.org/repository/release", bmcl + "/maven"),
+        ("https://authlib-injector.yushi.moe", bmcl + "/mirrors/authlib-injector"),
 
         // Content platforms via MCIM (mod.mcimirror.top), the community mirror of Modrinth/CurseForge for users in China.
-        ("https://api.modrinth.com", Mcim + "/modrinth"),
-        ("https://cdn.modrinth.com", Mcim),
-        ("https://api.curseforge.com", Mcim + "/curseforge"),
-        ("https://edge.forgecdn.net", Mcim),
-        ("https://mediafilez.forgecdn.net", Mcim),
+        ("https://api.modrinth.com", mcim + "/modrinth"),
+        ("https://cdn.modrinth.com", mcim),
+        ("https://api.curseforge.com", mcim + "/curseforge"),
+        ("https://edge.forgecdn.net", mcim),
+        ("https://mediafilez.forgecdn.net", mcim),
     ];
 
-    private const string Mcim = "https://mod.mcimirror.top";
+    private static readonly (string From, string To)[] s_defaultRules = BuildRules(DefaultBmclapiBase, DefaultMcimBase);
+    private readonly (string From, string To)[] _rules;
 
     // Dead or moved upstream hosts that should always be rewritten, regardless of source.
     private static readonly (string From, string To)[] s_canonical =
@@ -55,9 +56,19 @@ public sealed class MirrorTable
         ("http://", "https://"),
     ];
 
-    public MirrorTable(DownloadSourceKind kind) => Kind = kind;
+    public MirrorTable(DownloadSourceKind kind, string? bmclapiBase = null, string? mcimBase = null)
+    {
+        Kind = kind;
+        BmclapiBase = Settings.DeveloperSettings.NormalizeHttpUrl(bmclapiBase) ?? DefaultBmclapiBase;
+        McimBase = Settings.DeveloperSettings.NormalizeHttpUrl(mcimBase) ?? DefaultMcimBase;
+        _rules = BmclapiBase == DefaultBmclapiBase && McimBase == DefaultMcimBase
+            ? s_defaultRules
+            : BuildRules(BmclapiBase, McimBase);
+    }
 
     public DownloadSourceKind Kind { get; }
+    public string BmclapiBase { get; }
+    public string McimBase { get; }
 
     /// <summary>For <see cref="DownloadSourceKind.Auto"/>: whether the mirror won the speed test.</summary>
     public bool Prefer { get; set; }
@@ -67,7 +78,7 @@ public sealed class MirrorTable
     public IReadOnlyList<Uri> Candidates(string url)
     {
         var canonical = Canonicalize(url);
-        var mirrored = ToBmclapi(canonical);
+        var mirrored = RewriteMirror(canonical, _rules);
         var original = new Uri(canonical);
         if (mirrored is null)
             return [original];
@@ -97,9 +108,11 @@ public sealed class MirrorTable
         || url.Contains("minecraftforge.net", StringComparison.OrdinalIgnoreCase)
         || url.Contains("fabricmc.net", StringComparison.OrdinalIgnoreCase);
 
-    public static Uri? ToBmclapi(string url)
+    public static Uri? ToBmclapi(string url) => RewriteMirror(url, s_defaultRules);
+
+    private static Uri? RewriteMirror(string url, (string From, string To)[] rules)
     {
-        foreach (var (from, to) in s_bmclapi)
+        foreach (var (from, to) in rules)
         {
             if (url.StartsWith(from, StringComparison.OrdinalIgnoreCase))
                 return new Uri(to + url[from.Length..]);

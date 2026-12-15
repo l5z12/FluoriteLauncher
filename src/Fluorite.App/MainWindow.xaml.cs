@@ -24,13 +24,16 @@ public sealed partial class MainWindow : Window
         ["Activity"] = typeof(ActivityPage),
         ["Accounts"] = typeof(AccountsPage),
         ["Settings"] = typeof(SettingsPage),
+        ["Developer"] = typeof(DeveloperOptionsPage),
     };
 
     private readonly SettingsService _settings = App.Get<SettingsService>();
+    private readonly DeveloperService _developer = App.Get<DeveloperService>();
     private readonly GameRunner _runner = App.Get<GameRunner>();
     private readonly TrayService _tray = App.Get<TrayService>();
     private readonly NotificationService _notifications = App.Get<NotificationService>();
     private readonly TaskbarProgress _taskbar;
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _hudTimer;
     private bool _hiddenForGame;
     private bool _exiting;
     private bool _syncingNav;
@@ -46,6 +49,8 @@ public sealed partial class MainWindow : Window
         RestorePlacement();
         ApplyTheme(StartupFlags.Current.Theme ?? _settings.Current.Theme);
         ShowFlagsInTitle();
+        _developer.Changed += OnDeveloperChanged;
+        UpdateDeveloperChrome();
 
         _taskbar = new TaskbarProgress(Hwnd);
         _runner.ActivityChanged += OnActivityChanged;
@@ -56,11 +61,13 @@ public sealed partial class MainWindow : Window
         _tray.ExitRequested += (_, _) => DispatcherQueue.TryEnqueue(ExitApplication);
         _notifications.OpenInstanceRequested += (_, open) => DispatcherQueue.TryEnqueue(() => _ = OpenInstanceAsync(open.Instance, launch: false, session: open.Session));
         AppWindow.Closing += OnClosing;
+        AppWindow.Changed += OnAppWindowChanged;
         Activated += (_, args) =>
         {
             // Dialogs open over the window they were asked from: this one, or a game's log window.
             if (args.WindowActivationState != WindowActivationState.Deactivated)
                 Dialogs.SetOwner(this);
+            UpdateHudTimerState();
         };
         ContentFrame.Navigated += (_, _) =>
         {
@@ -103,6 +110,7 @@ public sealed partial class MainWindow : Window
         AppTitleBar.SizeChanged += (_, _) => UpdateTitleBarRegions();
         PaletteButton.SizeChanged += (_, _) => UpdateTitleBarRegions();
         BackButton.SizeChanged += (_, _) => UpdateTitleBarRegions();
+        DevBadgeButton.SizeChanged += (_, _) => UpdateTitleBarRegions();
         ContentFrame.Navigated += (_, _) => BackButton.IsEnabled = CanGoBack;
         RootGrid.Loaded += (_, _) =>
         {
@@ -217,8 +225,8 @@ public sealed partial class MainWindow : Window
         var margin = new Thickness(24, 0, AppWindow.TitleBar.RightInset / scale + 16, 0);
         if (PaletteButton.Margin != margin)
             PaletteButton.Margin = margin;
-        var passthrough = new FrameworkElement[] { BackButton, PaletteButton }
-            .Where(e => e.ActualWidth > 0)
+        var passthrough = new FrameworkElement[] { BackButton, PaletteButton, DevBadgeButton }
+            .Where(e => e.Visibility == Visibility.Visible && e.ActualWidth > 0)
             .Select(e =>
             {
                 var b = e.TransformToVisual(null).TransformBounds(new Windows.Foundation.Rect(0, 0, e.ActualWidth, e.ActualHeight));
@@ -234,6 +242,8 @@ public sealed partial class MainWindow : Window
 
     public void NavigateTo(string tag, object? parameter = null)
     {
+        if (string.Equals(tag, "Developer", StringComparison.OrdinalIgnoreCase) && !_developer.IsEnabled)
+            return;
         if (!s_pages.TryGetValue(tag, out var page))
             return;
         SelectNavItem(tag);
@@ -331,6 +341,13 @@ public sealed partial class MainWindow : Window
     public void NavigateToSkin(Fluorite.Auth.Accounts.Account account) =>
         ContentFrame.Navigate(typeof(SkinPage), account, new SlideNavigationTransitionInfo { Effect = SlideNavigationTransitionEffect.FromRight });
 
+    public void NavigateToDeveloperOptions()
+    {
+        if (!_developer.IsEnabled || ContentFrame.CurrentSourcePageType == typeof(DeveloperOptionsPage))
+            return;
+        ContentFrame.Navigate(typeof(DeveloperOptionsPage), null, new SlideNavigationTransitionInfo { Effect = SlideNavigationTransitionEffect.FromRight });
+    }
+
     /// <summary>
     /// The previous page (the title bar's Back button, Alt+Left, the mouse's back button); from a page opened directly
     /// (no history), its parent. False when there's nowhere to go or a dialog is up.
@@ -387,6 +404,7 @@ public sealed partial class MainWindow : Window
         SessionPage => "Activity",
         ProjectPage => "Browse",
         SkinPage => "Accounts",
+        DeveloperOptionsPage => "Settings",
         _ => "Home",
     };
 
@@ -413,9 +431,13 @@ public sealed partial class MainWindow : Window
     /// <summary>Keeps the navigation pane's selection aligned with the active page (or a sub-page's parent tab).</summary>
     private void ContentFrame_Navigated(object sender, Microsoft.UI.Xaml.Navigation.NavigationEventArgs e)
     {
-        var tag = s_pages.FirstOrDefault(p => p.Value == e.SourcePageType).Key ?? ParentPage(ContentFrame.Content);
+        var tag = e.SourcePageType == typeof(DeveloperOptionsPage)
+            ? "Settings"
+            : s_pages.FirstOrDefault(p => p.Value == e.SourcePageType).Key ?? ParentPage(ContentFrame.Content);
         if (tag is not null)
             SelectNavItem(tag);
+        if (_developer.ShowPerformanceOverlay)
+            UpdateDevHud();
     }
 
     private void Nav_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
@@ -681,6 +703,7 @@ public sealed partial class MainWindow : Window
             args.Cancel = true;
             _ = _tray.EnsureAsync();
             AppWindow.Hide();
+            _hudTimer?.Stop();
             return;
         }
         if (!_exiting && ContentFrame.Content is InstancePage { HasUnsavedNotes: true })
@@ -690,6 +713,7 @@ public sealed partial class MainWindow : Window
             ExitApplication();
             return;
         }
+        StopDeveloperChrome();
         SaveOpenSessions();
         SessionWindow.CloseAll(); // Or they'd keep Fluorite running with no launcher to go back to.
         UndoOffer.CommitAll(); // Removals still waiting for Undo are final.
@@ -700,6 +724,7 @@ public sealed partial class MainWindow : Window
     public async void ExitApplication()
     {
         _exiting = true;
+        StopDeveloperChrome();
         SavePlacement();
         await SaveUnsavedAsync();
         SaveOpenSessions();
@@ -731,6 +756,8 @@ public sealed partial class MainWindow : Window
             args.Add("--verbose");
         if (f.TraceExceptions)
             args.Add("--trace-exceptions");
+        if (f.Developer)
+            args.Add("--dev");
         if (showWelcome)
             args.Add("--welcome");
         // The new process waits for this one to end before taking the single-instance key.
@@ -991,13 +1018,84 @@ public sealed partial class MainWindow : Window
         var notes = new List<string>();
         if (StartupFlags.Current.Fresh)
             notes.Add(Loc.Get("Flags_TitleFresh"));
-        if (StartupFlags.Current.PretendArm64)
+        if (_developer.EffectivePretendArm64)
             notes.Add(Loc.Get("Flags_TitlePretendArm64"));
         FlagsText.Text = string.Join(" · ", notes);
         FlagsText.Visibility = notes.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        if (notes.Count > 0)
-            Title = Loc.Get("AppTitle/Text") + " · " + FlagsText.Text;
+        Title = notes.Count > 0 ? Loc.Get("AppTitle/Text") + " · " + FlagsText.Text : Loc.Get("AppTitle/Text");
     }
+
+    private void OnDeveloperChanged(object? sender, EventArgs e) =>
+        DispatcherQueue.TryEnqueue(UpdateDeveloperChrome);
+
+    private void UpdateDeveloperChrome()
+    {
+        ShowFlagsInTitle();
+        DevBadgeButton.Visibility = _developer.ShowDeveloperBadge ? Visibility.Visible : Visibility.Collapsed;
+        if (!_developer.IsEnabled)
+            PruneDeveloperHistory();
+        UpdateHudTimerState();
+        UpdateTitleBarRegions();
+    }
+
+    private void OnAppWindowChanged(AppWindow sender, AppWindowChangedEventArgs args)
+    {
+        if (args.DidVisibilityChange || args.DidPresenterChange)
+            UpdateHudTimerState();
+    }
+
+    private void UpdateHudTimerState()
+    {
+        var showHud = _developer.ShowPerformanceOverlay;
+        DevHudText.Visibility = showHud ? Visibility.Visible : Visibility.Collapsed;
+        var visible = AppWindow.IsVisible && AppWindow.Presenter is not OverlappedPresenter { State: OverlappedPresenterState.Minimized };
+        if (showHud && visible)
+        {
+            if (_hudTimer is null)
+            {
+                _hudTimer = DispatcherQueue.CreateTimer();
+                _hudTimer.Interval = TimeSpan.FromSeconds(1);
+                _hudTimer.Tick += (_, _) => UpdateDevHud();
+            }
+            UpdateDevHud();
+            if (!_hudTimer.IsRunning)
+                _hudTimer.Start();
+        }
+        else
+        {
+            _hudTimer?.Stop();
+        }
+    }
+
+    private void StopDeveloperChrome()
+    {
+        _hudTimer?.Stop();
+        _developer.Changed -= OnDeveloperChanged;
+    }
+
+    private void PruneDeveloperHistory()
+    {
+        foreach (var stack in new[] { ContentFrame.BackStack, ContentFrame.ForwardStack })
+        {
+            for (var i = stack.Count - 1; i >= 0; i--)
+            {
+                if (stack[i].SourcePageType == typeof(DeveloperOptionsPage))
+                    stack.RemoveAt(i);
+            }
+        }
+        BackButton.IsEnabled = CanGoBack;
+    }
+
+    private void UpdateDevHud()
+    {
+        var snap = DeveloperService.CaptureHudMemory();
+        var page = ContentFrame.Content?.GetType().Name.Replace("Page", "", StringComparison.Ordinal) ?? "-";
+        DevHudText.Text = string.Format(System.Globalization.CultureInfo.InvariantCulture,
+            "{0} | {1:0.0} MB heap, {2:0.0} MB WS, GC {3}/{4}/{5}",
+            page, snap.ManagedHeapMb, snap.WorkingSetMb, snap.Gen0, snap.Gen1, snap.Gen2);
+    }
+
+    private void DevBadgeButton_Click(object sender, RoutedEventArgs e) => NavigateToDeveloperOptions();
 
     /// <summary>The list of startup flags (<c>--flags</c>, or the command palette).</summary>
     /// <param name="startupOnlyIgnored">A second launch passed flags this window can't apply any more: say so first.</param>

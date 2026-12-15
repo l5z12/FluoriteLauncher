@@ -21,35 +21,10 @@ public partial class App : Application
         Environment.SetEnvironmentVariable("WEBVIEW2_USER_DATA_FOLDER", Path.Combine(AppPaths.DataRoot, "cache", "webview2"));
         InitializeComponent();
         UnhandledException += OnUnhandledException;
-        TraceFirstChanceExceptions();
+        // Construct DeveloperService early (its constructor calls ApplyAll) so persisted VerboseLogging and TraceFirstChanceExceptions take effect right away.
+        _ = Get<DeveloperService>();
         var keepLogsDays = Get<SettingsService>().Current.LogRetentionDays;
         _ = Task.Run(() => Fluorite.Core.Diagnostics.LogRetention.Prune(AppPaths.LogsDir, keepLogsDays, DateTime.Now));
-    }
-
-    /// <summary>
-    /// <c>--trace-exceptions</c> writes every thrown exception to <c>logs/exceptions.log</c>. Errors that escape async
-    /// callbacks end the process from native code before any handler sees them; this keeps a record.
-    /// </summary>
-    private static void TraceFirstChanceExceptions()
-    {
-        if (!StartupFlags.Current.TraceExceptions)
-            return;
-        Directory.CreateDirectory(AppPaths.LogsDir);
-        var path = Path.Combine(AppPaths.LogsDir, "exceptions.log");
-        var gate = new object();
-        AppDomain.CurrentDomain.FirstChanceException += (_, e) =>
-        {
-            lock (gate)
-            {
-                try
-                {
-                    File.AppendAllText(path, $"{DateTime.Now:HH:mm:ss.fff} [T{Environment.CurrentManagedThreadId}] {e.Exception.GetType().FullName}: {e.Exception.Message}\n{Environment.StackTrace}\n\n");
-                }
-                catch (IOException)
-                {
-                }
-            }
-        };
     }
 
     public static IServiceProvider Services => s_host?.Services ?? throw new InvalidOperationException("Host not built.");
@@ -80,6 +55,7 @@ public partial class App : Application
         _ = Get<DiscordService>(); // Follows game starts and exits from now on.
         var notifications = Get<NotificationService>();
         notifications.Register();
+        Get<DeveloperService>().ApplyWinUiDebugSettings();
 
         Window = new MainWindow();
         var current = AppInstance.GetCurrent();
