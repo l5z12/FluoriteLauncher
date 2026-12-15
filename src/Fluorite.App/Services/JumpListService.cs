@@ -11,7 +11,7 @@ namespace Fluorite.App.Services;
 /// Taskbar/Start jump list (requires package identity): recently played instances, and their recent worlds when the
 /// game can open a world directly (Quick Play).
 /// </summary>
-public sealed class JumpListService(ILogger<JumpListService> logger, QuickPlaySupport quickPlay, SettingsService settings)
+public sealed class JumpListService(ILogger<JumpListService> logger, QuickPlaySupport quickPlay, SettingsService settings, InstanceRegistry registry)
 {
     public static bool IsSupported => PackageInfo.HasPackageIdentity && JumpList.IsSupported();
 
@@ -34,6 +34,10 @@ public sealed class JumpListService(ILogger<JumpListService> logger, QuickPlaySu
                     worlds.AddRange((await Task.Run(() => new WorldStore(i.GameDirectory).GetWorlds())).Where(w => w.Error is null).Take(2).Select(w => (i, w)));
             }
 
+            var uuids = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var i in recent)
+                uuids[i.Id] = await registry.EnsureUuidAsync(i);
+
             var list = await JumpList.LoadCurrentAsync();
             list.SystemGroupKind = JumpListSystemGroupKind.None;
             list.Items.Clear();
@@ -42,7 +46,7 @@ public sealed class JumpListService(ILogger<JumpListService> logger, QuickPlaySu
             var worldGroup = Loc.Get("JumpList_RecentWorlds");
             foreach (var (i, w) in worlds.OrderByDescending(x => x.World.LastPlayed).Take(4))
             {
-                var item = JumpListItem.CreateWithArguments(ActivationRequest.LaunchArguments(i.Id, new QuickPlay(QuickPlayKind.Singleplayer, w.FolderName)), w.Name);
+                var item = JumpListItem.CreateWithArguments(ActivationRequest.LaunchArguments(uuids[i.Id], new QuickPlay(QuickPlayKind.Singleplayer, w.FolderName)), w.Name);
                 item.GroupName = worldGroup;
                 item.Description = Loc.Format("JumpList_PlayWorld", w.Name, i.Name);
                 item.Logo = logo;
@@ -52,7 +56,7 @@ public sealed class JumpListService(ILogger<JumpListService> logger, QuickPlaySu
             var group = Loc.Get("JumpList_Recent");
             foreach (var i in recent)
             {
-                var item = JumpListItem.CreateWithArguments(ActivationRequest.LaunchArguments(i.Id), i.Name);
+                var item = JumpListItem.CreateWithArguments(ActivationRequest.LaunchArguments(uuids[i.Id]), i.Name);
                 item.GroupName = group;
                 item.Description = Loc.Format("JumpList_Play", i.Name);
                 item.Logo = logo;

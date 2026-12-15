@@ -14,10 +14,14 @@ public enum LayoutKind
 public sealed class GameInstance
 {
     /// <summary>
-    /// Globally unique id: the folder name for Fluorite instances, <c>&lt;rootId&gt;:&lt;localId&gt;</c> for instances of
-    /// another launcher's folder (see <see cref="RootId"/>, <see cref="LocalId"/>). Used in shortcuts and <c>fluorite://</c> links.
+    /// Globally unique storage id: the folder name for Fluorite instances, <c>&lt;rootId&gt;:&lt;localId&gt;</c> for
+    /// instances of another launcher's folder (see <see cref="RootId"/>, <see cref="LocalId"/>). Shortcuts and
+    /// <c>fluorite://</c> links prefer <see cref="Uuid"/>.
     /// </summary>
     public required string Id { get; init; }
+
+    /// <summary>Stable per-instance UUID, or null until assigned for legacy/external instances.</summary>
+    public string? Uuid => Manifest.Uuid;
 
     public required LayoutKind Layout { get; init; }
 

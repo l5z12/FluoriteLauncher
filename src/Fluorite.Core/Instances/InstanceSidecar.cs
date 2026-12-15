@@ -13,6 +13,10 @@ namespace Fluorite.Core.Instances;
 public sealed class InstanceSidecar
 {
     public int FormatVersion { get; set; } = 1;
+
+    /// <summary>Stable per-instance UUID assigned by Fluorite (used in shortcuts and <c>fluorite://</c> links).</summary>
+    public string? Uuid { get; set; }
+
     public string? Name { get; set; }
     public string? Group { get; set; }
     public string? Notes { get; set; }
@@ -85,6 +89,8 @@ public sealed class InstanceSidecar
     /// <summary>Overlays this sidecar on a manifest built from the other launcher's metadata.</summary>
     public void ApplyTo(InstanceManifest manifest)
     {
+        if (InstanceRegistry.NormalizeUuid(Uuid) is { } uuid)
+            manifest.Uuid = uuid;
         manifest.Name = Name ?? manifest.Name;
         manifest.Group = Group ?? manifest.Group;
         manifest.Notes = Notes ?? manifest.Notes;
@@ -120,6 +126,7 @@ public sealed class InstanceSidecar
         var sameIcon = string.Equals(effective.Icon, native.Icon, StringComparison.OrdinalIgnoreCase) && effective.IconKey == native.IconKey;
         var s = new InstanceSidecar
         {
+            Uuid = InstanceRegistry.NormalizeUuid(effective.Uuid) ?? InstanceRegistry.NormalizeUuid(previous.Uuid),
             Name = effective.Name != native.Name ? effective.Name : null,
             Group = effective.Group != native.Group ? effective.Group : null,
             Notes = effective.Notes != native.Notes ? effective.Notes : null,

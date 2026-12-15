@@ -85,8 +85,8 @@ public sealed record ShortcutCreationOptions
     }
 }
 
-/// <summary>Shortcuts that launch an instance via <c>fluorite://launch/&lt;id&gt;</c>, optionally into a world or server.</summary>
-public sealed class ShortcutService(SettingsService settings)
+/// <summary>Shortcuts that launch an instance via <c>fluorite://launch/&lt;uuid&gt;</c>, optionally into a world or server.</summary>
+public sealed class ShortcutService(SettingsService settings, InstanceRegistry registry)
 {
     public static string DesktopFolder => Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
 
@@ -140,7 +140,6 @@ public sealed class ShortcutService(SettingsService settings)
         ShortcutIconSource? itemIcon = null)
     {
         var name = string.IsNullOrWhiteSpace(options.Label) ? instance.Name : options.Label.Trim();
-        var uri = ActivationRequest.LaunchUri(instance.Id, quickPlay);
         var folder = ResolveFolder(options.Location, options.CustomFolder);
 
         if (folder is null)
@@ -149,12 +148,14 @@ public sealed class ShortcutService(SettingsService settings)
             if (picked is null)
                 return null;
             EnsureProtocolRegistered();
+            var pickedUri = ActivationRequest.LaunchUri(await registry.EnsureUuidAsync(instance), quickPlay);
             var iconPath = await ResolveIconPathAsync(instance, options, itemIcon);
-            var saved = ShellIntegration.CreateUrlShortcutAt(picked, uri, iconPath);
+            var saved = ShellIntegration.CreateUrlShortcutAt(picked, pickedUri, iconPath);
             return new ShortcutResult(saved, ShortcutLocation.AskEachTime, name);
         }
 
         EnsureProtocolRegistered();
+        var uri = ActivationRequest.LaunchUri(await registry.EnsureUuidAsync(instance), quickPlay);
         var resolvedIcon = await ResolveIconPathAsync(instance, options, itemIcon);
         var path = ShellIntegration.CreateUrlShortcut(folder, name, uri, resolvedIcon);
         return new ShortcutResult(path, options.Location, name);

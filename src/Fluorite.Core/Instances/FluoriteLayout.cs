@@ -43,12 +43,19 @@ public sealed class FluoriteLayout(string root) : IGameLayout
         return result;
     }
 
-    public async Task<GameInstance?> GetAsync(string id, CancellationToken ct = default) =>
-        (await GetInstancesAsync(ct).ConfigureAwait(false)).FirstOrDefault(i => string.Equals(i.Id, id, StringComparison.OrdinalIgnoreCase));
+    public async Task<GameInstance?> GetAsync(string id, CancellationToken ct = default)
+    {
+        var all = await GetInstancesAsync(ct).ConfigureAwait(false);
+        if (InstanceRegistry.TryParseUuid(id, out var target)
+            && all.FirstOrDefault(i => InstanceRegistry.UuidEquals(i.Uuid, target)) is { } byUuid)
+            return byUuid;
+        return all.FirstOrDefault(i => string.Equals(i.Id, id, StringComparison.OrdinalIgnoreCase));
+    }
 
     public async Task<GameInstance> CreateAsync(InstanceManifest manifest, CancellationToken ct = default)
     {
         Directory.CreateDirectory(InstancesDir);
+        manifest.Uuid = InstanceRegistry.NormalizeUuid(manifest.Uuid) ?? Guid.NewGuid().ToString("D");
         var id = UniqueFolderName(InstancesDir, manifest.Name);
         var dir = Path.Combine(InstancesDir, id);
         Directory.CreateDirectory(Path.Combine(dir, ".minecraft"));
@@ -69,6 +76,7 @@ public sealed class FluoriteLayout(string root) : IGameLayout
 
         var json = JsonSerializer.Serialize(source.Manifest, FluoriteJsonContext.Default.InstanceManifest);
         var manifest = JsonSerializer.Deserialize(json, FluoriteJsonContext.Default.InstanceManifest)!;
+        manifest.Uuid = Guid.NewGuid().ToString("D");
         manifest.Name = newName;
         manifest.Created = DateTimeOffset.Now;
         manifest.Stats = new InstanceStats();
@@ -111,6 +119,7 @@ public sealed class FluoriteLayout(string root) : IGameLayout
 
     public async Task SaveAsync(GameInstance instance, CancellationToken ct = default)
     {
+        instance.Manifest.Uuid = InstanceRegistry.NormalizeUuid(instance.Manifest.Uuid) ?? Guid.NewGuid().ToString("D");
         var path = Path.Combine(instance.Directory, ManifestFileName);
         // The manifest as it is now (it may change while this writes), through a temp file no other save shares.
         var json = JsonSerializer.SerializeToUtf8Bytes(instance.Manifest, FluoriteJsonContext.Default.InstanceManifest);

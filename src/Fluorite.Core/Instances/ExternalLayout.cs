@@ -85,6 +85,18 @@ public abstract class ExternalLayout(string root, ExternalLayoutContext context)
         await sidecar.SaveAsync(sidecarDir, ct).ConfigureAwait(false);
     }
 
+    /// <summary>Ensures this instance has a persisted Fluorite UUID in its sidecar, without touching the other launcher's files.</summary>
+    public async Task<string> EnsureSidecarUuidAsync(string localId, CancellationToken ct = default)
+    {
+        var sidecarDir = SidecarDirectory(localId);
+        var sidecar = InstanceSidecar.Load(sidecarDir);
+        if (InstanceRegistry.NormalizeUuid(sidecar.Uuid) is { } existing)
+            return existing;
+        sidecar.Uuid = Guid.NewGuid().ToString("D");
+        await sidecar.SaveAsync(sidecarDir, ct).ConfigureAwait(false);
+        return sidecar.Uuid;
+    }
+
     protected static DateTimeOffset? FromUnixMs(long? ms) => ms is > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(ms.Value) : null;
 
     protected static IEnumerable<string> SafeDirectories(string path)

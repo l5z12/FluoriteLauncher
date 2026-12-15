@@ -75,13 +75,107 @@ public sealed class InstanceRegistry(FluoriteLayout fluorite, Func<IReadOnlyList
         return all;
     }
 
-    /// <summary>By global id: <c>&lt;folder&gt;</c> for Fluorite instances, <c>&lt;rootId&gt;:&lt;localId&gt;</c> for external ones.</summary>
+    /// <summary>Parses a hyphenated (<c>D</c>) or unhyphenated (<c>N</c>) non-empty instance UUID.</summary>
+    public static bool TryParseUuid(string? value, out Guid result)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            result = default;
+            return false;
+        }
+        var span = value.AsSpan().Trim();
+        return (Guid.TryParseExact(span, "D", out result) || Guid.TryParseExact(span, "N", out result))
+            && result != Guid.Empty;
+    }
+
+    /// <summary>Canonical lowercase hyphenated RFC 4122 UUID, or null when unset or invalid.</summary>
+    public static string? NormalizeUuid(string? value) =>
+        TryParseUuid(value, out var guid) ? guid.ToString("D") : null;
+
+    internal static bool UuidEquals(string? value, Guid target) =>
+        TryParseUuid(value, out var guid) && guid == target;
+
+    /// <summary>
+    /// Resolves an instance by its per-instance UUID, or by storage id (<c>&lt;folder&gt;</c> for Fluorite instances,
+    /// <c>&lt;rootId&gt;:&lt;localId&gt;</c> for external ones).
+    /// </summary>
     public async Task<GameInstance?> GetAsync(string id, CancellationToken ct = default)
     {
         var colon = id.IndexOf(':', StringComparison.Ordinal);
         if (colon > 0 && LayoutFor(id[..colon]) is { } layout)
             return await layout.GetAsync(id[(colon + 1)..], ct).ConfigureAwait(false);
+
+        if (TryParseUuid(id, out var target))
+        {
+            var fluoriteInstances = await Fluorite.GetInstancesAsync(ct).ConfigureAwait(false);
+            if (fluoriteInstances.FirstOrDefault(i => UuidEquals(i.Uuid, target)) is { } nativeMatch)
+                return nativeMatch;
+
+            foreach (var root in roots().Where(r => r.Enabled))
+            {
+                if (!Directory.Exists(root.Path) || LayoutFor(root.Id) is not { } extLayout)
+                    continue;
+                try
+                {
+                    var extInstances = await extLayout.GetInstancesAsync(ct).ConfigureAwait(false);
+                    if (extInstances.FirstOrDefault(i => UuidEquals(i.Uuid, target)) is { } extMatch)
+                        return extMatch;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+                {
+                }
+            }
+
+            return fluoriteInstances.FirstOrDefault(i => string.Equals(i.Id, id, StringComparison.OrdinalIgnoreCase));
+        }
+
         return await Fluorite.GetAsync(id, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Returns the instance's stable UUID, assigning and persisting one (in <c>instance.json</c> for Fluorite
+    /// instances, or <c>sidecar.json</c> for external ones without writing back to other launchers) if unset.
+    /// </summary>
+    public async Task<string> EnsureUuidAsync(GameInstance instance, CancellationToken ct = default)
+    {
+        if (NormalizeUuid(instance.Manifest.Uuid) is { } existing)
+            return existing;
+
+        if (instance.RootId is { } rootId)
+        {
+            var updateGate = Gate(_updating, instance.Id);
+            await updateGate.WaitAsync(ct).ConfigureAwait(false);
+            try
+            {
+                var saveGate = Gate(_saving, instance.Id);
+                await saveGate.WaitAsync(ct).ConfigureAwait(false);
+                try
+                {
+                    var layout = LayoutFor(rootId)
+                        ?? throw new InvalidOperationException($"'{instance.Name}' belongs to a folder that was removed from Fluorite.");
+                    var uuid = await layout.EnsureSidecarUuidAsync(instance.LocalId, ct).ConfigureAwait(false);
+                    instance.Manifest.Uuid = uuid;
+                    return uuid;
+                }
+                finally
+                {
+                    saveGate.Release();
+                }
+            }
+            finally
+            {
+                updateGate.Release();
+            }
+        }
+
+        var saved = await UpdateAsync(instance, m =>
+        {
+            if (NormalizeUuid(m.Uuid) is null)
+                m.Uuid = Guid.NewGuid().ToString("D");
+        }, ct).ConfigureAwait(false);
+        var assigned = NormalizeUuid(saved.Manifest.Uuid) ?? saved.Manifest.Uuid!;
+        instance.Manifest.Uuid = assigned;
+        return assigned;
     }
 
     /// <summary>
@@ -90,12 +184,7 @@ public sealed class InstanceRegistry(FluoriteLayout fluorite, Func<IReadOnlyList
     /// </summary>
     public async Task SaveAsync(GameInstance instance, CancellationToken ct = default)
     {
-        SemaphoreSlim? gate;
-        lock (_lock)
-        {
-            if (!_saving.TryGetValue(instance.Id, out gate))
-                _saving[instance.Id] = gate = new SemaphoreSlim(1, 1);
-        }
+        var gate = Gate(_saving, instance.Id);
         await gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
@@ -119,12 +208,7 @@ public sealed class InstanceRegistry(FluoriteLayout fluorite, Func<IReadOnlyList
     /// </summary>
     public async Task<GameInstance> UpdateAsync(GameInstance instance, Action<InstanceManifest> change, CancellationToken ct = default)
     {
-        SemaphoreSlim? gate;
-        lock (_lock)
-        {
-            if (!_updating.TryGetValue(instance.Id, out gate))
-                _updating[instance.Id] = gate = new SemaphoreSlim(1, 1);
-        }
+        var gate = Gate(_updating, instance.Id);
         await gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
@@ -149,6 +233,16 @@ public sealed class InstanceRegistry(FluoriteLayout fluorite, Func<IReadOnlyList
 
     /// <summary>Apart from <see cref="_saving"/>: an update saves while it holds its turn.</summary>
     private readonly Dictionary<string, SemaphoreSlim> _updating = new(StringComparer.OrdinalIgnoreCase);
+
+    private SemaphoreSlim Gate(Dictionary<string, SemaphoreSlim> map, string id)
+    {
+        lock (_lock)
+        {
+            if (!map.TryGetValue(id, out var gate))
+                map[id] = gate = new SemaphoreSlim(1, 1);
+            return gate;
+        }
+    }
 
     /// <summary>Whether a change to <paramref name="instance"/> also reaches its own launcher (always, for Fluorite's).</summary>
     public bool WritesBack(GameInstance instance) => instance.RootId is not { } rootId || LayoutFor(rootId) is { WritesBack: true };
