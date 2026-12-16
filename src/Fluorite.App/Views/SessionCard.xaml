@@ -46,10 +46,17 @@
             <Ellipse Width="10" Height="10" VerticalAlignment="Top" Margin="0,6,0,0"
                      Fill="{x:Bind local:Bind.SessionBrush(Game.IsPreparing, Game.IsRunning, Game.CrashedOrFailed, ActualTheme), Mode=OneWay}" />
             <StackPanel Grid.Column="1">
-                <!-- "Survival #2 · Alex" in Activity; "#2 · Alex" on the instance's page. -->
-                <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap">
-                    <Run Text="{x:Bind InstancePart, Mode=OneWay}" /><Run Text="{x:Bind Game.NumberText, Mode=OneWay}" /><Run Text="{x:Bind local:Bind.After(Game.PlayerName), Mode=OneWay}" FontWeight="Normal" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                </TextBlock>
+                <!-- "Survival #2" + player icon & name in Activity; "#2" + player on the instance's page. -->
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis">
+                        <Run Text="{x:Bind InstancePart, Mode=OneWay}" /><Run Text="{x:Bind Game.NumberText, Mode=OneWay}" />
+                    </TextBlock>
+                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center"
+                                Visibility="{x:Bind local:Bind.VisibleIfText(Game.PlayerName), Mode=OneWay, FallbackValue=Collapsed}">
+                        <FontIcon Glyph="&#xE77B;" FontSize="11" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                        <TextBlock Text="{x:Bind Game.PlayerName, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
+                </StackPanel>
                 <TextBlock Text="{x:Bind Game.Status, Mode=OneWay}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
             </StackPanel>
             <!-- The other place than the card's (a window of its own, or its page in the launcher); Stop; once over, off the list. -->

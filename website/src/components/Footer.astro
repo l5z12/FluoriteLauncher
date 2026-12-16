@@ -32,13 +32,10 @@ const links: [keyof Strings['footer']['links'], string][] = [
         </ul>
         <p class="languages">
             {
-                (Object.keys(locales) as Lang[]).map((l, i) => (
-                    <>
-                        {i > 0 && ' · '}
-                        <a href={locales[l].home} lang={locales[l].htmlLang} hreflang={locales[l].htmlLang} aria-current={l === lang ? 'true' : undefined}>
-                            {locales[l].name}
-                        </a>
-                    </>
+                (Object.keys(locales) as Lang[]).map((l) => (
+                    <a href={locales[l].home} lang={locales[l].htmlLang} hreflang={locales[l].htmlLang} aria-current={l === lang ? 'true' : undefined}>
+                        {locales[l].name}
+                    </a>
                 ))
             }
         </p>

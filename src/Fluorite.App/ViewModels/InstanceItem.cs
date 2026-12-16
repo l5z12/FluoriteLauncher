@@ -15,15 +15,12 @@ public sealed partial class InstanceItem(GameInstance instance) : ObservableObje
 
     public string VersionText => DescribeVersion(Instance.Manifest, Instance.LaunchVersionId);
 
-    /// <summary>The list view's second line: the version, then which launcher's folder it's in.</summary>
-    public string DetailText => IsExternal ? $"{VersionText}  ·  {SourceLabel}" : VersionText;
-
-    /// <summary>"1.20.1 · Fabric 0.16.10 + OptiFine HD_U_I6".</summary>
+    /// <summary>"1.20.1, Fabric 0.16.10 + OptiFine HD_U_I6".</summary>
     public static string DescribeVersion(InstanceManifest manifest, string? fallback = null)
     {
         var loader = ComponentResolver.PrimaryLoader(manifest);
         var mc = manifest.MinecraftVersion ?? fallback ?? "?";
-        var text = loader is null ? mc : $"{mc} · {LoaderName(loader.Uid)} {loader.Version}";
+        var text = loader is null ? mc : $"{mc}, {LoaderName(loader.Uid)} {loader.Version}";
         if (ComponentResolver.OptiFineAsMod(manifest) is { } of)
             text += $" + OptiFine {of.Version}";
         return text;

@@ -53,9 +53,6 @@ public static class Bind
     public static string FindingGlyph(bool possible) => possible ? "" : "";
     public static Brush FindingBrush(bool possible) => Resource(possible ? "SystemFillColorCautionBrush" : "SystemFillColorCriticalBrush");
 
-    /// <summary>"  ·  text" after a name, or nothing while there's no text.</summary>
-    public static string After(string? text) => string.IsNullOrEmpty(text) ? "" : "  ·  " + text;
-
     /// <summary>A session's dot: launching, running, crashed (or failed), or over. In the theme the element shows.</summary>
     public static Brush SessionBrush(bool preparing, bool running, bool crashed, ElementTheme theme) => Resource(
         preparing ? "AccentFillColorDefaultBrush"

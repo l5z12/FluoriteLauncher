@@ -22,9 +22,11 @@ public sealed partial class ModpackConfirmPanel : UserControl
 
         PackName.Text = m.Name;
         InitialTile.Text = string.IsNullOrEmpty(m.Name) ? "?" : m.Name[..1].ToUpperInvariant();
-        Byline.Text = string.Join(" · ", new[] { m.Version, string.IsNullOrWhiteSpace(m.Author) ? null : Loc.Format("Browse_ByAuthor", m.Author) }
-            .Where(s => !string.IsNullOrWhiteSpace(s)));
-        Byline.Visibility = Byline.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        VersionText.Text = m.Version?.Trim() ?? "";
+        VersionBadge.Visibility = VersionText.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        AuthorText.Text = string.IsNullOrWhiteSpace(m.Author) ? "" : Loc.Format("Browse_ByAuthor", m.Author);
+        AuthorText.Visibility = AuthorText.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        Byline.Visibility = VersionText.Text.Length > 0 || AuthorText.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         Summary.Text = m.Summary?.Trim() ?? "";
         Summary.Visibility = Summary.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         ToolTipService.SetToolTip(Summary, Summary.Text.Length > 160 ? Summary.Text : null); // Cut at three lines.
@@ -36,7 +38,7 @@ public sealed partial class ModpackConfirmPanel : UserControl
             LoaderFact.Visibility = Visibility.Collapsed;
         var download = m.Files.Count(f => f.Client != PackSide.Unsupported);
         FilesText.Text = m.Overrides.Count > 0
-            ? Loc.Format("ModpackConfirm_FilesToDownload", download) + " · " + Loc.Format("ModpackConfirm_FilesInPack", m.Overrides.Count)
+            ? Loc.Join([Loc.Format("ModpackConfirm_FilesToDownload", download), Loc.Format("ModpackConfirm_FilesInPack", m.Overrides.Count)])
             : Loc.Format("ModpackConfirm_FilesToDownload", download);
 
         NameBox.Text = m.Name;

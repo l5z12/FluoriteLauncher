@@ -24,9 +24,12 @@ public static class ModInfoDialog
         iconGrid.Children.Add(new FontIcon { Glyph = "", FontSize = 22, Foreground = Brush("TextFillColorTertiaryBrush") });
         iconGrid.Children.Add(new Image { Source = item.Icon, Stretch = Stretch.UniformToFill });
         iconTile.Child = iconGrid;
-        var titles = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        var titles = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2 };
         titles.Children.Add(new TextBlock { Text = item.Name, Style = (Style)Application.Current.Resources["SubtitleTextBlockStyle"], TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true });
-        titles.Children.Add(Dialogs.Text(string.Join("  ·  ", new[] { item.Version, item.FileName }.Where(s => !string.IsNullOrEmpty(s))), secondary: true));
+        if (!string.IsNullOrEmpty(item.Version))
+            titles.Children.Add(Dialogs.Text(item.Version, secondary: true));
+        if (!string.IsNullOrEmpty(item.FileName))
+            titles.Children.Add(new TextBlock { Text = item.FileName, Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"], Foreground = Brush("TextFillColorTertiaryBrush"), TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true });
         var heading = new Grid { ColumnSpacing = 16 };
         heading.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         heading.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });

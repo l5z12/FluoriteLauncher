@@ -65,9 +65,25 @@
                             <FontIcon Glyph="&#xE81C;" FontSize="18" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         </Border>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
-                            <TextBlock Text="{x:Bind Title}" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" local:TrimToolTip.IsEnabled="True" />
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock Text="{x:Bind Title}" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" local:TrimToolTip.IsEnabled="True" />
+                                <Border CornerRadius="4" Padding="6,1" VerticalAlignment="Center" Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                                        Visibility="{x:Bind local:Bind.VisibleIfText(AutomaticText), FallbackValue=Collapsed}">
+                                    <TextBlock Text="{x:Bind AutomaticText}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                </Border>
+                            </StackPanel>
                             <TextBlock Text="{x:Bind When}" ToolTipService.ToolTip="{x:Bind WhenTooltip}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                            <TextBlock Text="{x:Bind Details}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" TextTrimming="CharacterEllipsis" />
+                            <StackPanel Orientation="Horizontal" Spacing="14">
+                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                    <FontIcon Glyph="&#xE8EC;" FontSize="11" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                    <TextBlock Text="{x:Bind VersionText}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="4"
+                                            Visibility="{x:Bind local:Bind.VisibleIfText(ModCountText), FallbackValue=Collapsed}">
+                                    <FontIcon Glyph="&#xE74C;" FontSize="11" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                    <TextBlock Text="{x:Bind ModCountText}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                </StackPanel>
+                            </StackPanel>
                         </StackPanel>
                         <Button Grid.Column="2" Tag="{x:Bind}" Click="Restore_Click" x:Uid="Snapshots_RestoreButton" VerticalAlignment="Center" />
                         <Button Grid.Column="3" Style="{StaticResource SubtleButtonStyle}" x:Uid="Content_MoreButton" VerticalAlignment="Center">

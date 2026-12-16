@@ -18,7 +18,7 @@ public static class SkinRenderer
     /// <summary>Size of a body render in skin pixels (times the skin's scale for HD skins).</summary>
     public const int BodyWidth = 16, BodyHeight = 32;
 
-    /// <summary>The front (or back) of the player. The result is (16×32)·scale, transparent around the figure.</summary>
+    /// <summary>The front (or back) of the player. The result is (16×32) × scale, transparent around the figure.</summary>
     public static SkinImage RenderBody(SkinImage skin, bool slim, bool back, SkinImage? cape = null)
     {
         var s = skin.Width / 64;
@@ -85,7 +85,7 @@ public static class SkinRenderer
         return canvas.ToImage();
     }
 
-    /// <summary>The face with the hat layer: (8×8)·scale.</summary>
+    /// <summary>The face with the hat layer: (8×8) × scale.</summary>
     public static SkinImage RenderHead(SkinImage skin)
     {
         var s = skin.Width / 64;

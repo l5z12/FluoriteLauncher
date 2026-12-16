@@ -27,7 +27,7 @@ public sealed record ModFixOutcome(int Fixed, int Left, bool Changed, string? Lo
             };
             if (Left > 0)
                 text += " " + Loc.Format("ModFix_DoneLeft", Left);
-            return LoaderNote is null ? text : $"{text} · {LoaderNote}";
+            return LoaderNote is null ? text : Loc.Format("ModFix_DoneWithLoader", text, LoaderNote);
         }
     }
 }

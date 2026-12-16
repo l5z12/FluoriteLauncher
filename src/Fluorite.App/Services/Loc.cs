@@ -22,4 +22,8 @@ public static class Loc
 
     public static string Format(string key, params object?[] args) =>
         string.Format(System.Globalization.CultureInfo.CurrentCulture, Get(key), args);
+
+    /// <summary>Joins non-empty items using the current locale's list separator (", " or "，").</summary>
+    public static string Join(IEnumerable<string?> items) =>
+        string.Join(Get("Common_ListSeparator"), items.Where(s => !string.IsNullOrEmpty(s)));
 }

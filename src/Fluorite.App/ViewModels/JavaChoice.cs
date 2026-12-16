@@ -15,12 +15,13 @@ public sealed record JavaChoice(string? Path, string Title, string? Detail)
 
     public static JavaChoice For(JavaInstallation java)
     {
-        var parts = new List<string> { "Java " + java.Version };
+        var details = new List<string>(2);
         if (!string.IsNullOrWhiteSpace(java.Vendor))
-            parts.Add(java.Vendor);
+            details.Add(java.Vendor);
         if (java.Arch switch { CpuArch.X86 => "x86", CpuArch.X64 => "x64", CpuArch.Arm64 => "ARM64", _ => null } is { } arch)
-            parts.Add(arch);
-        return new JavaChoice(java.LaunchExecutable, string.Join(" · ", parts), java.Home);
+            details.Add(arch);
+        var title = details.Count > 0 ? $"Java {java.Version} ({string.Join(", ", details)})" : $"Java {java.Version}";
+        return new JavaChoice(java.LaunchExecutable, title, java.Home);
     }
 
     /// <summary>

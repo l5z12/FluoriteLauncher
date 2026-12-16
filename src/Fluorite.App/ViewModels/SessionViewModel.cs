@@ -107,8 +107,14 @@ public sealed partial class SessionViewModel : ObservableObject
     /// <summary>"Launching", "Running", "Crashed", "Closed"…: a word by its name.</summary>
     [ObservableProperty] public partial string? StateText { get; set; }
 
-    /// <summary>"Alex  ·  started 14:02", then "Alex  ·  played 42 min".</summary>
-    [ObservableProperty] public partial string? Details { get; set; }
+    /// <summary>The player name for this session (e.g. "Alex").</summary>
+    [ObservableProperty] public partial string? PlayerText { get; set; }
+
+    /// <summary>"started 14:02", then "played 42 min".</summary>
+    [ObservableProperty] public partial string? TimingText { get; set; }
+
+    /// <summary>Developer internal IDs ("id:…  pid:…") when enabled.</summary>
+    [ObservableProperty] public partial string? DevInfoText { get; set; }
 
     /// <summary>Whether this session has log lines; without any, an empty state shows instead of a blank list.</summary>
     [ObservableProperty] public partial bool HasLog { get; set; }
@@ -130,15 +136,12 @@ public sealed partial class SessionViewModel : ObservableObject
         HasLog = game is { HasAnyLog: true };
         ShowLaunchCommandButton = _developer.IsEnabled && !string.IsNullOrEmpty(game?.RedactedLaunchCommand);
         StateText = game is null ? null : StateOf(game);
-        Details = game is null ? null : string.Join("  ·  ", new[]
-        {
-            game.PlayerName,
-            game.StartedAt is not { } started ? null
-                : game.IsActive ? Loc.Format("Session_Started", started.ToLocalTime().ToString("t", System.Globalization.CultureInfo.CurrentCulture))
-                : Formats.Duration(game.PlayTime) is { Length: > 0 } played ? Loc.Format("Session_Played", played) : null, // Not under a minute.
-            _developer.ShowInternalIds ? $"id:{game.Id}" : null,
-            _developer.ShowInternalIds && game.Process is { Id: > 0 } proc ? $"pid:{proc.Id}" : null,
-        }.OfType<string>());
+        PlayerText = game?.PlayerName;
+        TimingText = game?.StartedAt is not { } started ? null
+            : game.IsActive ? Loc.Format("Session_Started", started.ToLocalTime().ToString("t", System.Globalization.CultureInfo.CurrentCulture))
+            : Formats.Duration(game.PlayTime) is { Length: > 0 } played ? Loc.Format("Session_Played", played) : null; // Not under a minute.
+        DevInfoText = game is null || !_developer.ShowInternalIds ? null
+            : game.Process is { Id: > 0 } proc ? $"id:{game.Id}  pid:{proc.Id}" : $"id:{game.Id}";
         UpdateDiagnosis();
         OnPropertyChanged(nameof(LogEmptyHint));
         OnPropertyChanged(nameof(ShowDeveloperTools));

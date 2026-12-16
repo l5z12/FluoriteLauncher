@@ -189,7 +189,7 @@ def card_lines(lang):
     return [
         (480, 196, "Fluorite Launcher", "en", 72, 600, INK),
         (480, 290, tagline, lang, 29 if en else 27, 400, INK2),
-        (482, 340, "  ·  ".join(facts), lang, 24 if en else 23, 400, INK2),
+        (482, 340, "  |  ".join(facts), lang, 24 if en else 23, 400, INK2),
         (482, 540, "fluorite.l5z12.dev", "en", 24, 600, ACCENT),
     ]
 

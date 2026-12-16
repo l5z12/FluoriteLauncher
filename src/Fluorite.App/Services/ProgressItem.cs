@@ -17,7 +17,7 @@ public abstract partial class ProgressItem : ObservableObject
     /// <summary>The file being downloaded (empty when there's none, or details are off).</summary>
     [ObservableProperty] public partial string CurrentFile { get; set; } = "";
 
-    /// <summary>"12 of 40 files · 4.5 MB of 20 MB · 3.1 MB/s" (empty when nothing downloads, or details are off).</summary>
+    /// <summary>"12 of 40 files, 4.5 MB of 20 MB, 3.1 MB/s" (empty when nothing downloads, or details are off).</summary>
     [ObservableProperty] public partial string Transfer { get; set; } = "";
 
     /// <summary>Moves the bar and fills in the details from a download's progress.</summary>
@@ -49,8 +49,6 @@ public abstract partial class ProgressItem : ObservableObject
 /// <summary>Formats <see cref="DownloadProgress"/> for people.</summary>
 public static class DownloadText
 {
-    private const string Separator = " · ";
-
     public static bool DetailsEnabled => App.Get<SettingsService>().Current.ShowDownloadDetails;
 
     /// <summary>0–1, by bytes when every size is known, else by files; null when there's nothing to measure yet.</summary>
@@ -63,7 +61,7 @@ public static class DownloadText
         return p.TotalFiles > 1 ? (double)p.CompletedFiles / p.TotalFiles : null;
     }
 
-    /// <summary>"12 of 40 files · 4.5 MB of 20 MB · 3.1 MB/s"; "Checking 300 of 3,412 files…" before downloading.</summary>
+    /// <summary>"12 of 40 files, 4.5 MB of 20 MB, 3.1 MB/s"; "Checking 300 of 3,412 files…" before downloading.</summary>
     public static string Summary(DownloadProgress p)
     {
         if (p.Checking)
@@ -79,7 +77,7 @@ public static class DownloadText
             parts.Add(Size(p.DownloadedBytes));
         if (p.CompletedFiles < p.TotalFiles && p.BytesPerSecond >= 1)
             parts.Add(Loc.Format("Download_Speed", Size((long)p.BytesPerSecond)));
-        return string.Join(Separator, parts);
+        return Loc.Join(parts);
     }
 
     public static string Count(int n) => n.ToString("N0", CultureInfo.CurrentCulture);

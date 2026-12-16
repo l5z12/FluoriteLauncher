@@ -52,7 +52,23 @@
                         <TextBlock x:Uid="World_SnapshotBadge" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     </Border>
                 </StackPanel>
-                <TextBlock Text="{x:Bind ViewModel.Subtitle, Mode=OneWay}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                <StackPanel Orientation="Horizontal" Spacing="16" Margin="0,2,0,0">
+                    <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center" x:Uid="World_HeaderInstance"
+                                Visibility="{x:Bind local:Bind.VisibleIfText(ViewModel.InstanceName), Mode=OneWay, FallbackValue=Collapsed}">
+                        <FontIcon Glyph="&#xE8F1;" FontSize="12" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                        <TextBlock Text="{x:Bind ViewModel.InstanceName, Mode=OneWay}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center" x:Uid="World_HeaderGameMode"
+                                Visibility="{x:Bind local:Bind.VisibleIfText(ViewModel.HeaderModeText), Mode=OneWay, FallbackValue=Collapsed}">
+                        <FontIcon Glyph="&#xE7FC;" FontSize="12" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                        <TextBlock Text="{x:Bind ViewModel.HeaderModeText, Mode=OneWay}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center" x:Uid="World_HeaderVersion"
+                                Visibility="{x:Bind local:Bind.VisibleIfText(ViewModel.HeaderVersionText), Mode=OneWay, FallbackValue=Collapsed}">
+                        <FontIcon Glyph="&#xE8EC;" FontSize="12" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                        <TextBlock Text="{x:Bind ViewModel.HeaderVersionText, Mode=OneWay}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
+                </StackPanel>
                 <TextBlock Text="{x:Bind ViewModel.FolderNote, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorTertiaryBrush}"
                            Visibility="{x:Bind local:Bind.VisibleIfText(ViewModel.FolderNote), Mode=OneWay, FallbackValue=Collapsed}" TextTrimming="CharacterEllipsis" />
             </StackPanel>
@@ -408,8 +424,14 @@
                                 <FontIcon Glyph="&#xEA35;" FontSize="18" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                             </Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
-                                <TextBlock Text="{x:Bind Title}" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Text="{x:Bind Details}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" TextTrimming="CharacterEllipsis" />
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <TextBlock Text="{x:Bind Title}" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" />
+                                    <Border CornerRadius="4" Padding="6,1" VerticalAlignment="Center" Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                                            Visibility="{x:Bind local:Bind.VisibleIfText(AutomaticText), FallbackValue=Collapsed}">
+                                        <TextBlock Text="{x:Bind AutomaticText}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    </Border>
+                                </StackPanel>
+                                <TextBlock Text="{x:Bind SizeText}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" TextTrimming="CharacterEllipsis" />
                             </StackPanel>
                             <Button Grid.Column="2" Tag="{x:Bind}" Click="RestoreBackup_Click" x:Uid="Worlds_Restore" VerticalAlignment="Center" />
                             <Button Grid.Column="3" Style="{StaticResource SubtleButtonStyle}" x:Uid="Content_MoreButton" VerticalAlignment="Center">

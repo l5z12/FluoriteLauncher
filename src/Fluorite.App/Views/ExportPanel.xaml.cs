@@ -68,7 +68,10 @@ public sealed partial class ExportPanel : UserControl
         {
             var exported = saved.ExportedFormat ?? saved.Format;
             var format = Array.IndexOf(FormatOrder, exported);
-            LastExport.Text = Loc.Format("Export_LastExport", Formats.Ago(at), format >= 0 ? s_shortNames[format] : exported.ToString(), saved.ExportedVersion ?? saved.Version ?? "");
+            var formatName = format >= 0 ? s_shortNames[format] : exported.ToString();
+            var version = saved.ExportedVersion ?? saved.Version ?? "";
+            var detail = string.IsNullOrWhiteSpace(version) ? formatName : $"{formatName} {version}";
+            LastExport.Text = Loc.Format("Export_LastExport", Formats.Ago(at), detail);
             ToolTipService.SetToolTip(LastExport, Formats.When(at));
             LastExport.Visibility = Visibility.Visible;
         }
@@ -332,7 +335,7 @@ public sealed partial class ExportPanel : UserControl
             parts.Add(Loc.Get("Export_SummaryLocalOnly"));
         if (!keeps && disabled > 0)
             parts.Add(_keepDisabled ? Loc.Get("Export_SummaryKeptDisabled") : Loc.Format("Export_SummaryDroppedDisabled", Formats.Count(disabled.Value)));
-        AdvancedSummary.Text = string.Join(" · ", parts);
+        AdvancedSummary.Text = Loc.Join(parts);
     }
 
     /// <summary>A closed InfoBar still takes the panel's spacing twice over: collapsed, it takes none.</summary>
@@ -635,7 +638,7 @@ public sealed partial class ExportPanel : UserControl
         return map;
     }
 
-    /// <summary>"12 of 20 chosen · 384 MB", and Advanced (how many turned-off files there are among them).</summary>
+    /// <summary>"12 of 20 chosen (384 MB)", and Advanced (how many turned-off files there are among them).</summary>
     private void UpdateCount()
     {
         var chosen = _roots.Count(r => r.State != false);

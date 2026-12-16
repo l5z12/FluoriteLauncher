@@ -653,7 +653,7 @@ public sealed partial class MainWindow : Window
         else if (!crashed && s.CloseLogWindowOnExit)
             SessionWindow.CloseFor(game);
 
-        // Which session: "Survival (#2 · Alex) crashed".
+        // Which session: "Survival (#2, Alex) crashed".
         var name = Loc.Format("Session_Named", game.Name, game.Label);
         if (crashed && game.ExitCode is { } code)
         {
@@ -1020,9 +1020,9 @@ public sealed partial class MainWindow : Window
             notes.Add(Loc.Get("Flags_TitleFresh"));
         if (_developer.EffectivePretendArm64)
             notes.Add(Loc.Get("Flags_TitlePretendArm64"));
-        FlagsText.Text = string.Join(" · ", notes);
+        FlagsText.Text = Loc.Join(notes);
         FlagsText.Visibility = notes.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        Title = notes.Count > 0 ? Loc.Get("AppTitle/Text") + " · " + FlagsText.Text : Loc.Get("AppTitle/Text");
+        Title = notes.Count > 0 ? Loc.Format("Session_Title", Loc.Get("AppTitle/Text"), FlagsText.Text) : Loc.Get("AppTitle/Text");
     }
 
     private void OnDeveloperChanged(object? sender, EventArgs e) =>

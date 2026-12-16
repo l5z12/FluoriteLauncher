@@ -32,7 +32,7 @@ public sealed partial class ContentItemViewModel : ObservableObject
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Name), nameof(Version), nameof(FileName), nameof(Description), nameof(SourceText), nameof(IsPinned), nameof(Subtitle), nameof(IsManifestEdited))]
+    [NotifyPropertyChangedFor(nameof(Name), nameof(Version), nameof(FileName), nameof(Description), nameof(SourceText), nameof(IsPinned), nameof(AuthorsText), nameof(IsManifestEdited))]
     public partial ContentFile File { get; set; }
 
     /// <summary>A mod jar: it has mod info and a manifest to edit.</summary>
@@ -56,7 +56,7 @@ public sealed partial class ContentItemViewModel : ObservableObject
             ? name
             : File.FileName;
 
-    public string Subtitle => string.Join("  ·  ", new[] { Version, File.Metadata.Authors.Count > 0 ? string.Join(", ", File.Metadata.Authors.Take(3)) : null }.Where(s => !string.IsNullOrEmpty(s)));
+    public string AuthorsText => File.Metadata.Authors.Count > 0 ? Loc.Format("Browse_ByAuthor", string.Join(", ", File.Metadata.Authors.Take(3))) : "";
 
     public string SourceText => File.Record.Source?.Platform switch
     {

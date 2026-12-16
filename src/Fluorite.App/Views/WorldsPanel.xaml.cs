@@ -90,9 +90,6 @@ public sealed partial class WorldsPanel : UserControl
 
     public static bool ShowNoQuickPlay(bool canOpenWorlds, bool isEmpty) => !canOpenWorlds && !isEmpty;
 
-    /// <summary>"  ·  text", or nothing for empty text (joins optional parts of a caption).</summary>
-    public static string Separated(string? text) => string.IsNullOrEmpty(text) ? "" : "  ·  " + text;
-
     private void List_ContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
     {
         if (!args.InRecycleQueue && args.Item is WorldItemViewModel item)

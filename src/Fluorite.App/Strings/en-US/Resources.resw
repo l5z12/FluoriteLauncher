@@ -131,7 +131,8 @@
   <data name="Instance_LaunchAnother" xml:space="preserve"><value>Launch another copy</value></data>
   <data name="Instance_StopSession" xml:space="preserve"><value>Stop {0}</value></data>
   <data name="Session_Title" xml:space="preserve"><value>{0} — {1}</value></data>
-  <data name="Session_Label" xml:space="preserve"><value>#{0} · {1}</value></data>
+  <data name="Common_ListSeparator" xml:space="preserve"><value>, </value></data>
+  <data name="Session_Label" xml:space="preserve"><value>#{0}, {1}</value></data>
   <data name="Activity_RemoveGame.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Remove from list</value></data>
   <data name="Activity_RemoveGame.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Remove from list</value></data>
   <data name="Instance_RunningBadgeButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Show sessions</value></data>
@@ -271,7 +272,7 @@
   <data name="Instance_LaunchAsButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Launch as another account</value></data>
   <data name="Discord_Playing" xml:space="preserve"><value>Playing {0}</value></data>
   <data name="Discord_Version" xml:space="preserve"><value>Minecraft {0}</value></data>
-  <data name="Discord_VersionLoader" xml:space="preserve"><value>Minecraft {0} · {1}</value></data>
+  <data name="Discord_VersionLoader" xml:space="preserve"><value>Minecraft {0} ({1})</value></data>
   <data name="Settings_DiscordPresence.Header" xml:space="preserve"><value>Show on Discord</value></data>
   <data name="Settings_DiscordPresence.Description" xml:space="preserve"><value>Let friends on Discord see the instance you're playing and for how long.</value></data>
   <data name="Skin_ModelClassic" xml:space="preserve"><value>Classic</value></data>
@@ -288,7 +289,7 @@
   <data name="Skin_NameChanged" xml:space="preserve"><value>Your name is now {0}.</value></data>
   <data name="Skin_NameNextChange" xml:space="preserve"><value>You can change your name again on {0}.</value></data>
   <data name="Skin_Default.Text" xml:space="preserve"><value>Default skin</value></data>
-  <data name="Skin_DragHint.Text" xml:space="preserve"><value>Drag to turn · double-click to reset</value></data>
+  <data name="Skin_DragHint.Text" xml:space="preserve"><value>Drag to turn, double-click to reset</value></data>
   <data name="Skin_Walk.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Walk</value></data>
   <data name="Skin_Walk.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Walk</value></data>
   <data name="Skin_SkinHeader.Text" xml:space="preserve"><value>Skin</value></data>
@@ -596,10 +597,10 @@
   <data name="StartMenu_RemoveAllConfirmMany" xml:space="preserve"><value>Move all {0} Start menu shortcuts to the Recycle Bin?</value></data>
   <data name="StartMenu_RemoveAllAction" xml:space="preserve"><value>Remove all</value></data>
   <data name="StartMenu_MissingInstance" xml:space="preserve"><value>Instance not found</value></data>
-  <data name="StartMenu_MissingWorld" xml:space="preserve"><value>World "{0}" not found · {1}</value></data>
-  <data name="StartMenu_TargetInstance" xml:space="preserve"><value>{0} · {1}</value></data>
-  <data name="StartMenu_TargetWorld" xml:space="preserve"><value>World: {0} · {1}</value></data>
-  <data name="StartMenu_TargetServer" xml:space="preserve"><value>Server: {0} · {1}</value></data>
+  <data name="StartMenu_MissingWorld" xml:space="preserve"><value>World "{0}" not found in {1}</value></data>
+  <data name="StartMenu_TargetInstance" xml:space="preserve"><value>{0} ({1})</value></data>
+  <data name="StartMenu_TargetWorld" xml:space="preserve"><value>World: {0} ({1})</value></data>
+  <data name="StartMenu_TargetServer" xml:space="preserve"><value>Server: {0} ({1})</value></data>
   <!-- Instance -->
   <data name="Instance_CrashBar.Title" xml:space="preserve"><value>The game stopped unexpectedly</value></data>
   <data name="Instance_Account.Header" xml:space="preserve"><value>Account</value></data>
@@ -843,7 +844,7 @@
   <data name="Content_EmptyResourcePacks" xml:space="preserve"><value>No resource packs yet. Browse, or drop .zip files here.</value></data>
   <data name="Content_EmptyShaders" xml:space="preserve"><value>No shader packs yet. Shaders need Iris (Fabric/Quilt), Oculus (Forge) or OptiFine.</value></data>
   <data name="Content_EmptyDataPacks" xml:space="preserve"><value>This world has no data packs yet. Browse, or drop .zip files here.</value></data>
-  <data name="Content_Summary" xml:space="preserve"><value>{0} items · {1} enabled</value></data>
+  <data name="Content_Summary" xml:space="preserve"><value>{0} items, {1} enabled</value></data>
   <data name="Content_IssueSummary" xml:space="preserve"><value>Found {0} error(s) and {1} warning(s). Details are shown under each mod.</value></data>
   <data name="Content_DismissAllIssues.Content" xml:space="preserve"><value>Dismiss all</value></data>
   <data name="Content_DismissAllIssues.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Stop showing these issues in this instance, and don't ask about them before launch. An issue that changes shows again.</value></data>
@@ -922,7 +923,7 @@
   <data name="Settings_LoaderAvailability.Header" xml:space="preserve"><value>Show which mod loaders support the chosen version</value></data>
   <data name="Settings_LoaderAvailability.Description" xml:space="preserve"><value>Loaders with no build for the selected Minecraft version are greyed out when you pick one. Checks online.</value></data>
   <data name="Content_AlreadyInstalled" xml:space="preserve"><value>This version is already installed.</value></data>
-  <data name="Content_SummaryOne" xml:space="preserve"><value>1 item · {1} enabled</value></data>
+  <data name="Content_SummaryOne" xml:space="preserve"><value>1 item, {1} enabled</value></data>
   <data name="Launcher_FtbApp" xml:space="preserve"><value>FTB App</value></data>
   <data name="Library_Import.Text" xml:space="preserve"><value>Import</value></data>
   <data name="Library_ImportButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Import a modpack or instance</value></data>
@@ -1004,7 +1005,7 @@
   <data name="Export_SummaryBox.Header" xml:space="preserve"><value>Summary</value></data>
   <data name="Export_SummaryBox.PlaceholderText" xml:space="preserve"><value>Optional: a line about the pack</value></data>
   <data name="Export_FieldUnused" xml:space="preserve"><value>{0} packs have no place for this.</value></data>
-  <data name="Export_LastExport" xml:space="preserve"><value>Last exported {0} · {1} {2}</value></data>
+  <data name="Export_LastExport" xml:space="preserve"><value>Last exported {0} ({1})</value></data>
   <data name="Export_Running" xml:space="preserve"><value>The game is running: worlds and settings it&apos;s using may be caught mid-save. Quit it first for a clean copy.</value></data>
   <data name="Export_LoaderUnsupported" xml:space="preserve"><value>{0} packs can&apos;t hold {1}: whoever installs this one gets Minecraft {2} without it.</value></data>
   <data name="Export_LoaderPrismCan" xml:space="preserve"><value>Prism packs can.</value></data>
@@ -1013,7 +1014,7 @@
   <data name="Export_SelectAllLink.Content" xml:space="preserve"><value>Select all</value></data>
   <data name="Export_SelectNoneLink.Content" xml:space="preserve"><value>Select none</value></data>
   <data name="Export_DefaultsLink.Content" xml:space="preserve"><value>Defaults</value></data>
-  <data name="Export_ChosenSize" xml:space="preserve"><value>{0} of {1} chosen · {2}</value></data>
+  <data name="Export_ChosenSize" xml:space="preserve"><value>{0} of {1} chosen ({2})</value></data>
   <data name="Export_SizeHint" xml:space="preserve"><value>Size on disk. Mods linked from Modrinth or CurseForge don&apos;t add to the pack.</value></data>
   <data name="Export_Expand" xml:space="preserve"><value>Expand {0}</value></data>
   <data name="Export_Collapse" xml:space="preserve"><value>Collapse {0}</value></data>
@@ -1184,6 +1185,9 @@
   <data name="World_CopySeedButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Copy seed</value></data>
   <data name="World_CopySeedButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Copy seed</value></data>
   <data name="World_GameMode.Text" xml:space="preserve"><value>Game mode</value></data>
+  <data name="World_HeaderInstance.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Instance</value></data>
+  <data name="World_HeaderGameMode.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Game mode</value></data>
+  <data name="World_HeaderVersion.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Minecraft version</value></data>
   <data name="World_Difficulty.Text" xml:space="preserve"><value>Difficulty</value></data>
   <data name="World_CheatsLabel.Text" xml:space="preserve"><value>Cheats</value></data>
   <data name="World_Version.Text" xml:space="preserve"><value>Minecraft version</value></data>
@@ -1278,8 +1282,8 @@
   <data name="Screenshots_Empty.Text" xml:space="preserve"><value>No screenshots yet.</value></data>
   <data name="Screenshots_Previous" xml:space="preserve"><value>Previous</value></data>
   <data name="Screenshots_Next" xml:space="preserve"><value>Next</value></data>
-  <data name="Screenshots_SummaryOne" xml:space="preserve"><value>1 screenshot · {1}</value></data>
-  <data name="Screenshots_Summary" xml:space="preserve"><value>{0} screenshots · {1}</value></data>
+  <data name="Screenshots_SummaryOne" xml:space="preserve"><value>1 screenshot ({1})</value></data>
+  <data name="Screenshots_Summary" xml:space="preserve"><value>{0} screenshots ({1})</value></data>
   <data name="Screenshots_CopiedOne" xml:space="preserve"><value>Copied the screenshot.</value></data>
   <data name="Screenshots_Copied" xml:space="preserve"><value>Copied {0} screenshots.</value></data>
   <data name="Screenshots_ShareTitle" xml:space="preserve"><value>{0} screenshots</value></data>
@@ -1407,7 +1411,9 @@
   <data name="Palette_Search.PlaceholderText" xml:space="preserve"><value>Search instances, pages, settings and actions</value></data>
   <data name="Palette_Search.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Command palette</value></data>
   <data name="Palette_Results.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Results</value></data>
-  <data name="Palette_Hint.Text" xml:space="preserve"><value>↑ ↓ to move · Enter to run · Esc to close</value></data>
+  <data name="Palette_HintMove.Text" xml:space="preserve"><value>Move</value></data>
+  <data name="Palette_HintRun.Text" xml:space="preserve"><value>Run</value></data>
+  <data name="Palette_HintClose.Text" xml:space="preserve"><value>Close</value></data>
   <data name="Palette_TitleText.Text" xml:space="preserve"><value>Search</value></data>
   <data name="Palette_TitleButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Search (Ctrl+K)</value></data>
   <data name="Palette_TitleButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Search instances, pages, settings and actions (Ctrl+K)</value></data>
@@ -1637,7 +1643,8 @@
   <data name="Settings_ConfirmDeleteName.Content" xml:space="preserve"><value>Type the instance's name</value></data>
   <data name="Settings_ConfirmDeleteSentence.Content" xml:space="preserve"><value>Type a sentence</value></data>
   <data name="Content_Checking" xml:space="preserve"><value>Checking the new versions work with your other mods…</value></data>
-  <data name="Content_InstalledSkipped" xml:space="preserve"><value>Installed · skipped {0} that wouldn&apos;t work</value></data>
+  <data name="Content_InstalledSkipped" xml:space="preserve"><value>Installed, skipped {0} that wouldn&apos;t work</value></data>
+  <data name="Content_InstalledWithLoader" xml:space="preserve"><value>{0}. {1}.</value></data>
   <data name="Content_LoaderChanged" xml:space="preserve"><value>{0} updated to {1}</value></data>
   <data name="Content_UpdatedSkipped" xml:space="preserve"><value>Updated {0} item(s). Skipped {1} that wouldn&apos;t work in this instance.</value></data>
   <data name="Review_Update" xml:space="preserve"><value>Update</value></data>
@@ -1710,6 +1717,7 @@
   <data name="ModFix_DoneOne" xml:space="preserve"><value>Fixed 1 problem.</value></data>
   <data name="ModFix_DoneMany" xml:space="preserve"><value>Fixed {0} problems.</value></data>
   <data name="ModFix_DoneLeft" xml:space="preserve"><value>Problems left: {0}.</value></data>
+  <data name="ModFix_DoneWithLoader" xml:space="preserve"><value>{0} {1}.</value></data>
   <data name="ModFix_PlayAgain" xml:space="preserve"><value>Play again to check.</value></data>
   <data name="ModFix_NotTurnedOff" xml:space="preserve"><value>{0} is still on: {1}</value></data>
   <data name="ModFix_LoaderNotSaved" xml:space="preserve"><value>{0} wasn&apos;t changed. Check the instance&apos;s Version tab.</value></data>

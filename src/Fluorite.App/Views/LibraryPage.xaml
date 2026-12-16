@@ -189,8 +189,18 @@
                     </Grid>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Opacity="{x:Bind local:Bind.DimIf(IsHidden), Mode=OneWay}">
                         <TextBlock Text="{x:Bind Name}" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" local:TrimToolTip.IsEnabled="True" />
-                        <TextBlock Text="{x:Bind DetailText}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
-                                   local:TrimToolTip.IsEnabled="True" />
+                        <Grid ColumnSpacing="8" HorizontalAlignment="Left">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="{x:Bind VersionText}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                                       local:TrimToolTip.IsEnabled="True" />
+                            <Border Grid.Column="1" CornerRadius="4" Padding="6,1" VerticalAlignment="Center" Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                                    Visibility="{x:Bind local:Bind.Visible(IsExternal)}">
+                                <TextBlock Text="{x:Bind SourceLabel}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluoriteTealBrush}" TextWrapping="NoWrap" />
+                            </Border>
+                        </Grid>
                     </StackPanel>
                     <TextBlock Grid.Column="2" Text="{x:Bind LastPlayedText}" ToolTipService.ToolTip="{x:Bind LastPlayedTooltip}" VerticalAlignment="Center"
                                Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" TextTrimming="CharacterEllipsis" />

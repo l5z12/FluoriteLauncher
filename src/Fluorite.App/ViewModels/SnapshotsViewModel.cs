@@ -20,19 +20,16 @@ public sealed partial class SnapshotItem(InstanceSnapshot snapshot)
 
     public string WhenTooltip => Formats.When(Manifest.Created);
 
-    /// <summary>"1.21.1 · Fabric 0.16.10  ·  34 mods  ·  Automatic".</summary>
-    public string Details
+    public string VersionText => InstanceItem.DescribeVersion(new InstanceManifest { Components = Manifest.Components });
+
+    public string ModCountText => Manifest.ModCount switch
     {
-        get
-        {
-            var parts = new List<string> { InstanceItem.DescribeVersion(new InstanceManifest { Components = Manifest.Components }) };
-            if (Manifest.ModCount > 0)
-                parts.Add(Manifest.ModCount == 1 ? Loc.Get("Snapshot_OneMod") : Loc.Format("Snapshot_Mods", Manifest.ModCount));
-            if (Manifest.Automatic)
-                parts.Add(Loc.Get("Snapshot_Automatic"));
-            return string.Join("  ·  ", parts);
-        }
-    }
+        0 => "",
+        1 => Loc.Get("Snapshot_OneMod"),
+        var n => Loc.Format("Snapshot_Mods", n),
+    };
+
+    public string AutomaticText => Manifest.Automatic ? Loc.Get("Snapshot_Automatic") : "";
 }
 
 /// <summary>An instance's snapshots: take one, go back to one, delete (with Undo).</summary>
