@@ -33,19 +33,15 @@ public sealed class VersionChoice(RemoteVersion version)
     public RemoteVersion Version { get; } = version;
     public string Display => Version.VersionNumber;
 
-    public string Detail => string.Join("  ·  ", new[]
-    {
-        Version.Channel != ReleaseChannel.Release ? ChannelText : null,
-        Summarise(Version.GameVersions),
-        string.Join(", ", Version.Loaders.Select(Capitalise)),
-    }.Where(s => !string.IsNullOrEmpty(s)));
-
-    private string ChannelText => Version.Channel switch
+    public string ChannelText => Version.Channel switch
     {
         ReleaseChannel.Beta => Loc.Get("Channel_Beta"),
         ReleaseChannel.Alpha => Loc.Get("Channel_Alpha"),
         _ => "",
     };
+
+    public string GameVersionsText => Summarise(Version.GameVersions);
+    public string LoadersText => string.Join(", ", Version.Loaders.Select(Capitalise));
 
     private static string Summarise(IReadOnlyList<string> versions) =>
         versions.Count <= 3 ? string.Join(", ", versions) : $"{string.Join(", ", versions.Take(2))} +{versions.Count - 2}";

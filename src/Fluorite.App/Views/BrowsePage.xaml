@@ -171,10 +171,33 @@
                                                                             <ColumnDefinition Width="*" />
                                                                             <ColumnDefinition Width="Auto" />
                                                                         </Grid.ColumnDefinitions>
-                                                                        <StackPanel VerticalAlignment="Center">
-                                                                            <TextBlock Text="{x:Bind Display}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                                                            <TextBlock Text="{x:Bind Detail}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" TextTrimming="CharacterEllipsis"
-                                                                                       Visibility="{x:Bind local:Bind.VisibleIfText(Detail), FallbackValue=Collapsed}" />
+                                                                        <StackPanel VerticalAlignment="Center" Spacing="2">
+                                                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                                                <TextBlock Text="{x:Bind Display}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                                                <Border CornerRadius="4" Padding="6,1" VerticalAlignment="Center" Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                                                                                        Visibility="{x:Bind local:Bind.VisibleIfText(ChannelText), FallbackValue=Collapsed}">
+                                                                                    <TextBlock Text="{x:Bind ChannelText}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                                                                </Border>
+                                                                            </StackPanel>
+                                                                            <Grid ColumnSpacing="12" HorizontalAlignment="Left">
+                                                                                <Grid.ColumnDefinitions>
+                                                                                    <ColumnDefinition Width="*" />
+                                                                                    <ColumnDefinition Width="Auto" />
+                                                                                </Grid.ColumnDefinitions>
+                                                                                <Grid ColumnSpacing="4" Visibility="{x:Bind local:Bind.VisibleIfText(GameVersionsText), FallbackValue=Collapsed}">
+                                                                                    <Grid.ColumnDefinitions>
+                                                                                        <ColumnDefinition Width="Auto" />
+                                                                                        <ColumnDefinition Width="*" />
+                                                                                    </Grid.ColumnDefinitions>
+                                                                                    <FontIcon Glyph="&#xE8EC;" FontSize="11" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                                                                    <TextBlock Grid.Column="1" Text="{x:Bind GameVersionsText}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" TextTrimming="CharacterEllipsis" />
+                                                                                </Grid>
+                                                                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4"
+                                                                                            Visibility="{x:Bind local:Bind.VisibleIfText(LoadersText), FallbackValue=Collapsed}">
+                                                                                    <FontIcon Glyph="&#xE74C;" FontSize="11" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                                                                    <TextBlock Text="{x:Bind LoadersText}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                                                                </StackPanel>
+                                                                            </Grid>
                                                                         </StackPanel>
                                                                         <Button Grid.Column="1" x:Uid="Browse_InstallThis" Tag="{x:Bind}" Click="InstallVersion_Click" VerticalAlignment="Center" />
                                                                     </Grid>

@@ -25,13 +25,11 @@ public sealed partial class VersionRow(RemoteVersion version, bool compatible) :
         _ => Loc.Get("Channel_Release"),
     };
 
-    public string Details => string.Join("  ·  ", new[]
-    {
-        Summarise(Version.GameVersions),
-        string.Join(", ", Version.Loaders.Select(Capitalise)),
-        Version.Published.LocalDateTime.ToString("d", System.Globalization.CultureInfo.CurrentCulture),
-        Version.Downloads > 0 ? Loc.Format("Browse_Downloads", Formats.Count(Version.Downloads)) : null,
-    }.Where(s => !string.IsNullOrEmpty(s)));
+    public string GameVersionsText => Summarise(Version.GameVersions);
+    public string LoadersText => string.Join(", ", Version.Loaders.Select(Capitalise));
+    public string PublishedText => Version.Published.LocalDateTime.ToString("d", System.Globalization.CultureInfo.CurrentCulture);
+    public string DownloadsText => Version.Downloads > 0 ? Formats.Count(Version.Downloads) : "";
+    public string? DownloadsTooltip => Version.Downloads > 0 ? Loc.Format("Browse_Downloads", Formats.Count(Version.Downloads)) : null;
 
     [ObservableProperty] public partial bool IsInstalled { get; set; }
 
@@ -50,7 +48,7 @@ public sealed partial class ProjectViewModel(ContentService content, ContentInst
     public ObservableCollection<InstanceChoice> Instances { get; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Icon), nameof(Subtitle), nameof(Stats))]
+    [NotifyPropertyChangedFor(nameof(Icon), nameof(AuthorText), nameof(PlatformText), nameof(DownloadsText), nameof(UpdatedText))]
     public partial RemoteProject? Project { get; set; }
 
     [ObservableProperty] public partial ContentKind Kind { get; set; }
@@ -67,9 +65,10 @@ public sealed partial class ProjectViewModel(ContentService content, ContentInst
         ? new BitmapImage(uri) { DecodePixelWidth = 128, DecodePixelType = DecodePixelType.Logical }
         : null;
 
-    public string Subtitle => Project is null ? "" : string.Join("  ·  ", new[] { Project.Author is { Length: > 0 } a ? Loc.Format("Browse_ByAuthor", a) : null, Project.Platform.ToString() }.Where(s => s is not null));
-
-    public string Stats => Project is null ? "" : string.Join("  ·  ", new[] { Loc.Format("Browse_Downloads", Formats.Count(Project.Downloads)), Project.Updated is null ? null : Loc.Format("Browse_Updated", Formats.Ago(Project.Updated)) }.Where(s => s is not null));
+    public string AuthorText => Project?.Author is { Length: > 0 } a ? Loc.Format("Browse_ByAuthor", a) : "";
+    public string PlatformText => Project?.Platform.ToString() ?? "";
+    public string DownloadsText => Project is null ? "" : Loc.Format("Browse_Downloads", Formats.Count(Project.Downloads));
+    public string UpdatedText => Project?.Updated is null ? "" : Loc.Format("Browse_Updated", Formats.Ago(Project.Updated));
 
     private IContentPlatform Platform => content.Get(Project!.Platform);
 

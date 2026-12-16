@@ -238,7 +238,7 @@ public sealed partial class ContentInstallService(ContentService content)
         var blocked = await Task.Run(() => ContentService.CommitAsync(manager, plan, review?.Enable.Select(e => e.File)));
         var status = skipped.Count(f => !f.IsDependency) is var n and > 0 ? Loc.Format("Content_InstalledSkipped", n) : Loc.Get("Content_Installed");
         if (withLoader && review?.Loader is { } change && await ApplyLoaderAsync(instance, change) is { } loaderNote)
-            status += " · " + loaderNote;
+            status = Loc.Format("Content_InstalledWithLoader", status, loaderNote);
         if (blocked.Count > 0)
             await ManualDownloadsAsync(manager, blocked);
         Finish(job, status);

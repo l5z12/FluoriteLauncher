@@ -40,7 +40,7 @@ public sealed partial class WorldViewModel(GameRunner runner, ShortcutService sh
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(
-        nameof(Name), nameof(Subtitle), nameof(HasError), nameof(ErrorText), nameof(IsHardcore), nameof(IsSnapshot),
+        nameof(Name), nameof(InstanceName), nameof(HeaderModeText), nameof(HeaderVersionText), nameof(HasError), nameof(ErrorText), nameof(IsHardcore), nameof(IsSnapshot),
         nameof(CheatsEnabled), nameof(HasSeed), nameof(SeedText), nameof(GameModeText), nameof(DifficultyText),
         nameof(CheatsText), nameof(VersionText), nameof(HasSpawn), nameof(SpawnText), nameof(HasGenerator),
         nameof(GeneratorText), nameof(FolderPath), nameof(FolderNote), nameof(LastPlayed), nameof(LastPlayedTip),
@@ -94,25 +94,11 @@ public sealed partial class WorldViewModel(GameRunner runner, ShortcutService sh
     public bool CanRestoreOldLevelDat => World is { HasOldLevelDat: true } && HasError && !IsDeleted && !IsGameRunning && !IsBusy;
     public bool ShowNoQuickPlay => !CanOpenWorlds && World is not null && !HasError && !IsDeleted;
 
-    public string Subtitle
-    {
-        get
-        {
-            var parts = new List<string>();
-            if (Instance is { Name.Length: > 0 } inst)
-                parts.Add(inst.Name);
-            if (World is { Error: null } w)
-            {
-                if (w.Hardcore)
-                    parts.Add(Loc.Get("Worlds_Hardcore"));
-                else if (w.GameMode is { } mode)
-                    parts.Add(Loc.Get("Worlds_Mode" + mode));
-                if (w.VersionName is { Length: > 0 } v)
-                    parts.Add(v);
-            }
-            return string.Join("  ·  ", parts);
-        }
-    }
+    public string HeaderModeText => World is { Error: null, Hardcore: false, GameMode: { } mode }
+        ? Loc.Get("Worlds_Mode" + mode)
+        : "";
+
+    public string HeaderVersionText => World is { Error: null, VersionName.Length: > 0 } w ? w.VersionName : "";
 
     public string LastPlayed => World?.LastPlayed is { } t ? Formats.Ago(t) : "—";
     public string? LastPlayedTip => World?.LastPlayed is { } t ? Formats.When(t) : null;

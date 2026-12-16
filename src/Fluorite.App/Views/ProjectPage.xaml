@@ -28,9 +28,25 @@
             </Border>
             <StackPanel Grid.Column="1" Spacing="4">
                 <TextBlock Text="{x:Bind ViewModel.Project.Title, Mode=OneWay}" Style="{StaticResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" TextWrapping="Wrap" />
-                <TextBlock Text="{x:Bind ViewModel.Subtitle, Mode=OneWay}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <TextBlock Text="{x:Bind ViewModel.AuthorText, Mode=OneWay}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center"
+                               Visibility="{x:Bind local:Bind.VisibleIfText(ViewModel.AuthorText), Mode=OneWay, FallbackValue=Collapsed}" />
+                    <Border CornerRadius="4" Padding="8,2" VerticalAlignment="Center" Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                            Visibility="{x:Bind local:Bind.VisibleIfText(ViewModel.PlatformText), Mode=OneWay, FallbackValue=Collapsed}">
+                        <TextBlock Text="{x:Bind ViewModel.PlatformText, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </Border>
+                </StackPanel>
                 <TextBlock Text="{x:Bind ViewModel.Project.Summary, Mode=OneWay}" TextWrapping="Wrap" />
-                <TextBlock Text="{x:Bind ViewModel.Stats, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                <StackPanel Orientation="Horizontal" Spacing="16" Margin="0,2,0,0">
+                    <StackPanel Orientation="Horizontal" Spacing="6" Visibility="{x:Bind local:Bind.VisibleIfText(ViewModel.DownloadsText), Mode=OneWay, FallbackValue=Collapsed}">
+                        <FontIcon Glyph="&#xE896;" FontSize="12" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                        <TextBlock Text="{x:Bind ViewModel.DownloadsText, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="6" Visibility="{x:Bind local:Bind.VisibleIfText(ViewModel.UpdatedText), Mode=OneWay, FallbackValue=Collapsed}">
+                        <FontIcon Glyph="&#xE823;" FontSize="12" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                        <TextBlock Text="{x:Bind ViewModel.UpdatedText, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                    </StackPanel>
+                </StackPanel>
                 <StackPanel Orientation="Horizontal" Spacing="4" Margin="-12,0,0,0">
                     <HyperlinkButton x:Uid="Project_Website" Click="Link_Click" Tag="web" Visibility="{x:Bind local:Bind.VisibleIfText(ViewModel.Project.WebUrl), Mode=OneWay, FallbackValue=Collapsed}" />
                     <HyperlinkButton x:Uid="Project_Source" Click="Link_Click" Tag="source" Visibility="{x:Bind local:Bind.VisibleIfText(ViewModel.Project.SourceUrl), Mode=OneWay, FallbackValue=Collapsed}" />
@@ -93,7 +109,36 @@
                                 <TextBlock TextTrimming="CharacterEllipsis">
                                     <Run Text="{x:Bind Number}" FontWeight="SemiBold" /><Run Text="  " /><Run Text="{x:Bind Name}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                 </TextBlock>
-                                <TextBlock Text="{x:Bind Details}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                <Grid ColumnSpacing="14" HorizontalAlignment="Left" Margin="0,3,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid ColumnSpacing="4" Visibility="{x:Bind local:Bind.VisibleIfText(GameVersionsText), FallbackValue=Collapsed}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <FontIcon Glyph="&#xE8EC;" FontSize="11" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                        <TextBlock Grid.Column="1" Text="{x:Bind GameVersionsText}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                    </Grid>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4"
+                                                Visibility="{x:Bind local:Bind.VisibleIfText(LoadersText), FallbackValue=Collapsed}">
+                                        <FontIcon Glyph="&#xE74C;" FontSize="11" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                        <TextBlock Text="{x:Bind LoadersText}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="NoWrap" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
+                                        <FontIcon Glyph="&#xE787;" FontSize="11" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                        <TextBlock Text="{x:Bind PublishedText}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" TextWrapping="NoWrap" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4" ToolTipService.ToolTip="{x:Bind DownloadsTooltip}"
+                                                Visibility="{x:Bind local:Bind.VisibleIfText(DownloadsText), FallbackValue=Collapsed}">
+                                        <FontIcon Glyph="&#xE896;" FontSize="11" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                        <TextBlock Text="{x:Bind DownloadsText}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" TextWrapping="NoWrap" />
+                                    </StackPanel>
+                                </Grid>
                             </StackPanel>
                             <Border Grid.Column="1" CornerRadius="4" Padding="8,2" VerticalAlignment="Center" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
                                 <TextBlock Text="{x:Bind Channel}" Style="{StaticResource CaptionTextBlockStyle}" />

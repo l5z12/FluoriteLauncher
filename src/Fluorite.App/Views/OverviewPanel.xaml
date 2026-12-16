@@ -153,9 +153,25 @@
                                     </Border>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
                                         <TextBlock Text="{x:Bind Name, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" local:TrimToolTip.IsEnabled="True" />
-                                        <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis">
-                                            <Run Text="{x:Bind Played, Mode=OneWay}" /><Run Text="{x:Bind local:WorldsPanel.Separated(Details), Mode=OneWay}" />
-                                        </TextBlock>
+                                        <StackPanel Orientation="Horizontal" Spacing="12">
+                                            <StackPanel Orientation="Horizontal" Spacing="4"
+                                                        Visibility="{x:Bind local:Bind.VisibleIfText(Played), Mode=OneWay, FallbackValue=Collapsed}">
+                                                <FontIcon Glyph="&#xE823;" FontSize="11" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                                <TextBlock Text="{x:Bind Played, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                            </StackPanel>
+                                            <StackPanel Orientation="Horizontal" Spacing="4"
+                                                        Visibility="{x:Bind local:Bind.VisibleIfText(ModeText), Mode=OneWay, FallbackValue=Collapsed}">
+                                                <FontIcon Glyph="&#xE7FC;" FontSize="11" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                                <TextBlock Text="{x:Bind ModeText, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                            </StackPanel>
+                                            <StackPanel Orientation="Horizontal" Spacing="4"
+                                                        Visibility="{x:Bind local:Bind.VisibleIfText(VersionText), Mode=OneWay, FallbackValue=Collapsed}">
+                                                <FontIcon Glyph="&#xE8EC;" FontSize="11" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                                <TextBlock Text="{x:Bind VersionText, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                            </StackPanel>
+                                            <TextBlock Text="{x:Bind ErrorText, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource SystemFillColorCriticalBrush}" TextTrimming="CharacterEllipsis"
+                                                       Visibility="{x:Bind local:Bind.Visible(HasError), Mode=OneWay, FallbackValue=Collapsed}" />
+                                        </StackPanel>
                                     </StackPanel>
                                     <Button Grid.Column="2" Tag="{x:Bind}" Click="PlayWorld_Click" Style="{StaticResource AccentButtonStyle}" VerticalAlignment="Center"
                                             IsTabStop="False"

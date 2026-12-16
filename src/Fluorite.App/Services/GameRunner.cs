@@ -49,10 +49,10 @@ public sealed partial class RunningGame : ProgressItem
     [NotifyPropertyChangedFor(nameof(Label), nameof(Title))]
     public partial string? PlayerName { get; set; }
 
-    /// <summary>"#2 · Alex" ("#2" until the account is known): in menus, toasts and its window's title.</summary>
+    /// <summary>"#2, Alex" ("#2" until the account is known): in menus, toasts and its window's title.</summary>
     public string Label => PlayerName is { } player ? Loc.Format("Session_Label", Number, player) : NumberText;
 
-    /// <summary>"Survival — #2 · Alex": its window's title.</summary>
+    /// <summary>"Survival — #2, Alex": its window's title.</summary>
     public string Title => Loc.Format("Session_Title", Name, Label);
 
     /// <summary>Who it plays as: a server (or LAN world) lets each account in once at a time.</summary>

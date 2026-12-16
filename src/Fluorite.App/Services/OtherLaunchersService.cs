@@ -142,7 +142,7 @@ public sealed class OtherLaunchersService(SettingsService settings, FluoriteLayo
             var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
             actions.Children.Add(copy);
             actions.Children.Add(add);
-            panel.Children.Add(Row(Loc.Get("Launcher_" + d.Launcher), $"{d.Path} · {Count(d)}", actions));
+            panel.Children.Add(Row(Loc.Get("Launcher_" + d.Launcher), d.Path, actions, badge: Count(d)));
         }
 
         panel.Children.Add(Dialogs.Header(Loc.Get("Launchers_CopyHeader")));
@@ -158,8 +158,8 @@ public sealed class OtherLaunchersService(SettingsService settings, FluoriteLayo
                 dialog.Hide();
             };
             var version = c.MinecraftVersion is null ? Loc.Get("Launchers_UnknownVersion")
-                : c.LoaderUid is null ? c.MinecraftVersion : $"{c.MinecraftVersion} · {ViewModels.InstanceItem.LoaderName(c.LoaderUid)} {c.LoaderVersion}";
-            panel.Children.Add(Row(c.Name, $"{Loc.Get("Launcher_" + c.Launcher)} · {version}", button));
+                : c.LoaderUid is null ? c.MinecraftVersion : $"{c.MinecraftVersion}, {ViewModels.InstanceItem.LoaderName(c.LoaderUid)} {c.LoaderVersion}";
+            panel.Children.Add(Row(c.Name, version, button, badge: Loc.Get("Launcher_" + c.Launcher)));
         }
 
         var other = new HyperlinkButton { Content = Loc.Get("Launchers_AddFolder"), Margin = new Thickness(0, 8, 0, 0) };
@@ -269,22 +269,44 @@ public sealed class OtherLaunchersService(SettingsService settings, FluoriteLayo
     private static string Count(DetectedLauncher d) =>
         d.Layout is LayoutKind.Official or LayoutKind.Isolated ? Loc.Format("Detected_Versions", d.InstanceCount) : Loc.Format("Detected_Instances", d.InstanceCount);
 
-    private static Grid Row(string title, string detail, FrameworkElement action)
+    private static Grid Row(string title, string detail, FrameworkElement action, string? badge = null)
     {
         var grid = new Grid { ColumnSpacing = 12, Padding = new Thickness(0, 4, 0, 4) };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.Children.Add(Lines(title, detail));
+        grid.Children.Add(Lines(title, detail, badge));
         Grid.SetColumn(action, 1);
         grid.Children.Add(action);
         return grid;
     }
 
-    /// <summary>A name over a secondary detail line.</summary>
-    private static StackPanel Lines(string title, string detail)
+    /// <summary>A name (with an optional secondary badge) over a secondary detail line.</summary>
+    private static StackPanel Lines(string title, string detail, string? badge = null)
     {
-        var text = new StackPanel();
-        text.Children.Add(new TextBlock { Text = title, Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"], TextTrimming = TextTrimming.CharacterEllipsis });
+        var text = new StackPanel { Spacing = 1 };
+        if (string.IsNullOrEmpty(badge))
+        {
+            text.Children.Add(new TextBlock { Text = title, Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"], TextTrimming = TextTrimming.CharacterEllipsis });
+        }
+        else
+        {
+            var header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            header.Children.Add(new TextBlock { Text = title, Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"], TextTrimming = TextTrimming.CharacterEllipsis });
+            header.Children.Add(new Border
+            {
+                CornerRadius = new CornerRadius(4),
+                Padding = new Thickness(6, 1, 6, 1),
+                VerticalAlignment = VerticalAlignment.Center,
+                Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["SubtleFillColorSecondaryBrush"],
+                Child = new TextBlock
+                {
+                    Text = badge,
+                    Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
+                    Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+                },
+            });
+            text.Children.Add(header);
+        }
         text.Children.Add(new TextBlock { Text = detail, Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"], TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap,
             Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"] });
         return text;

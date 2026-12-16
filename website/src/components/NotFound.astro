@@ -14,7 +14,7 @@ const { lang } = Astro.props;
 const s = strings[lang].notFound;
 ---
 
-<Base lang={lang} title={`${s.title} · Fluorite Launcher`} description={s.text} noindex>
+<Base lang={lang} title={`${s.title} — Fluorite Launcher`} description={s.text} noindex>
     {lang === 'en' && <script is:inline slot="head" src="/404-lang.js"></script>}
     <div class="not-found">
         <div>

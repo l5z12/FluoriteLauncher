@@ -28,16 +28,15 @@ internal static class LaunchAsMenu
         items.Clear();
         foreach (var account in accounts)
         {
+            var notes = Loc.Join([
+                AccountItem.KindOf(account),
+                playing?.Contains(account.Id) == true ? Loc.Get("LaunchAs_Playing") : null,
+                account.NeedsSignIn ? Loc.Get("LaunchAs_SignInAgain") : null,
+            ]);
             var item = new MenuFlyoutItem
             {
-                // "Steve  ·  Microsoft", then "in game" (a copy of the instance plays as it) and "sign in again".
-                Text = string.Join("  ·  ", new[]
-                {
-                    account.PlayerName,
-                    AccountItem.KindOf(account),
-                    playing?.Contains(account.Id) == true ? Loc.Get("LaunchAs_Playing") : null,
-                    account.NeedsSignIn ? Loc.Get("LaunchAs_SignInAgain") : null,
-                }.OfType<string>()),
+                // "Steve (Microsoft)", with ", in game" (a copy of the instance plays as it) and ", sign in again".
+                Text = Loc.Format("Session_Named", account.PlayerName, notes),
                 Icon = account.Id == preferred ? new FontIcon { Glyph = "" } : null,
             };
             var accountId = account.Id;

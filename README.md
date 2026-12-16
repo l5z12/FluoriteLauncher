@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4" alt="Windows 10 and 11">
 </p>
 
-<p align="center"><b>English</b> · <a href="README.zh-Hans.md">简体中文</a></p>
+<p align="center"><b>English</b> | <a href="README.zh-Hans.md">简体中文</a></p>
 
 > NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.
 

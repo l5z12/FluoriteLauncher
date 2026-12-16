@@ -16,7 +16,8 @@ namespace Fluorite.App.ViewModels;
 public sealed class NewsCard
 {
     public required string Title { get; init; }
-    public required string Subtitle { get; init; }
+    public string? Badge { get; init; }
+    public string DateText { get; init; } = "";
     public string? Text { get; init; }
 
     /// <summary>Null when the entry has no picture.</summary>
@@ -319,8 +320,8 @@ public sealed partial class HomeViewModel(
         var noteCards = notes.DistinctBy(n => n.Id).Take(8).Select(n => new NewsCard
         {
             Title = n.Title,
-            Subtitle = (n.Type == "snapshot" ? Loc.Get("News_Snapshot") : Loc.Get("News_Release"))
-                + (n.Date is { } date ? " · " + date.LocalDateTime.ToString("d", CultureInfo.CurrentCulture) : ""),
+            Badge = n.Type == "snapshot" ? Loc.Get("News_Snapshot") : Loc.Get("News_Release"),
+            DateText = n.Date is { } date ? date.LocalDateTime.ToString("d", CultureInfo.CurrentCulture) : "",
             Text = n.ShortText,
             Image = noteImage(MojangNewsClient.ImageUri(n.Image), 280),
             PatchNote = n,
@@ -330,7 +331,7 @@ public sealed partial class HomeViewModel(
         var newsCards = articles.DistinctBy(n => n.Id).Take(6).Select(n => new NewsCard
         {
             Title = n.Title,
-            Subtitle = n.Date ?? "",
+            DateText = n.Date ?? "",
             Text = n.Text,
             // The play-page picture when the news-page one is missing or has no address.
             Image = newsImage(MojangNewsClient.ImageUri(n.NewsPageImage) ?? MojangNewsClient.ImageUri(n.PlayPageImage), 400),

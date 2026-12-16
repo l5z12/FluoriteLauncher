@@ -18,31 +18,24 @@ public sealed partial class WorldItemViewModel(WorldInfo info) : ObservableObjec
     private bool _iconRequested;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Name), nameof(Details), nameof(Played), nameof(FolderNote), nameof(HasError), nameof(HasSeed))]
+    [NotifyPropertyChangedFor(nameof(Name), nameof(ErrorText), nameof(IsHardcore), nameof(ModeText), nameof(NonHardcoreModeText), nameof(CheatsText), nameof(VersionText), nameof(Played), nameof(FolderNote), nameof(HasError), nameof(HasSeed))]
     public partial WorldInfo Info { get; set; } = info;
 
     public string Name => Info.Name;
     public bool HasError => Info.Error is not null;
+    public string ErrorText => Info.Error is { } error ? Loc.Format("Worlds_Unreadable", error) : "";
+    public bool IsHardcore => Info.Error is null && Info.Hardcore;
 
-    /// <summary>Game mode · Hardcore · Cheats · version.</summary>
-    public string Details
-    {
-        get
-        {
-            if (Info.Error is { } error)
-                return Loc.Format("Worlds_Unreadable", error);
-            var parts = new List<string>();
-            if (Info.Hardcore)
-                parts.Add(Loc.Get("Worlds_Hardcore"));
-            else if (Info.GameMode is { } mode)
-                parts.Add(Loc.Get("Worlds_Mode" + mode));
-            if (Info.CheatsEnabled)
-                parts.Add(Loc.Get("Worlds_Cheats"));
-            if (Info.VersionName is { Length: > 0 } v)
-                parts.Add(v);
-            return string.Join("  ·  ", parts);
-        }
-    }
+    public string ModeText => Info.Error is not null ? ""
+        : Info.Hardcore ? Loc.Get("Worlds_Hardcore")
+        : Info.GameMode is { } mode ? Loc.Get("Worlds_Mode" + mode) : "";
+
+    public string NonHardcoreModeText => Info.Error is null && !Info.Hardcore && Info.GameMode is { } mode
+        ? Loc.Get("Worlds_Mode" + mode)
+        : "";
+
+    public string CheatsText => Info.Error is null && Info.CheatsEnabled ? Loc.Get("Worlds_Cheats") : "";
+    public string VersionText => Info.Error is null && Info.VersionName is { Length: > 0 } v ? v : "";
 
     public string Played => Info.LastPlayed is { } t ? Loc.Format("Worlds_LastPlayed", Formats.Ago(t)) : "";
 
@@ -98,7 +91,8 @@ public sealed class WorldBackupItem(WorldBackup backup)
 {
     public WorldBackup Backup { get; } = backup;
     public string Title => Backup.Created.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
-    public string Details => string.Join("  ·  ", new[] { Formats.Size(Backup.Size), Backup.IsAutomatic ? Loc.Get("Worlds_BackupAutomatic") : null }.OfType<string>());
+    public string SizeText => Formats.Size(Backup.Size);
+    public string AutomaticText => Backup.IsAutomatic ? Loc.Get("Worlds_BackupAutomatic") : "";
     public override string ToString() => Title;
 }
 

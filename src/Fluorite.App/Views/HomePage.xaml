@@ -201,7 +201,14 @@
                                 <Image Source="{x:Bind Image}" Height="140" Stretch="UniformToFill" />
                                 <StackPanel Padding="14,10,14,14" Spacing="4">
                                     <TextBlock Text="{x:Bind Title}" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" MaxLines="2" />
-                                    <TextBlock Text="{x:Bind Subtitle}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Border CornerRadius="4" Padding="6,1" VerticalAlignment="Center" Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                                                Visibility="{x:Bind local:Bind.VisibleIfText(Badge), FallbackValue=Collapsed}">
+                                            <TextBlock Text="{x:Bind Badge}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        </Border>
+                                        <TextBlock Text="{x:Bind DateText}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center"
+                                                   Visibility="{x:Bind local:Bind.VisibleIfText(DateText), FallbackValue=Collapsed}" />
+                                    </StackPanel>
                                     <TextBlock Text="{x:Bind Text}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" />
                                 </StackPanel>
                             </StackPanel>

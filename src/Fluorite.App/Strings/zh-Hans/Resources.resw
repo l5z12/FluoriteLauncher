@@ -131,7 +131,8 @@
   <data name="Instance_LaunchAnother" xml:space="preserve"><value>再启动一个窗口</value></data>
   <data name="Instance_StopSession" xml:space="preserve"><value>停止 {0}</value></data>
   <data name="Session_Title" xml:space="preserve"><value>{0} — {1}</value></data>
-  <data name="Session_Label" xml:space="preserve"><value>#{0} · {1}</value></data>
+  <data name="Common_ListSeparator" xml:space="preserve"><value>，</value></data>
+  <data name="Session_Label" xml:space="preserve"><value>#{0}，{1}</value></data>
   <data name="Activity_RemoveGame.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>从列表中移除</value></data>
   <data name="Activity_RemoveGame.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>从列表中移除</value></data>
   <data name="Instance_RunningBadgeButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>显示会话</value></data>
@@ -271,7 +272,7 @@
   <data name="Instance_LaunchAsButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>使用其他账户启动</value></data>
   <data name="Discord_Playing" xml:space="preserve"><value>正在游玩 {0}</value></data>
   <data name="Discord_Version" xml:space="preserve"><value>Minecraft {0}</value></data>
-  <data name="Discord_VersionLoader" xml:space="preserve"><value>Minecraft {0} · {1}</value></data>
+  <data name="Discord_VersionLoader" xml:space="preserve"><value>Minecraft {0}（{1}）</value></data>
   <data name="Settings_DiscordPresence.Header" xml:space="preserve"><value>在 Discord 中显示状态</value></data>
   <data name="Settings_DiscordPresence.Description" xml:space="preserve"><value>让 Discord 好友看到你正在游玩的实例与时长。</value></data>
   <data name="Skin_ModelClassic" xml:space="preserve"><value>经典</value></data>
@@ -288,7 +289,7 @@
   <data name="Skin_NameChanged" xml:space="preserve"><value>玩家名已更改为 {0}。</value></data>
   <data name="Skin_NameNextChange" xml:space="preserve"><value>你可以在 {0} 后再次更改玩家名。</value></data>
   <data name="Skin_Default.Text" xml:space="preserve"><value>默认皮肤</value></data>
-  <data name="Skin_DragHint.Text" xml:space="preserve"><value>拖动旋转 · 双击复位</value></data>
+  <data name="Skin_DragHint.Text" xml:space="preserve"><value>拖动旋转，双击复位</value></data>
   <data name="Skin_Walk.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>行走</value></data>
   <data name="Skin_Walk.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>行走</value></data>
   <data name="Skin_SkinHeader.Text" xml:space="preserve"><value>皮肤</value></data>
@@ -596,10 +597,10 @@
   <data name="StartMenu_RemoveAllConfirmMany" xml:space="preserve"><value>要将全部 {0} 个开始菜单快捷方式移至回收站吗？</value></data>
   <data name="StartMenu_RemoveAllAction" xml:space="preserve"><value>全部移除</value></data>
   <data name="StartMenu_MissingInstance" xml:space="preserve"><value>找不到实例</value></data>
-  <data name="StartMenu_MissingWorld" xml:space="preserve"><value>找不到世界“{0}” · {1}</value></data>
-  <data name="StartMenu_TargetInstance" xml:space="preserve"><value>{0} · {1}</value></data>
-  <data name="StartMenu_TargetWorld" xml:space="preserve"><value>世界：{0} · {1}</value></data>
-  <data name="StartMenu_TargetServer" xml:space="preserve"><value>服务器：{0} · {1}</value></data>
+  <data name="StartMenu_MissingWorld" xml:space="preserve"><value>在“{1}”中找不到世界“{0}”</value></data>
+  <data name="StartMenu_TargetInstance" xml:space="preserve"><value>{0}（{1}）</value></data>
+  <data name="StartMenu_TargetWorld" xml:space="preserve"><value>世界：{0}（{1}）</value></data>
+  <data name="StartMenu_TargetServer" xml:space="preserve"><value>服务器：{0}（{1}）</value></data>
   <!-- 实例 -->
   <data name="Instance_CrashBar.Title" xml:space="preserve"><value>游戏意外退出</value></data>
   <data name="Instance_Account.Header" xml:space="preserve"><value>账户</value></data>
@@ -843,7 +844,7 @@
   <data name="Content_EmptyResourcePacks" xml:space="preserve"><value>还没有资源包。可点击“下载”获取，或直接将 .zip 文件拖入此处。</value></data>
   <data name="Content_EmptyShaders" xml:space="preserve"><value>还没有光影包。使用光影需安装 Iris（Fabric / Quilt）、Oculus（Forge）或 OptiFine。</value></data>
   <data name="Content_EmptyDataPacks" xml:space="preserve"><value>此世界还没有数据包。可点击“下载”获取，或直接将 .zip 文件拖入此处。</value></data>
-  <data name="Content_Summary" xml:space="preserve"><value>共 {0} 项 · {1} 项已启用</value></data>
+  <data name="Content_Summary" xml:space="preserve"><value>共 {0} 项，已启用 {1} 项</value></data>
   <data name="Content_IssueSummary" xml:space="preserve"><value>发现 {0} 个错误和 {1} 个警告，详情见各模组下方。</value></data>
   <data name="Content_DismissAllIssues.Content" xml:space="preserve"><value>全部忽略</value></data>
   <data name="Content_DismissAllIssues.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>在此实例中忽略这些问题，启动前也不再提醒。若问题发生变化，仍会重新显示。</value></data>
@@ -922,7 +923,7 @@
   <data name="Settings_LoaderAvailability.Header" xml:space="preserve"><value>显示模组加载器的版本支持情况</value></data>
   <data name="Settings_LoaderAvailability.Description" xml:space="preserve"><value>选择加载器时，不支持当前 Minecraft 版本的加载器将置灰显示（需联网检查）。</value></data>
   <data name="Content_AlreadyInstalled" xml:space="preserve"><value>此版本已安装。</value></data>
-  <data name="Content_SummaryOne" xml:space="preserve"><value>共 1 项 · {1} 项已启用</value></data>
+  <data name="Content_SummaryOne" xml:space="preserve"><value>共 1 项，已启用 {1} 项</value></data>
   <data name="Launcher_FtbApp" xml:space="preserve"><value>FTB App</value></data>
   <data name="Library_Import.Text" xml:space="preserve"><value>导入</value></data>
   <data name="Library_ImportButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>导入整合包或实例</value></data>
@@ -1004,7 +1005,7 @@
   <data name="Export_SummaryBox.Header" xml:space="preserve"><value>简介</value></data>
   <data name="Export_SummaryBox.PlaceholderText" xml:space="preserve"><value>可选：一句话介绍这个整合包</value></data>
   <data name="Export_FieldUnused" xml:space="preserve"><value>{0} 格式不支持此项。</value></data>
-  <data name="Export_LastExport" xml:space="preserve"><value>上次导出：{0} · {1} {2}</value></data>
+  <data name="Export_LastExport" xml:space="preserve"><value>上次导出：{0}（{1}）</value></data>
   <data name="Export_Running" xml:space="preserve"><value>游戏正在运行，当前存档与设置可能尚未完全保存。建议先退出游戏再导出，以确保文件完整。</value></data>
   <data name="Export_LoaderUnsupported" xml:space="preserve"><value>{0} 整合包不支持包含 {1}，导入后将仅为原版 Minecraft {2}。</value></data>
   <data name="Export_LoaderPrismCan" xml:space="preserve"><value>Prism 格式支持此加载器。</value></data>
@@ -1013,7 +1014,7 @@
   <data name="Export_SelectAllLink.Content" xml:space="preserve"><value>全选</value></data>
   <data name="Export_SelectNoneLink.Content" xml:space="preserve"><value>全不选</value></data>
   <data name="Export_DefaultsLink.Content" xml:space="preserve"><value>恢复默认</value></data>
-  <data name="Export_ChosenSize" xml:space="preserve"><value>已选 {0}/{1} · {2}</value></data>
+  <data name="Export_ChosenSize" xml:space="preserve"><value>已选 {0}/{1}（{2}）</value></data>
   <data name="Export_SizeHint" xml:space="preserve"><value>此为磁盘占用大小。以链接引用的 Modrinth / CurseForge 模组不会计入整合包体积。</value></data>
   <data name="Export_Expand" xml:space="preserve"><value>展开 {0}</value></data>
   <data name="Export_Collapse" xml:space="preserve"><value>折叠 {0}</value></data>
@@ -1184,6 +1185,9 @@
   <data name="World_CopySeedButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>复制种子</value></data>
   <data name="World_CopySeedButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>复制种子</value></data>
   <data name="World_GameMode.Text" xml:space="preserve"><value>游戏模式</value></data>
+  <data name="World_HeaderInstance.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>实例</value></data>
+  <data name="World_HeaderGameMode.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>游戏模式</value></data>
+  <data name="World_HeaderVersion.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Minecraft 版本</value></data>
   <data name="World_Difficulty.Text" xml:space="preserve"><value>难度</value></data>
   <data name="World_CheatsLabel.Text" xml:space="preserve"><value>作弊</value></data>
   <data name="World_Version.Text" xml:space="preserve"><value>Minecraft 版本</value></data>
@@ -1278,8 +1282,8 @@
   <data name="Screenshots_Empty.Text" xml:space="preserve"><value>还没有截图。</value></data>
   <data name="Screenshots_Previous" xml:space="preserve"><value>上一张</value></data>
   <data name="Screenshots_Next" xml:space="preserve"><value>下一张</value></data>
-  <data name="Screenshots_SummaryOne" xml:space="preserve"><value>1 张截图 · {1}</value></data>
-  <data name="Screenshots_Summary" xml:space="preserve"><value>{0} 张截图 · {1}</value></data>
+  <data name="Screenshots_SummaryOne" xml:space="preserve"><value>1 张截图（{1}）</value></data>
+  <data name="Screenshots_Summary" xml:space="preserve"><value>{0} 张截图（{1}）</value></data>
   <data name="Screenshots_CopiedOne" xml:space="preserve"><value>已复制截图。</value></data>
   <data name="Screenshots_Copied" xml:space="preserve"><value>已复制 {0} 张截图。</value></data>
   <data name="Screenshots_ShareTitle" xml:space="preserve"><value>{0} 张截图</value></data>
@@ -1407,7 +1411,9 @@
   <data name="Palette_Search.PlaceholderText" xml:space="preserve"><value>搜索实例、页面、设置和操作</value></data>
   <data name="Palette_Search.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>命令面板</value></data>
   <data name="Palette_Results.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>结果</value></data>
-  <data name="Palette_Hint.Text" xml:space="preserve"><value>↑ ↓ 选择 · Enter 运行 · Esc 关闭</value></data>
+  <data name="Palette_HintMove.Text" xml:space="preserve"><value>选择</value></data>
+  <data name="Palette_HintRun.Text" xml:space="preserve"><value>运行</value></data>
+  <data name="Palette_HintClose.Text" xml:space="preserve"><value>关闭</value></data>
   <data name="Palette_TitleText.Text" xml:space="preserve"><value>搜索</value></data>
   <data name="Palette_TitleButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>搜索 (Ctrl+K)</value></data>
   <data name="Palette_TitleButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>搜索实例、页面、设置和操作 (Ctrl+K)</value></data>
@@ -1637,7 +1643,8 @@
   <data name="Settings_ConfirmDeleteName.Content" xml:space="preserve"><value>输入实例名称</value></data>
   <data name="Settings_ConfirmDeleteSentence.Content" xml:space="preserve"><value>输入确认语句</value></data>
   <data name="Content_Checking" xml:space="preserve"><value>正在检查新版本与其他模组的兼容性…</value></data>
-  <data name="Content_InstalledSkipped" xml:space="preserve"><value>已安装 · 已跳过 {0} 项不兼容内容</value></data>
+  <data name="Content_InstalledSkipped" xml:space="preserve"><value>已安装，已跳过 {0} 项不兼容内容</value></data>
+  <data name="Content_InstalledWithLoader" xml:space="preserve"><value>{0}，{1}</value></data>
   <data name="Content_LoaderChanged" xml:space="preserve"><value>{0} 已更新到 {1}</value></data>
   <data name="Content_UpdatedSkipped" xml:space="preserve"><value>已更新 {0} 项，已跳过 {1} 项不兼容此实例的更新。</value></data>
   <data name="Review_Update" xml:space="preserve"><value>更新</value></data>
@@ -1710,6 +1717,7 @@
   <data name="ModFix_DoneOne" xml:space="preserve"><value>已修复 1 个问题。</value></data>
   <data name="ModFix_DoneMany" xml:space="preserve"><value>已修复 {0} 个问题。</value></data>
   <data name="ModFix_DoneLeft" xml:space="preserve"><value>剩余问题：{0} 个。</value></data>
+  <data name="ModFix_DoneWithLoader" xml:space="preserve"><value>{0}{1}。</value></data>
   <data name="ModFix_PlayAgain" xml:space="preserve"><value>请重新启动游戏以验证结果。</value></data>
   <data name="ModFix_NotTurnedOff" xml:space="preserve"><value>{0} 仍处于启用状态：{1}</value></data>
   <data name="ModFix_LoaderNotSaved" xml:space="preserve"><value>{0} 未能更改，请检查实例的“版本”标签页。</value></data>
