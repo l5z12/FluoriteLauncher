@@ -63,7 +63,7 @@ internal static class LaunchAsMenu
         if (flyout is not MenuFlyout menu || menu.Items.FirstOrDefault(e => e.Tag is InstanceItem) is not { Tag: InstanceItem item })
             return;
         var active = App.Get<GameRunner>().Active(item.Instance);
-        item.IsRunning = active.Count > 0; // The card may not have heard its game end (or another start it).
+        item.IsRunning = active.Count > 0;
         MenuFlyoutSubItem? launchAs = null;
         foreach (var entry in menu.Items)
         {
