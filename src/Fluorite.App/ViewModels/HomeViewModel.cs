@@ -42,7 +42,7 @@ public sealed partial class HomeViewModel(
 {
     private bool _sessionsHooked;
 
-    private void OnSessionsRestored(object? sender, EventArgs e)
+    private void OnActiveChanged(object? sender, EventArgs e)
     {
         foreach (var item in Recent)
             item.IsRunning = runner.Find(item.Instance) is not null;
@@ -231,7 +231,7 @@ public sealed partial class HomeViewModel(
                 Recent.Add(item);
             if (!_sessionsHooked)
             {
-                runner.SessionsRestored += OnSessionsRestored;
+                runner.ActiveChanged += OnActiveChanged;
                 _sessionsHooked = true;
             }
             HasRecent = Recent.Count > 0;
@@ -431,13 +431,13 @@ public sealed partial class HomeViewModel(
     public void PlayAs(InstanceItem item, string? accountId)
     {
         runner.Launch(item.Instance, accountId: accountId);
-        item.IsRunning = true;
+        item.IsRunning = runner.Find(item.Instance) is not null;
     }
 
     /// <summary>Another copy alongside the running one, as <paramref name="accountId"/> or the usual account.</summary>
     public void LaunchAnother(InstanceItem item, string? accountId)
     {
         runner.LaunchAnother(item.Instance, accountId);
-        item.IsRunning = true;
+        item.IsRunning = runner.Find(item.Instance) is not null;
     }
 }

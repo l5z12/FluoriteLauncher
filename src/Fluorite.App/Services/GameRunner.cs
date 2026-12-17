@@ -247,6 +247,9 @@ public sealed class GameRunner(
     /// <summary>Raised on the UI thread after persisted sessions are restored at startup.</summary>
     public event EventHandler? SessionsRestored;
 
+    /// <summary>Raised on the UI thread when any session starts, is restored, or becomes active/inactive.</summary>
+    public event EventHandler? ActiveChanged;
+
     /// <summary>Raised on the UI thread whenever any game's status/progress changes.</summary>
     public event EventHandler? ActivityChanged;
 
@@ -258,18 +261,18 @@ public sealed class GameRunner(
 
     /// <summary>A launch in progress or a running game of the instance (the first, when copies run side by side).</summary>
     public RunningGame? Find(GameInstance instance) =>
-        Games.FirstOrDefault(g => g.Instance.Directory == instance.Directory && g.IsActive);
+        Games.FirstOrDefault(g => SameInstance(g.Instance, instance) && g.IsActive);
 
     public RunningGame? Latest(GameInstance instance) =>
-        Games.LastOrDefault(g => g.Instance.Directory == instance.Directory);
+        Games.LastOrDefault(g => SameInstance(g.Instance, instance));
 
     /// <summary>Every launch in progress and running game of the instance, in the order they were started.</summary>
     public IReadOnlyList<RunningGame> Active(GameInstance instance) =>
-        Games.Where(g => g.Instance.Directory == instance.Directory && g.IsActive).ToList();
+        Games.Where(g => SameInstance(g.Instance, instance) && g.IsActive).ToList();
 
     /// <summary>Every session of the instance still listed (in Activity), in the order they were started.</summary>
     public IReadOnlyList<RunningGame> SessionsOf(GameInstance instance) =>
-        Games.Where(g => g.Instance.Directory == instance.Directory).ToList();
+        Games.Where(g => SameInstance(g.Instance, instance)).ToList();
 
     /// <summary>
     /// Plays the instance, or, when it's already launching or running, brings up that game: Play, shortcuts, the tray
@@ -285,13 +288,21 @@ public sealed class GameRunner(
     /// </summary>
     public RunningGame LaunchAnother(GameInstance instance, string? accountId = null) => Start(instance, null, accountId);
 
+    private void Track(RunningGame game) => game.PropertyChanged += (_, e) =>
+    {
+        ActivityChanged?.Invoke(this, EventArgs.Empty);
+        if (e.PropertyName is nameof(RunningGame.IsActive) or null or "")
+            ActiveChanged?.Invoke(this, EventArgs.Empty);
+    };
+
     private RunningGame Start(GameInstance instance, QuickPlay? quickPlay, string? accountId)
     {
         var number = NextNumber(instance);
         var game = new RunningGame(instance, number) { Status = Loc.Get("Launch_Preparing") };
-        game.PropertyChanged += (_, _) => ActivityChanged?.Invoke(this, EventArgs.Empty);
+        Track(game);
         Games.Add(game);
         ActivityChanged?.Invoke(this, EventArgs.Empty);
+        ActiveChanged?.Invoke(this, EventArgs.Empty);
         try
         {
             Launching?.Invoke(this, game);
@@ -460,7 +471,7 @@ public sealed class GameRunner(
                             foreach (var e in localEntries)
                                 game.Log.Add(e);
                         }
-                        game.PropertyChanged += (_, _) => ActivityChanged?.Invoke(this, EventArgs.Empty);
+                        Track(game);
                         Games.Add(game);
                         Count(game, record.StartedAt ?? DateTimeOffset.UtcNow);
                         anyRestored = true;
@@ -479,7 +490,7 @@ public sealed class GameRunner(
                     AddAccountSecrets(game, accountList);
                     var sessionId = record.Id;
                     game.SetLazyLog(() => sessions.ReadEntries(sessionId), sessions.HasEntries(sessionId));
-                    game.PropertyChanged += (_, _) => ActivityChanged?.Invoke(this, EventArgs.Empty);
+                    Track(game);
                     Games.Add(game);
                     anyRestored = true;
                 }
@@ -493,7 +504,7 @@ public sealed class GameRunner(
                     var finalized = await FinalizeEndedWhileClosedAsync(instance, record, startedAt, endedAt, accountList, s.RememberFinishedSessions);
                     if (finalized is not null)
                     {
-                        finalized.PropertyChanged += (_, _) => ActivityChanged?.Invoke(this, EventArgs.Empty);
+                        Track(finalized);
                         Games.Add(finalized);
                         anyRestored = true;
                     }
@@ -503,6 +514,7 @@ public sealed class GameRunner(
             if (anyRestored)
             {
                 ActivityChanged?.Invoke(this, EventArgs.Empty);
+                ActiveChanged?.Invoke(this, EventArgs.Empty);
                 SessionsRestored?.Invoke(this, EventArgs.Empty);
             }
         }
@@ -604,7 +616,7 @@ public sealed class GameRunner(
 
     private int NextNumber(GameInstance instance)
     {
-        var taken = SessionsOf(instance).Concat(_shown.Keys.Where(g => g.Instance.Directory == instance.Directory))
+        var taken = SessionsOf(instance).Concat(_shown.Keys.Where(g => SameInstance(g.Instance, instance)))
             .Select(g => g.Number).ToHashSet();
         var number = 1;
         while (taken.Contains(number))
@@ -894,8 +906,9 @@ public sealed class GameRunner(
             var sessionStart = DateTimeOffset.UtcNow;
             game.StartedAt = sessionStart;
             game.ClearDownload();
-            game.IsPreparing = false;
+            // Set IsRunning before clearing IsPreparing so IsActive never momentarily drops to false during the transition.
             game.IsRunning = true;
+            game.IsPreparing = false;
             game.Status = Loc.Get("Launch_Running");
             started.Start();
             Count(game, sessionStart);
@@ -990,6 +1003,10 @@ public sealed class GameRunner(
             return path;
         }
     }
+
+    private static bool SameInstance(GameInstance a, GameInstance b) =>
+        string.Equals(a.Directory, b.Directory, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(FolderKey(a.Directory), FolderKey(b.Directory), StringComparison.OrdinalIgnoreCase);
 
     private static bool SameFolder(RunningGame a, RunningGame b) =>
         string.Equals(FolderKey(a.Instance.GameDirectory), FolderKey(b.Instance.GameDirectory), StringComparison.OrdinalIgnoreCase);

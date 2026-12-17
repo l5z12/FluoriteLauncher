@@ -28,7 +28,7 @@ public sealed partial class LibraryViewModel(
             item.UpdateCount = badges.CountFor(instanceId);
     }
 
-    private void OnSessionsRestored(object? sender, EventArgs e)
+    private void OnActiveChanged(object? sender, EventArgs e)
     {
         foreach (var item in _all)
             item.IsRunning = runner.Find(item.Instance) is not null;
@@ -342,7 +342,7 @@ public sealed partial class LibraryViewModel(
             if (!_badgesHooked)
             {
                 badges.Changed += OnBadgeChanged;
-                runner.SessionsRestored += OnSessionsRestored;
+                runner.ActiveChanged += OnActiveChanged;
                 _badgesHooked = true;
             }
             badges.CheckInBackground(list);
@@ -778,14 +778,14 @@ public sealed partial class LibraryViewModel(
     public void PlayAs(InstanceItem item, string? accountId)
     {
         runner.Launch(item.Instance, accountId: accountId);
-        item.IsRunning = true;
+        item.IsRunning = runner.Find(item.Instance) is not null;
     }
 
     /// <summary>Another copy alongside the running one, as <paramref name="accountId"/> or the usual account.</summary>
     public void LaunchAnother(InstanceItem item, string? accountId)
     {
         runner.LaunchAnother(item.Instance, accountId);
-        item.IsRunning = true;
+        item.IsRunning = runner.Find(item.Instance) is not null;
     }
 
     [RelayCommand]
