@@ -37,10 +37,12 @@ The icons named `fabricmc`, `quiltmc`, `neoforged`, `forge`, `liteloader`, `modr
 `prismlauncher` show the logos of those projects, which remain their owners' trademarks. Fluorite shows them only for
 instances that already use them.
 
-## Fluent UI System Icons (website)
+## Fluent UI System Icons
 
 The website (`website/`) shows icons from Microsoft's Fluent UI System Icons
 (https://github.com/microsoft/fluentui-system-icons), built into its pages by the `fluentui-astro-icons` package.
+The `.flconfig` file icon (`tools/assets/ic_fluent_settings_48_color.svg`, rendered by `tools/generate-assets.py`)
+also incorporates `ic_fluent_settings_48_color.svg` from Fluent UI System Icons.
 
     MIT License
 

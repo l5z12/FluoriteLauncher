@@ -44,8 +44,11 @@ public static class ShellIntegration
         }
         using var progKey = Registry.CurrentUser.CreateSubKey($@"Software\Classes\{ConfigTemplateProgId}");
         progKey.SetValue("", "Fluorite Config Template");
+        var templateIco = Path.GetDirectoryName(exePath) is { Length: > 0 } dir
+            ? Path.Combine(dir, "Assets", "ConfigTemplateIcon.ico")
+            : null;
         using (var icon = progKey.CreateSubKey("DefaultIcon"))
-            icon.SetValue("", $"\"{exePath}\",0");
+            icon.SetValue("", templateIco is not null && File.Exists(templateIco) ? $"\"{templateIco}\",0" : $"\"{exePath}\",0");
         using var command = progKey.CreateSubKey(@"shell\open\command");
         command.SetValue("", $"\"{exePath}\" \"%1\"");
     }

@@ -60,6 +60,7 @@
         <uap:Extension Category="windows.fileTypeAssociation">
           <uap:FileTypeAssociation Name="flconfig">
             <uap:DisplayName>Fluorite config template</uap:DisplayName>
+            <uap:Logo>Assets\ConfigTemplateIcon.png</uap:Logo>
             <uap:SupportedFileTypes>
               <uap:FileType>.flconfig</uap:FileType>
             </uap:SupportedFileTypes>
