@@ -224,10 +224,10 @@ public sealed class LauncherSettings
     /// <summary>Minecraft's own default window size.</summary>
     public const int DefaultWindowWidth = 854, DefaultWindowHeight = 480;
 
-    [ConfigOption("Settings_ResolutionWidth/Header")]
+    [ConfigOption("ConfigTemplate_LabelWindowWidth")]
     public int WindowWidth { get; set; } = DefaultWindowWidth;
 
-    [ConfigOption("Settings_ResolutionHeight/Header")]
+    [ConfigOption("ConfigTemplate_LabelWindowHeight")]
     public int WindowHeight { get; set; } = DefaultWindowHeight;
 
     public bool Fullscreen { get; set; }
@@ -386,6 +386,7 @@ public sealed class LauncherSettings
     public ShortcutIconKind ShortcutIcon { get; set; } = ShortcutIconKind.ItemIcon;
 
     /// <summary>Image or <c>.ico</c> file used when <see cref="ShortcutIcon"/> is <see cref="ShortcutIconKind.CustomIcon"/>.</summary>
+    [ConfigOption(ConfigOptionTraits.Sensitive, "Settings_ShortcutIconFile/Header")]
     public string? ShortcutIconPath { get; set; }
 
     /// <summary>Built-in icon key used when <see cref="ShortcutIcon"/> is <see cref="ShortcutIconKind.CustomIcon"/> and no file is chosen.</summary>
@@ -439,7 +440,7 @@ public sealed class LauncherSettings
     public string BrowsePlatform { get; set; } = "Modrinth";
 
     /// <summary>Extra layout roots (official .minecraft, HMCL/PCL, Prism/MultiMC) browsed in place.</summary>
-    [ConfigOption(ConfigOptionTraits.Sensitive, "Settings_OtherLaunchers/Header")]
+    [ConfigOption(ConfigOptionTraits.Sensitive | ConfigOptionTraits.MayContainSecrets, "Settings_OtherLaunchers/Header")]
     public List<ExternalRoot> ExternalRoots { get; set; } = [];
 
     /// <summary>BCP-47 tag (e.g. <c>zh-Hans</c>) or null to follow Windows.</summary>
@@ -468,10 +469,10 @@ public sealed class LauncherSettings
 
     public const int MinLauncherWidth = 640, MinLauncherHeight = 480;
 
-    [ConfigOption("Settings_LauncherWidth/Header")]
+    [ConfigOption("ConfigTemplate_LabelLauncherWidth")]
     public int LauncherWidth { get; set; } = DefaultLauncherWidth;
 
-    [ConfigOption("Settings_LauncherHeight/Header")]
+    [ConfigOption("ConfigTemplate_LabelLauncherHeight")]
     public int LauncherHeight { get; set; } = DefaultLauncherHeight;
 
     /// <summary>Hidden developer-facing options unlocked from Settings › About or <c>--dev</c>.</summary>

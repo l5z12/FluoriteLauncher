@@ -68,7 +68,7 @@ public sealed class DeveloperSettings
     public ArgFileMode ArgFileMode { get; set; } = ArgFileMode.Default;
 
     /// <summary>Keep generated Java @argfile files on disk after the game exits for inspection (contains session token).</summary>
-    [ConfigOption(ConfigOptionTraits.Sensitive, "Dev_KeepArgFile/Header")]
+    [ConfigOption(ConfigOptionTraits.SensitiveWhenEnabled, "Dev_KeepArgFile/Header")]
     public bool KeepArgFile { get; set; }
 
     /// <summary>Print the redacted launch command, Java runtime and working directory into each game session's log.</summary>
@@ -124,7 +124,7 @@ public sealed class DeveloperSettings
     public bool ShowInternalIds { get; set; }
 
     /// <summary>Reveal advanced per-instance launch settings (min memory, game args, env vars, wrapper, dry run).</summary>
-    [ConfigOption("Dev_ShowAdvancedInstance/Header")]
+    [ConfigOption("Dev_AdvancedInstanceSettings/Header")]
     public bool ShowAdvancedInstanceSettings { get; set; } = true;
 
     // ── Advanced configuration (Client IDs, API keys, endpoints, HTTP) ───

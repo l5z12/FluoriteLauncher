@@ -53,7 +53,7 @@ public sealed partial class DeveloperOptionsViewModel : ObservableObject
         SyncFromSettings();
     }
 
-    public void SyncFromSettings()
+    public void SyncFromSettings(bool markRestartRequired = false)
     {
         _loading = true;
         try
@@ -95,6 +95,8 @@ public sealed partial class DeveloperOptionsViewModel : ObservableObject
         {
             _loading = false;
         }
+        if (markRestartRequired)
+            RestartRequired = true;
         RefreshMemory();
         RefreshIntegrations();
     }

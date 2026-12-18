@@ -56,19 +56,19 @@ public sealed class InstanceSettings
     [ConfigOption(ConfigOptionTraits.Sensitive | ConfigOptionTraits.MayContainSecrets, "Instance_EnvironmentVars/Header")]
     public Dictionary<string, string>? Environment { get; set; }
 
-    [ConfigOption("Settings_ResolutionWidth/Header")]
+    [ConfigOption("ConfigTemplate_LabelWindowWidth")]
     public int? WindowWidth { get; set; }
 
-    [ConfigOption("Settings_ResolutionHeight/Header")]
+    [ConfigOption("ConfigTemplate_LabelWindowHeight")]
     public int? WindowHeight { get; set; }
 
     [ConfigOption("Instance_Fullscreen/Header")]
     public bool? Fullscreen { get; set; }
 
-    [ConfigOption(ConfigOptionTraits.Sensitive)]
+    [ConfigOption(ConfigOptionTraits.Sensitive, "ConfigTemplate_LabelPreLaunchCommand")]
     public string? PreLaunchCommand { get; set; }
 
-    [ConfigOption(ConfigOptionTraits.Sensitive)]
+    [ConfigOption(ConfigOptionTraits.Sensitive, "ConfigTemplate_LabelPostExitCommand")]
     public string? PostExitCommand { get; set; }
 
     [ConfigOption(ConfigOptionTraits.Sensitive, "Instance_WrapperCommand/Header")]

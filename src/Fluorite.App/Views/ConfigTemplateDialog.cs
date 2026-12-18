@@ -25,6 +25,24 @@ public sealed record ConfigTemplateExportChoice(
 public static class ConfigTemplateDialog
 {
     private static readonly FontFamily s_mono = new("Cascadia Mono, Consolas");
+    private const int MaxDisplayedWarnings = 10;
+    private const int MaxRenderedDiffEntries = 200;
+    private const int MaxRenderedDiffLines = 1200;
+
+    private static (double Width, double Height, double LeftWidth) ComputeDialogDimensions()
+    {
+        var width = 860d;
+        var height = 460d;
+        if (Dialogs.Owner?.Content is FrameworkElement host)
+        {
+            if (host.ActualWidth > 0)
+                width = Math.Clamp(host.ActualWidth - 120d, 560d, 860d);
+            if (host.ActualHeight > 0)
+                height = Math.Clamp(host.ActualHeight - 200d, 320d, 460d);
+        }
+        var leftWidth = Math.Clamp(Math.Round(width * 0.37), 220d, 320d);
+        return (width, height, leftWidth);
+    }
 
     public static async Task<ConfigTemplateConfirmResult?> ShowConfirmAsync(
         ConfigTemplateDocument template,
@@ -34,13 +52,14 @@ public static class ConfigTemplateDialog
         IReadOnlyList<GameInstance> availableInstances,
         GameInstance? preferredInstance)
     {
+        var (dialogWidth, dialogHeight, leftColWidth) = ComputeDialogDimensions();
         var layout = new Grid
         {
-            Width = 860,
-            Height = 460,
+            Width = dialogWidth,
+            Height = dialogHeight,
             ColumnSpacing = 20,
         };
-        layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(320) });
+        layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(leftColWidth) });
         layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
         // ── Left column: metadata, warnings & target instances ───────────
@@ -325,7 +344,7 @@ public static class ConfigTemplateDialog
             close: Loc.Get("Common_CancelLabel"));
         // Safety-first: default focus on Cancel so accidental Enter never applies an external config.
         dialog.DefaultButton = ContentDialogButton.Close;
-        dialog.Resources["ContentDialogMaxWidth"] = 960d;
+        dialog.Resources["ContentDialogMaxWidth"] = dialogWidth + 100d;
         Dialogs.FocusCloseOnOpen(dialog);
 
         ConfigTemplatePlan? currentPlan = null;
@@ -371,7 +390,13 @@ public static class ConfigTemplateDialog
             warningsBar.IsOpen = hasWarnings;
             warningsBar.Visibility = hasWarnings ? Visibility.Visible : Visibility.Collapsed;
             if (hasWarnings)
-                warningsBar.Message = Loc.Format("ConfigTemplate_UnknownKeysMessage", string.Join(", ", currentPlan.Warnings));
+            {
+                var shown = currentPlan.Warnings.Count <= MaxDisplayedWarnings
+                    ? string.Join(", ", currentPlan.Warnings)
+                    : string.Join(", ", currentPlan.Warnings.Take(MaxDisplayedWarnings))
+                      + " " + Loc.Format("ConfigTemplate_MoreItems", currentPlan.Warnings.Count - MaxDisplayedWarnings);
+                warningsBar.Message = Loc.Format("ConfigTemplate_UnknownKeysMessage", shown);
+            }
 
             restartBar.IsOpen = currentPlan.RequiresRestart;
             restartBar.Visibility = currentPlan.RequiresRestart ? Visibility.Visible : Visibility.Collapsed;
@@ -397,21 +422,33 @@ public static class ConfigTemplateDialog
                 dialog.IsPrimaryButtonEnabled = true;
             }
 
-            // Render field-by-field diff
+            // Render field-by-field diff (capped to keep huge templates responsive).
             fieldsPanel.Children.Clear();
+            var renderedEntries = 0;
             if (currentPlan.LauncherPlan is { HasChanges: true } lp)
             {
                 var regular = lp.Changes.Where(c => c.Section != "developer").ToList();
                 var dev = lp.Changes.Where(c => c.Section == "developer").ToList();
-                if (regular.Count > 0)
-                    AddDiffGroup(fieldsPanel, Loc.Get("ConfigTemplate_SectionLauncher"), regular, isInstance: false);
-                if (dev.Count > 0)
-                    AddDiffGroup(fieldsPanel, Loc.Get("ConfigTemplate_SectionDeveloper"), dev, isInstance: false);
+                if (regular.Count > 0 && renderedEntries < MaxRenderedDiffEntries)
+                    renderedEntries += AddDiffGroup(fieldsPanel, Loc.Get("ConfigTemplate_SectionLauncher"), regular, isInstance: false, MaxRenderedDiffEntries - renderedEntries);
+                if (dev.Count > 0 && renderedEntries < MaxRenderedDiffEntries)
+                    renderedEntries += AddDiffGroup(fieldsPanel, Loc.Get("ConfigTemplate_SectionDeveloper"), dev, isInstance: false, MaxRenderedDiffEntries - renderedEntries);
             }
             foreach (var ip in currentPlan.InstancePlans)
             {
-                if (ip.HasChanges)
-                    AddDiffGroup(fieldsPanel, Loc.Format("ConfigTemplate_SectionInstance", ip.TargetName), ip.Changes, isInstance: true);
+                if (ip.HasChanges && renderedEntries < MaxRenderedDiffEntries)
+                    renderedEntries += AddDiffGroup(fieldsPanel, Loc.Format("ConfigTemplate_SectionInstance", ip.TargetName), ip.Changes, isInstance: true, MaxRenderedDiffEntries - renderedEntries);
+            }
+            if (total > renderedEntries)
+            {
+                fieldsPanel.Children.Add(new TextBlock
+                {
+                    Text = Loc.Format("ConfigTemplate_DiffEntriesTruncated", renderedEntries, total),
+                    Foreground = Brush("TextFillColorSecondaryBrush"),
+                    Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
+                    Margin = new Thickness(2, 4, 2, 4),
+                    TextWrapping = TextWrapping.Wrap,
+                });
             }
 
             // Render unified JSON diff
@@ -461,13 +498,14 @@ public static class ConfigTemplateDialog
         IReadOnlyList<GameInstance> instances,
         GameInstance? preferredInstance)
     {
+        var (dialogWidth, dialogHeight, leftColWidth) = ComputeDialogDimensions();
         var layout = new Grid
         {
-            Width = 860,
-            Height = 460,
+            Width = dialogWidth,
+            Height = dialogHeight,
             ColumnSpacing = 20,
         };
-        layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(320) });
+        layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(leftColWidth) });
         layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
         // ── Left column: metadata & export options ───────────────────────
@@ -525,6 +563,7 @@ public static class ConfigTemplateDialog
             Margin = new Thickness(24, 0, 0, 0),
             IsEnabled = false,
         };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(instancePicker, Loc.Get("ConfigTemplate_ExportIncludeInstance"));
         foreach (var inst in instances)
             instancePicker.Items.Add(inst.Name);
         if (preferredInstance is not null)
@@ -661,7 +700,7 @@ public static class ConfigTemplateDialog
             layout,
             primary: Loc.Get("ConfigTemplate_ExportConfirm"),
             close: Loc.Get("Common_CancelLabel"));
-        dialog.Resources["ContentDialogMaxWidth"] = 960d;
+        dialog.Resources["ContentDialogMaxWidth"] = dialogWidth + 100d;
 
         ConfigTemplateDocument? fullDoc = null;
         ConfigTemplateDocument? filteredDoc = null;
@@ -671,7 +710,7 @@ public static class ConfigTemplateDialog
         var fieldControls = new List<(string Key, CheckBox Box, UIElement Content)>();
         var suppressFieldToggle = false;
 
-        void UpdatePreviewVisibility()
+        void UpdatePreviewVisibility(bool resetJsonScroll = false)
         {
             var total = currentEntries.Count;
             var showJson = previewMode.SelectedIndex == 1;
@@ -681,7 +720,8 @@ public static class ConfigTemplateDialog
                 emptyHint.Visibility = Visibility.Collapsed;
                 previewFieldsScroll.Visibility = Visibility.Collapsed;
                 previewJsonBorder.Visibility = Visibility.Visible;
-                previewJsonScroll.ChangeView(0, 0, null, disableAnimation: true);
+                if (resetJsonScroll)
+                    previewJsonScroll.ChangeView(0, 0, null, disableAnimation: true);
                 return;
             }
             previewJsonBorder.Visibility = Visibility.Collapsed;
@@ -697,11 +737,14 @@ public static class ConfigTemplateDialog
                 sensitiveBar.IsOpen = false;
                 sensitiveBar.Visibility = Visibility.Collapsed;
                 previewSummary.Text = Loc.Get("ConfigTemplate_ExportCountZero");
+                emptyHint.Text = Loc.Get("ConfigTemplate_ExportNoSectionHint");
                 previewJsonText.Text = "";
                 dialog.IsPrimaryButtonEnabled = false;
                 UpdatePreviewVisibility();
                 return;
             }
+
+            emptyHint.Text = Loc.Get("ConfigTemplate_ExportEmptyHint");
 
             // Keep metadata fields (name/description/author) up to date without rebuilding field rows.
             fullDoc.Name = string.IsNullOrWhiteSpace(nameBox.Text) ? null : nameBox.Text.Trim();
@@ -825,7 +868,7 @@ public static class ConfigTemplateDialog
         nameBox.TextChanged += (_, _) => UpdateFilteredPreview();
         descBox.TextChanged += (_, _) => UpdateFilteredPreview();
         authorBox.TextChanged += (_, _) => UpdateFilteredPreview();
-        previewMode.SelectionChanged += (_, _) => UpdatePreviewVisibility();
+        previewMode.SelectionChanged += (_, _) => UpdatePreviewVisibility(resetJsonScroll: true);
 
         RebuildFieldList();
 
@@ -908,7 +951,11 @@ public static class ConfigTemplateDialog
 
             var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
             if (entry.MayContainSecrets)
-                right.Children.Add(Pill(Loc.Get("ConfigTemplate_BadgePrivate"), "SystemFillColorCautionBackgroundBrush", "SystemFillColorCautionBrush"));
+            {
+                var privateBadge = Pill(Loc.Get("ConfigTemplate_BadgePrivate"), "SystemFillColorCautionBackgroundBrush", "SystemFillColorCautionBrush");
+                ToolTipService.SetToolTip(privateBadge, Loc.Get("ConfigTemplate_BadgePrivateTip"));
+                right.Children.Add(privateBadge);
+            }
             var valueText = entry.Value ?? Loc.Get("ConfigTemplate_ValueUnset");
             var valBlock = new TextBlock
             {
@@ -968,8 +1015,12 @@ public static class ConfigTemplateDialog
 
     // ── Field diff rendering ─────────────────────────────────────────────
 
-    private static void AddDiffGroup(StackPanel container, string headerText, IReadOnlyList<ConfigDiffEntry> entries, bool isInstance)
+    private static int AddDiffGroup(StackPanel container, string headerText, IReadOnlyList<ConfigDiffEntry> entries, bool isInstance, int maxEntries)
     {
+        var count = Math.Min(entries.Count, maxEntries);
+        if (count <= 0)
+            return 0;
+
         var group = new StackPanel { Spacing = 6, Margin = new Thickness(0, container.Children.Count > 0 ? 6 : 0, 0, 0) };
         group.Children.Add(new TextBlock
         {
@@ -979,10 +1030,11 @@ public static class ConfigTemplateDialog
             Foreground = Brush("TextFillColorSecondaryBrush"),
         });
 
-        foreach (var entry in entries)
-            group.Children.Add(BuildDiffRow(entry, isInstance));
+        for (var i = 0; i < count; i++)
+            group.Children.Add(BuildDiffRow(entries[i], isInstance));
 
         container.Children.Add(group);
+        return count;
     }
 
     private static Border BuildDiffRow(ConfigDiffEntry entry, bool isInstance)
@@ -1043,7 +1095,9 @@ public static class ConfigTemplateDialog
         values.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         values.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-        values.Children.Add(ValueBox(entry.BeforeValue, isNew: false));
+        // Never truncate sensitive values: a malicious template must not hide payloads past a 4-line cutoff.
+        var allowTruncate = !entry.IsSensitive;
+        values.Children.Add(ValueBox(entry.BeforeValue, isNew: false, allowTruncate));
         var arrow = new TextBlock
         {
             Text = "→",
@@ -1053,7 +1107,7 @@ public static class ConfigTemplateDialog
         Grid.SetColumn(arrow, 1);
         values.Children.Add(arrow);
 
-        var afterBox = ValueBox(entry.AfterValue, isNew: true);
+        var afterBox = ValueBox(entry.AfterValue, isNew: true, allowTruncate);
         Grid.SetColumn(afterBox, 2);
         values.Children.Add(afterBox);
         row.Children.Add(values);
@@ -1069,7 +1123,7 @@ public static class ConfigTemplateDialog
         };
     }
 
-    private static Border ValueBox(string? value, bool isNew)
+    private static Border ValueBox(string? value, bool isNew, bool allowTruncate)
     {
         var isUnset = value is null;
         var text = isUnset
@@ -1082,13 +1136,16 @@ public static class ConfigTemplateDialog
             FontFamily = isUnset ? (FontFamily)Application.Current.Resources["ContentControlThemeFontFamily"] : s_mono,
             FontSize = 12,
             TextWrapping = TextWrapping.Wrap,
-            MaxLines = 4,
-            TextTrimming = TextTrimming.CharacterEllipsis,
             IsTextSelectionEnabled = true,
             Foreground = isUnset
                 ? Brush("TextFillColorTertiaryBrush")
                 : Brush(isNew ? "SystemFillColorSuccessBrush" : "SystemFillColorCriticalBrush"),
         };
+        if (allowTruncate)
+        {
+            tb.MaxLines = 4;
+            tb.TextTrimming = TextTrimming.CharacterEllipsis;
+        }
         if (!isUnset)
             ToolTipService.SetToolTip(tb, value);
         if (isUnset)
@@ -1127,7 +1184,8 @@ public static class ConfigTemplateDialog
 
         var paragraph = new Paragraph();
         var lines = diff.Split('\n');
-        for (var i = 0; i < lines.Length; i++)
+        var limit = Math.Min(lines.Length, MaxRenderedDiffLines);
+        for (var i = 0; i < limit; i++)
         {
             if (i > 0)
                 paragraph.Inlines.Add(new LineBreak());
@@ -1156,6 +1214,15 @@ public static class ConfigTemplateDialog
                 run.Foreground = Brush("TextFillColorSecondaryBrush");
             }
             paragraph.Inlines.Add(run);
+        }
+        if (lines.Length > limit)
+        {
+            paragraph.Inlines.Add(new LineBreak());
+            paragraph.Inlines.Add(new Run
+            {
+                Text = Loc.Format("ConfigTemplate_DiffLinesTruncated", limit, lines.Length),
+                Foreground = Brush("TextFillColorTertiaryBrush"),
+            });
         }
         target.Blocks.Add(paragraph);
     }

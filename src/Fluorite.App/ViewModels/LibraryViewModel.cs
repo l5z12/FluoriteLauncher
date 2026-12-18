@@ -21,6 +21,7 @@ public sealed partial class LibraryViewModel(
 {
     private List<InstanceItem> _all = [];
     private bool _badgesHooked;
+    private bool _syncingFromSettings;
 
     private void OnBadgeChanged(object? sender, string instanceId)
     {
@@ -58,10 +59,31 @@ public sealed partial class LibraryViewModel(
 
     partial void OnViewIndexChanged(int value)
     {
+        if (_syncingFromSettings)
+            return;
         settings.Current.LibraryListView = value == 1;
         settings.Save();
         foreach (var g in Groups)
             g.IsListView = value == 1;
+    }
+
+    /// <summary>Reloads sort, view mode, and group visibility from <see cref="SettingsService.Current"/> without re-saving.</summary>
+    public void SyncFromSettings()
+    {
+        _syncingFromSettings = true;
+        try
+        {
+            SortIndex = Math.Clamp((int)settings.Current.LibrarySort, 0, 3);
+            ViewIndex = settings.Current.LibraryListView ? 1 : 0;
+        }
+        finally
+        {
+            _syncingFromSettings = false;
+        }
+        foreach (var g in Groups)
+            g.IsListView = ViewIndex == 1;
+        ApplyFilter();
+        UpdateJumpList();
     }
 
     /// <summary>Every group, A–Z: those in use and the empty ones made with "New group…" (for "Move to group" and the new instance dialog).</summary>
@@ -319,6 +341,8 @@ public sealed partial class LibraryViewModel(
 
     partial void OnSortIndexChanged(int value)
     {
+        if (_syncingFromSettings)
+            return;
         settings.Current.LibrarySort = (LibrarySort)Math.Clamp(value, 0, 3);
         settings.Save();
         ApplyFilter();

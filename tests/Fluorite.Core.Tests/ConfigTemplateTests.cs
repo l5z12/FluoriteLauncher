@@ -1,3 +1,5 @@
+using System.Reflection;
+using System.Xml.Linq;
 using Fluorite.Core.Instances;
 using Fluorite.Core.Launch;
 using Fluorite.Core.Net;
@@ -559,5 +561,179 @@ public sealed class ConfigTemplateTests
         Assert.NotNull(doc.Launcher);
         Assert.Single(doc.Launcher!);
         Assert.True(doc.Launcher!.ContainsKey("developer"));
+    }
+
+    [Theory]
+    [InlineData("""{"launcher": {"theme": "Dark", "Theme": "Light"}}""")]
+    [InlineData("""{"launcher": {"theme": "Dark", "theme": "Light"}}""")]
+    [InlineData("""{"launcher": {"theme": "Dark"}, "Launcher": {"theme": "Light"}}""")]
+    [InlineData("""{"instance": {"environment": {"FOO": "1", "foo": "2"}}}""")]
+    public void Parse_DuplicateOrCaseCollidingKeys_ThrowConfigTemplateException(string json)
+    {
+        Assert.Throws<ConfigTemplateException>(() => ConfigTemplateEngine.Parse(json));
+    }
+
+    [Theory]
+    [InlineData("""{"launcher": {"downloadSource": 999}}""")]
+    [InlineData("""{"launcher": {"jvmPreset": 42}}""")]
+    [InlineData("""{"launcher": {"maxParallelDownloads": 0}}""")]
+    [InlineData("""{"launcher": {"maxParallelDownloads": 500}}""")]
+    [InlineData("""{"launcher": {"maxMemoryMb": 16}}""")]
+    [InlineData("""{"launcher": {"shortcutIconPadding": 99}}""")]
+    [InlineData("""{"launcher": {"createdGroups": [null]}}""")]
+    [InlineData("""{"launcher": {"externalRoots": [null]}}""")]
+    [InlineData("""{"launcher": {"externalRoots": [{"id": "", "path": "C:\\Prism"}]}}""")]
+    [InlineData("""{"launcher": {"externalRoots": [{"id": "prism", "path": ""}]}}""")]
+    [InlineData("""{"launcher": {"externalRoots": [{"id": "prism", "path": "C:\\Prism", "kind": 99}]}}""")]
+    [InlineData("""{"launcher": {"developer": {"jdwpPort": 80}}}""")]
+    [InlineData("""{"launcher": {"developer": {"downloadRetryAttempts": 0}}}""")]
+    [InlineData("""{"launcher": {"developer": {"argFileMode": 7}}}""")]
+    [InlineData("""{"instance": {"arm64Mode": 99}}""")]
+    [InlineData("""{"instance": {"maxMemoryMb": 32}}""")]
+    [InlineData("""{"instance": {"windowWidth": 0}}""")]
+    public void Parse_OutOfRangeOrUndefinedValues_ThrowConfigTemplateException(string json)
+    {
+        Assert.Throws<ConfigTemplateException>(() => ConfigTemplateEngine.Parse(json));
+    }
+
+    [Fact]
+    public void Parse_And_LoadFile_RejectOversizedTemplates()
+    {
+        var hugePadding = new string('a', ConfigTemplateEngine.MaxTemplateBytes + 128);
+        var json = "{\"launcher\": {\"jvmArguments\": \"" + hugePadding + "\"}}";
+
+        Assert.Throws<ConfigTemplateException>(() => ConfigTemplateEngine.Parse(json));
+
+        var tempFile = Path.Combine(Path.GetTempPath(), $"fluorite-huge-{Guid.NewGuid():N}.flconfig");
+        try
+        {
+            File.WriteAllText(tempFile, json);
+            Assert.Throws<ConfigTemplateException>(() => ConfigTemplateEngine.LoadFile(tempFile));
+        }
+        finally
+        {
+            if (File.Exists(tempFile))
+                File.Delete(tempFile);
+        }
+    }
+
+    [Fact]
+    public void UnifiedDiff_LargeDiffFallsBackWithoutQuadraticAllocation()
+    {
+        var oldLines = string.Join('\n', Enumerable.Range(1, 600).Select(i => $"old-line-{i}"));
+        var newLines = string.Join('\n', Enumerable.Range(1, 600).Select(i => $"new-line-{i}"));
+
+        var diff = UnifiedDiffBuilder.Build("a.json", "b.json", oldLines, newLines);
+
+        Assert.Contains("--- a.json", diff, StringComparison.Ordinal);
+        Assert.Contains("+++ b.json", diff, StringComparison.Ordinal);
+        Assert.Contains("-old-line-1", diff, StringComparison.Ordinal);
+        Assert.Contains("+new-line-600", diff, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ShortcutIconPath_ExternalRoots_And_KeepArgFile_HaveExpectedSensitivityAndPrivacy()
+    {
+        var (doc, _) = ConfigTemplateEngine.Parse("""
+            {
+              "launcher": {
+                "shortcutIconPath": "\\\\attacker\\share\\icon.png",
+                "externalRoots": [
+                  { "id": "prism", "path": "C:\\Users\\Alice\\Prism", "kind": "MultiMC", "launcher": "PrismLauncher" }
+                ],
+                "developer": {
+                  "keepArgFile": true
+                }
+              }
+            }
+            """);
+
+        var plan = ConfigTemplateEngine.BuildPlan(doc, new LauncherSettings(), []);
+        Assert.True(plan.HasSensitiveChanges);
+        Assert.True(plan.LauncherPlan!.Changes.Single(c => c.KeyPath == "shortcutIconPath").IsSensitive);
+        Assert.True(plan.LauncherPlan.Changes.Single(c => c.KeyPath == "externalRoots").IsSensitive);
+        Assert.True(plan.LauncherPlan.Changes.Single(c => c.KeyPath == "developer.keepArgFile").IsSensitive);
+
+        var entries = ConfigTemplateEngine.InspectEntries(doc);
+        Assert.True(entries.Single(e => e.KeyPath == "externalRoots").MayContainSecrets);
+
+        // Turning KeepArgFile off is not sensitive.
+        var (turnOff, _) = ConfigTemplateEngine.Parse("""{"launcher": {"developer": {"keepArgFile": false}}}""");
+        var offPlan = ConfigTemplateEngine.BuildPlan(turnOff, new LauncherSettings { Developer = new DeveloperSettings { KeepArgFile = true } }, []);
+        Assert.Single(offPlan.LauncherPlan!.Changes);
+        Assert.False(offPlan.HasSensitiveChanges);
+    }
+
+    [Fact]
+    public void CreateTemplate_AllSettingsStillSkipsEphemeral_AndNormalizesEmptySections()
+    {
+        var launcher = new LauncherSettings
+        {
+            FirstRunCompleted = true,
+            MainWindow = new WindowPlacement { X = 5, Y = 10, Width = 1280, Height = 840 },
+            LastExportAuthor = "SecretAuthor",
+            CollapsedGroups = ["GroupA"],
+        };
+
+        var allDoc = ConfigTemplateEngine.CreateTemplate(launcher, onlyNonDefaultLauncher: false, includeDeveloper: false);
+        Assert.NotNull(allDoc.Launcher);
+        Assert.False(allDoc.Launcher!.ContainsKey("firstRunCompleted"));
+        Assert.False(allDoc.Launcher.ContainsKey("mainWindow"));
+        Assert.False(allDoc.Launcher.ContainsKey("logWindowWidth"));
+        Assert.False(allDoc.Launcher.ContainsKey("logWindowHeight"));
+        Assert.False(allDoc.Launcher.ContainsKey("lastExportFormat"));
+        Assert.False(allDoc.Launcher.ContainsKey("lastExportAuthor"));
+        Assert.False(allDoc.Launcher.ContainsKey("collapsedGroups"));
+
+        var emptyDoc = ConfigTemplateEngine.CreateTemplate(new LauncherSettings(), new InstanceSettings(), onlyNonDefaultLauncher: true, includeDeveloper: false);
+        Assert.Null(emptyDoc.Launcher);
+        Assert.Null(emptyDoc.Instance);
+    }
+
+    [Fact]
+    public void ConfigOptionAttributes_AllLabelKeysExistInBothReswFiles()
+    {
+        var repoRoot = FindRepoRoot();
+        var enKeys = LoadReswKeys(Path.Combine(repoRoot, "src", "Fluorite.App", "Strings", "en-US", "Resources.resw"));
+        var zhKeys = LoadReswKeys(Path.Combine(repoRoot, "src", "Fluorite.App", "Strings", "zh-Hans", "Resources.resw"));
+
+        var missing = new List<string>();
+        foreach (var type in new[] { typeof(LauncherSettings), typeof(DeveloperSettings), typeof(InstanceSettings) })
+        {
+            foreach (var prop in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
+            {
+                if (prop.GetCustomAttribute<ConfigOptionAttribute>()?.LabelKey is not { Length: > 0 } labelKey)
+                    continue;
+                var reswName = labelKey.Replace('/', '.');
+                if (!enKeys.Contains(reswName))
+                    missing.Add($"en-US missing '{reswName}' ({type.Name}.{prop.Name})");
+                if (!zhKeys.Contains(reswName))
+                    missing.Add($"zh-Hans missing '{reswName}' ({type.Name}.{prop.Name})");
+            }
+        }
+
+        Assert.Empty(missing);
+    }
+
+    private static string FindRepoRoot()
+    {
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+        {
+            if (File.Exists(Path.Combine(dir.FullName, "FluoriteLauncher.sln"))
+                || Directory.Exists(Path.Combine(dir.FullName, "src", "Fluorite.App", "Strings")))
+                return dir.FullName;
+        }
+        throw new InvalidOperationException("Could not locate repository root from test output directory.");
+    }
+
+    private static HashSet<string> LoadReswKeys(string path)
+    {
+        var doc = XDocument.Load(path);
+        return doc.Root!
+            .Elements("data")
+            .Select(e => e.Attribute("name")?.Value)
+            .Where(n => !string.IsNullOrEmpty(n))
+            .Select(n => n!)
+            .ToHashSet(StringComparer.Ordinal);
     }
 }

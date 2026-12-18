@@ -373,7 +373,15 @@ public sealed partial class InstancePage : Page
         if (ViewModel.Instance is not { } shown)
             return;
         if (e.LauncherChanged || e.UpdatedInstanceIds.Contains(shown.Id, StringComparer.OrdinalIgnoreCase))
-            await ViewModel.ReloadSettingsFromInstanceAsync();
+        {
+            try
+            {
+                await ViewModel.ReloadSettingsFromInstanceAsync();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+            }
+        }
     }
 
     private async void ApplyConfigTemplate_Click(object sender, RoutedEventArgs e) =>

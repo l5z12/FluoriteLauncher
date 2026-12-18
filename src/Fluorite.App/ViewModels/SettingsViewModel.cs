@@ -36,7 +36,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         {
             var s = _settings.Current;
             ShowDiscordPresence = s.ShowDiscordPresence;
-            DownloadSourceIndex = (int)s.DownloadSource;
+            DownloadSourceIndex = Math.Clamp((int)s.DownloadSource, 0, 2);
             MaxParallelDownloads = s.MaxParallelDownloads;
             ShowDownloadDetails = s.ShowDownloadDetails;
             MaxMemoryMb = s.MaxMemoryMb;
@@ -55,17 +55,17 @@ public sealed partial class SettingsViewModel : ObservableObject
             };
             IconCustomColor = IconColorIndex == 3 ? iconColor! : DefaultCustomIconColor;
             LanguageIndex = Array.IndexOf(s_languages, s.Language) is var li and >= 0 ? li : 0;
-            OnGameStartIndex = (int)s.OnGameStart;
-            HomeLoadingIndex = (int)s.HomeLoading;
-            VersionCardClickIndex = (int)s.VersionCardClick;
-            ConfirmPermanentDeleteIndex = (int)s.ConfirmPermanentDelete;
+            OnGameStartIndex = Math.Clamp((int)s.OnGameStart, 0, 3);
+            HomeLoadingIndex = Math.Clamp((int)s.HomeLoading, 0, 2);
+            VersionCardClickIndex = Math.Clamp((int)s.VersionCardClick, 0, 2);
+            ConfirmPermanentDeleteIndex = Math.Clamp((int)s.ConfirmPermanentDelete, 0, 2);
             SyncShortcutSettingsFromCurrent();
-            LauncherWindowIndex = (int)s.LauncherWindow;
+            LauncherWindowIndex = Math.Clamp((int)s.LauncherWindow, 0, 2);
             LauncherWidth = s.LauncherWidth == DefaultLauncherWidth ? double.NaN : s.LauncherWidth;
             LauncherHeight = s.LauncherHeight == DefaultLauncherHeight ? double.NaN : s.LauncherHeight;
             CloseToTray = s.CloseToTray;
             ShowLogOnCrash = s.ShowLogOnCrash;
-            OpenGameLogInIndex = (int)s.OpenGameLogIn;
+            OpenGameLogInIndex = Math.Clamp((int)s.OpenGameLogIn, 0, 1);
             ShowLogOnLaunch = s.ShowLogOnLaunch;
             CloseLogWindowOnExit = s.CloseLogWindowOnExit;
             RememberSessions = s.RememberSessions;
@@ -84,8 +84,8 @@ public sealed partial class SettingsViewModel : ObservableObject
             AutoBackupsToKeep = s.AutoBackupsToKeep;
             LogRetentionDays = s.LogRetentionDays == DefaultLogRetention ? double.NaN : s.LogRetentionDays;
             AutoMemory = s.AutoMemory;
-            JvmPresetIndex = (int)s.JvmPreset;
-            GpuPreferenceIndex = (int)s.GpuPreference;
+            JvmPresetIndex = Math.Clamp((int)s.JvmPreset, 0, 2);
+            GpuPreferenceIndex = Math.Clamp((int)s.GpuPreference, 0, 2);
             PriorityIndex = Math.Max(0, Array.IndexOf(s_priorities, s.ProcessPriority));
 
             if (JavaChoices.Count > 0)
@@ -1016,6 +1016,11 @@ public sealed partial class SettingsViewModel : ObservableObject
         });
     }
 
+    private static bool IsNetworkPath(string path) =>
+        path.StartsWith(@"\\", StringComparison.Ordinal)
+        || path.StartsWith("//", StringComparison.Ordinal)
+        || (Uri.TryCreate(path, UriKind.Absolute, out var uri) && uri.IsUnc);
+
     private static string FormatTemplatePreview(string? template, ShortcutNameContext sample, string defaultTemplate)
     {
         var rendered = ShortcutNameTemplate.Render(template, sample, defaultTemplate);
@@ -1041,7 +1046,9 @@ public sealed partial class SettingsViewModel : ObservableObject
                 break;
 
             case Core.Settings.ShortcutIconKind.CustomIcon:
-                if (Core.Settings.ShortcutPaths.NormalizeIconPath(s.ShortcutIconPath) is { } file && File.Exists(file))
+                if (Core.Settings.ShortcutPaths.NormalizeIconPath(s.ShortcutIconPath) is { } file
+                    && !IsNetworkPath(file)
+                    && File.Exists(file))
                     primary = await ShortcutIconBuilder.RenderFilePreviewAsync(file, itemStyle);
                 else if (InstanceItem.BuiltInIconPath(s.ShortcutIconKey) is { } builtIn && File.Exists(builtIn))
                     primary = await ShortcutIconBuilder.RenderFilePreviewAsync(builtIn, itemStyle);

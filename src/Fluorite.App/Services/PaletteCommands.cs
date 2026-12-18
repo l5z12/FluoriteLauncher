@@ -88,9 +88,9 @@ internal static class PaletteCommands
         list.Add(new PaletteCommand("", Loc.Get("Palette_ImportFile"), Loc.Get("Palette_Action"),
             () => Go(window, "Library", "ImportFile")) { Keywords = ".mrpack zip modpack" });
         list.Add(new PaletteCommand("", Loc.Get("Palette_OpenConfigTemplate"), Loc.Get("Palette_Action"),
-            () => App.Get<ConfigTemplateService>().PickAndOpenAsync()) { Keywords = ".flconfig template config settings diff apply" });
+            () => App.Get<ConfigTemplateService>().PickAndOpenAsync(window.CurrentInstance)) { Keywords = ".flconfig template config settings diff apply" });
         list.Add(new PaletteCommand("", Loc.Get("Palette_ExportConfigTemplate"), Loc.Get("Palette_Action"),
-            () => App.Get<ConfigTemplateService>().ExportAsync()) { Keywords = ".flconfig template config settings export share" });
+            () => App.Get<ConfigTemplateService>().ExportAsync(window.CurrentInstance)) { Keywords = ".flconfig template config settings export share" });
         list.Add(new PaletteCommand("", Loc.Get("Palette_ImportLink"), Loc.Get("Palette_Action"),
             () => Go(window, "Library", "ImportLink")) { Keywords = "url modpack" });
         list.Add(new PaletteCommand("", Loc.Get("Palette_ImportLaunchers"), Loc.Get("Palette_Action"),

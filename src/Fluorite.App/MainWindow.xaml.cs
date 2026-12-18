@@ -486,7 +486,7 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private GameInstance? CurrentInstance => (ContentFrame.Content as InstancePage)?.ViewModel.Instance;
+    internal GameInstance? CurrentInstance => (ContentFrame.Content as InstancePage)?.ViewModel.Instance;
 
     // ── Modpack & config template files dropped anywhere ──────────────────
 
@@ -557,6 +557,10 @@ public sealed partial class MainWindow : Window
         try
         {
             items = await e.DataView.GetStorageItemsAsync();
+        }
+        catch (Exception ex) when (ex is COMException or IOException or UnauthorizedAccessException)
+        {
+            return;
         }
         finally
         {

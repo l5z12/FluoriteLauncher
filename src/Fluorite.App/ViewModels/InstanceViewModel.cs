@@ -483,6 +483,9 @@ public sealed partial class InstanceViewModel(
             AccountIndex = index < 0 ? 0 : index;
         }
         await LoadJavaChoicesAsync(s.JavaPath);
+        OnPropertyChanged(nameof(IsArm64Pc));
+        if (IsArm64Pc)
+            await LoadArm64Async();
         OnPropertyChanged(nameof(ShowDeveloperInstanceSettings));
         SaveStatus = null;
     }

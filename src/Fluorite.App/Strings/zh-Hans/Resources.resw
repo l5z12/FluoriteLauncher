@@ -1984,7 +1984,7 @@
   <data name="ConfigTemplate_ViewJsonDiff" xml:space="preserve"><value>JSON 差异</value></data>
   <data name="ConfigTemplate_ViewModeA11y" xml:space="preserve"><value>差异视图模式</value></data>
   <data name="ConfigTemplate_PickInstanceSummary" xml:space="preserve"><value>请至少选择一个实例</value></data>
-  <data name="ConfigTemplate_PickInstanceHint" xml:space="preserve"><value>请先在上方选择实例以预览更改。</value></data>
+  <data name="ConfigTemplate_PickInstanceHint" xml:space="preserve"><value>请先选择至少一个实例以预览更改。</value></data>
   <data name="ConfigTemplate_NoChangesSummary" xml:space="preserve"><value>无需更改</value></data>
   <data name="ConfigTemplate_NoChangesHint" xml:space="preserve"><value>当前配置已与此模板一致。</value></data>
   <data name="ConfigTemplate_ChangeCountOne" xml:space="preserve"><value>将更改 1 项设置</value></data>
@@ -1997,6 +1997,7 @@
   <data name="ConfigTemplate_SectionInstance" xml:space="preserve"><value>实例：{0}</value></data>
   <data name="ConfigTemplate_BadgeSensitive" xml:space="preserve"><value>敏感</value></data>
   <data name="ConfigTemplate_BadgePrivate" xml:space="preserve"><value>私密</value></data>
+  <data name="ConfigTemplate_BadgePrivateTip" xml:space="preserve"><value>可能包含 API 密钥、本地路径或私密环境变量。</value></data>
   <data name="ConfigTemplate_BadgeRestart" xml:space="preserve"><value>需重启</value></data>
   <data name="ConfigTemplate_KindAdded" xml:space="preserve"><value>新增</value></data>
   <data name="ConfigTemplate_KindRemoved" xml:space="preserve"><value>移除</value></data>
@@ -2025,7 +2026,17 @@
   <data name="ConfigTemplate_ExportCountMany" xml:space="preserve"><value>预览（{0} 项设置）</value></data>
   <data name="ConfigTemplate_ExportCountSelected" xml:space="preserve"><value>预览（已选 {0} / {1}）</value></data>
   <data name="ConfigTemplate_ExportEmptyHint" xml:space="preserve"><value>当前没有已修改的设置。可取消勾选“仅导出已修改的设置”或包含实例设置。</value></data>
-  <data name="ConfigTemplate_ExportSensitiveNote" xml:space="preserve"><value>可能包含 API 密钥、凭据或私密环境变量，分享前请先核对。</value></data>
+  <data name="ConfigTemplate_ExportNoSectionHint" xml:space="preserve"><value>请至少选择一个要导出的设置分类。</value></data>
+  <data name="ConfigTemplate_ExportSensitiveNote" xml:space="preserve"><value>可能包含 API 密钥、凭据、本地路径或私密环境变量，分享前请先核对。</value></data>
+  <data name="ConfigTemplate_MoreItems" xml:space="preserve"><value>（另有 {0} 项）</value></data>
+  <data name="ConfigTemplate_DiffEntriesTruncated" xml:space="preserve"><value>仅显示前 {0} 项更改（共 {1} 项）。</value></data>
+  <data name="ConfigTemplate_DiffLinesTruncated" xml:space="preserve"><value>… 仅显示前 {0} 行（共 {1} 行）。</value></data>
+  <data name="ConfigTemplate_LabelWindowWidth" xml:space="preserve"><value>游戏窗口宽度</value></data>
+  <data name="ConfigTemplate_LabelWindowHeight" xml:space="preserve"><value>游戏窗口高度</value></data>
+  <data name="ConfigTemplate_LabelLauncherWidth" xml:space="preserve"><value>启动器窗口宽度</value></data>
+  <data name="ConfigTemplate_LabelLauncherHeight" xml:space="preserve"><value>启动器窗口高度</value></data>
+  <data name="ConfigTemplate_LabelPreLaunchCommand" xml:space="preserve"><value>启动前命令</value></data>
+  <data name="ConfigTemplate_LabelPostExitCommand" xml:space="preserve"><value>退出后命令</value></data>
   <data name="ConfigTemplate_FileType" xml:space="preserve"><value>Fluorite 配置模板</value></data>
   <data name="ConfigTemplate_ReadFailedTitle" xml:space="preserve"><value>无法读取配置模板</value></data>
   <data name="ConfigTemplate_ExportFailedTitle" xml:space="preserve"><value>无法导出配置模板</value></data>

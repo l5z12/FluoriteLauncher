@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using Fluorite.Core.Instances;
 using Fluorite.Core.Json;
@@ -181,6 +182,9 @@ public static class ConfigTemplateEngine
 {
     public const string FileExtension = ".flconfig";
 
+    /// <summary>Maximum allowed <c>.flconfig</c> payload size (1 MiB) to guard against oversized or malicious files.</summary>
+    public const int MaxTemplateBytes = 1024 * 1024;
+
     private static readonly JsonDocumentOptions s_docOptions = new()
     {
         AllowTrailingCommas = true,
@@ -214,7 +218,11 @@ public static class ConfigTemplateEngine
         foreach (var prop in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
         {
             if (prop.GetCustomAttribute<ConfigOptionAttribute>() is { } attr)
-                map[JsonNamingPolicy.CamelCase.ConvertName(prop.Name)] = new OptionMetadata(attr.Flags, attr.LabelKey);
+            {
+                var jsonName = prop.GetCustomAttribute<JsonPropertyNameAttribute>()?.Name
+                    ?? JsonNamingPolicy.CamelCase.ConvertName(prop.Name);
+                map[jsonName] = new OptionMetadata(attr.Flags, attr.LabelKey);
+            }
         }
         return map;
     }
@@ -223,6 +231,7 @@ public static class ConfigTemplateEngine
     {
         "developer" => s_developerMeta.Value.GetValueOrDefault(propertyName),
         "instance" => s_instanceMeta.Value.GetValueOrDefault(propertyName),
+        "mainWindow" => null,
         _ => s_launcherMeta.Value.GetValueOrDefault(propertyName),
     };
 
@@ -244,7 +253,26 @@ public static class ConfigTemplateEngine
     public static (ConfigTemplateDocument Document, IReadOnlyList<string> Warnings) LoadFile(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        var text = File.ReadAllText(path, Encoding.UTF8);
+        var info = new FileInfo(path);
+        if (info.Exists && info.Length > MaxTemplateBytes)
+            throw new ConfigTemplateException($"Config template file exceeds the maximum allowed size of {MaxTemplateBytes / 1024} KB.");
+
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        using var buffer = new MemoryStream();
+        var chunk = new byte[16 * 1024];
+        var total = 0;
+        int read;
+        while ((read = stream.Read(chunk, 0, chunk.Length)) > 0)
+        {
+            total += read;
+            if (total > MaxTemplateBytes)
+                throw new ConfigTemplateException($"Config template file exceeds the maximum allowed size of {MaxTemplateBytes / 1024} KB.");
+            buffer.Write(chunk, 0, read);
+        }
+
+        var text = Encoding.UTF8.GetString(buffer.GetBuffer(), 0, (int)buffer.Length);
+        if (text.Length > 0 && text[0] == '\uFEFF')
+            text = text[1..];
         return Parse(text);
     }
 
@@ -252,15 +280,24 @@ public static class ConfigTemplateEngine
     public static (ConfigTemplateDocument Document, IReadOnlyList<string> Warnings) Parse(string json)
     {
         ArgumentNullException.ThrowIfNull(json);
+        if (Encoding.UTF8.GetByteCount(json) > MaxTemplateBytes)
+            throw new ConfigTemplateException($"Config template exceeds the maximum allowed size of {MaxTemplateBytes / 1024} KB.");
 
         JsonNode? parsed;
         try
         {
-            parsed = JsonNode.Parse(json, new JsonNodeOptions { PropertyNameCaseInsensitive = true }, s_docOptions);
+            using (var jsonDoc = JsonDocument.Parse(json, s_docOptions))
+                ValidateNoDuplicateKeys(jsonDoc.RootElement);
+
+            parsed = JsonNode.Parse(json, nodeOptions: null, s_docOptions);
         }
         catch (JsonException ex)
         {
             throw new ConfigTemplateException($"Invalid JSON in config template: {ex.Message}", ex);
+        }
+        catch (ArgumentException ex)
+        {
+            throw new ConfigTemplateException($"Duplicate or conflicting JSON keys in config template: {ex.Message}", ex);
         }
 
         if (parsed is not JsonObject root)
@@ -384,6 +421,7 @@ public static class ConfigTemplateEngine
 
         merged.Developer ??= new DeveloperSettings();
         merged.FormatVersion = current.FormatVersion;
+        ValidateLauncherSettings(merged);
 
         var afterNode = ToWritableJsonObject(merged, FluoriteJsonContext.Default.LauncherSettings);
         var changes = new List<ConfigDiffEntry>();
@@ -421,8 +459,8 @@ public static class ConfigTemplateEngine
         ArgumentNullException.ThrowIfNull(current);
 
         var defaults = new InstanceSettings();
-        var defaultNode = ToJsonObject(defaults, FluoriteJsonContext.Default.InstanceSettings);
-        var beforeNode = ToJsonObject(current, FluoriteJsonContext.Default.InstanceSettings);
+        var defaultNode = ToWritableJsonObject(defaults, FluoriteJsonContext.Default.InstanceSettings);
+        var beforeNode = ToWritableJsonObject(current, FluoriteJsonContext.Default.InstanceSettings);
         var mergedNode = (JsonObject)beforeNode.DeepClone();
         var resetPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -441,8 +479,9 @@ public static class ConfigTemplateEngine
 
         if (merged.Environment is { Count: 0 })
             merged.Environment = null;
+        ValidateInstanceSettings(merged);
 
-        var afterNode = ToJsonObject(merged, FluoriteJsonContext.Default.InstanceSettings);
+        var afterNode = ToWritableJsonObject(merged, FluoriteJsonContext.Default.InstanceSettings);
         var changes = new List<ConfigDiffEntry>();
         CollectInstanceDiff(beforeNode, afterNode, resetPaths, changes);
 
@@ -554,7 +593,7 @@ public static class ConfigTemplateEngine
 
                 if (!includeLauncherSettings)
                     continue;
-                if (onlyNonDefaultLauncher && (LookupMetadata("launcher", key)?.Flags.HasFlag(ConfigOptionTraits.Ephemeral) ?? false))
+                if (LookupMetadata("launcher", key)?.Flags.HasFlag(ConfigOptionTraits.Ephemeral) ?? false)
                     continue;
 
                 currentNode.TryGetPropertyValue(key, out var curVal);
@@ -564,6 +603,9 @@ public static class ConfigTemplateEngine
                 if (curVal is not null)
                     launcherObj[key] = curVal.DeepClone();
             }
+
+            if (launcherObj.Count == 0)
+                launcherObj = null;
         }
 
         JsonObject? instanceObj = null;
@@ -572,6 +614,8 @@ public static class ConfigTemplateEngine
             var currentNode = ToJsonObject(instance, FluoriteJsonContext.Default.InstanceSettings);
             var defaultNode = ToJsonObject(new InstanceSettings(), FluoriteJsonContext.Default.InstanceSettings);
             instanceObj = ExportObject(currentNode, defaultNode, FluoriteJsonContext.Default.InstanceSettings, onlyNonDefault: true);
+            if (instanceObj.Count == 0)
+                instanceObj = null;
         }
 
         return new ConfigTemplateDocument
@@ -611,7 +655,7 @@ public static class ConfigTemplateEngine
                 if (key.Equals("mainWindow", StringComparison.OrdinalIgnoreCase) && value is JsonObject mwObj)
                 {
                     foreach (var (mwKey, mwVal) in mwObj)
-                        entries.Add(BuildExportEntry("launcher", $"mainWindow.{mwKey}", mwKey, mwVal));
+                        entries.Add(BuildExportEntry("launcher", $"mainWindow.{mwKey}", mwKey, mwVal, metaSection: "mainWindow"));
                     continue;
                 }
                 entries.Add(BuildExportEntry("launcher", key, key, value));
@@ -717,9 +761,9 @@ public static class ConfigTemplateEngine
         };
     }
 
-    private static ConfigExportEntry BuildExportEntry(string section, string keyPath, string propertyName, JsonNode? value)
+    private static ConfigExportEntry BuildExportEntry(string section, string keyPath, string propertyName, JsonNode? value, string? metaSection = null)
     {
-        var meta = LookupMetadata(section, propertyName);
+        var meta = LookupMetadata(metaSection ?? section, propertyName);
         var flags = meta?.Flags ?? ConfigOptionTraits.None;
         return new ConfigExportEntry(
             section,
@@ -943,7 +987,7 @@ public static class ConfigTemplateEngine
                         continue;
                     bMw.TryGetPropertyValue(mp.Name, out var bm);
                     aMw.TryGetPropertyValue(mp.Name, out var am);
-                    AddEntryIfChanged("launcher", $"mainWindow.{mp.Name}", mp.Name, bm, am, resetPaths, entries);
+                    AddEntryIfChanged("launcher", $"mainWindow.{mp.Name}", mp.Name, bm, am, resetPaths, entries, metaSection: "mainWindow");
                 }
                 continue;
             }
@@ -1001,7 +1045,8 @@ public static class ConfigTemplateEngine
         JsonNode? beforeVal,
         JsonNode? afterVal,
         HashSet<string> resetPaths,
-        List<ConfigDiffEntry> entries)
+        List<ConfigDiffEntry> entries,
+        string? metaSection = null)
     {
         if (JsonNode.DeepEquals(beforeVal, afterVal))
             return;
@@ -1014,7 +1059,7 @@ public static class ConfigTemplateEngine
             _ => ConfigDiffChangeKind.Modified,
         };
 
-        var meta = LookupMetadata(section, propertyName);
+        var meta = LookupMetadata(metaSection ?? section, propertyName);
         var flags = meta?.Flags ?? ConfigOptionTraits.None;
         var isSensitive = flags.HasFlag(ConfigOptionTraits.Sensitive)
             || (flags.HasFlag(ConfigOptionTraits.SensitiveWhenEnabled)
@@ -1065,6 +1110,134 @@ public static class ConfigTemplateEngine
         if (obj["mainWindow"] is JsonObject mw)
             StripReadOnlyProperties(mw, FluoriteJsonContext.Default.WindowPlacement);
         return obj;
+    }
+
+    private static JsonObject ToWritableJsonObject(InstanceSettings value, JsonTypeInfo<InstanceSettings> typeInfo)
+    {
+        var obj = ToJsonObject(value, typeInfo);
+        StripReadOnlyProperties(obj, typeInfo);
+        if (obj["environment"] is JsonObject env && env.Count > 1)
+        {
+            var sorted = new JsonObject();
+            foreach (var kv in env.OrderBy(k => k.Key, StringComparer.OrdinalIgnoreCase))
+                sorted[kv.Key] = kv.Value?.DeepClone();
+            obj["environment"] = sorted;
+        }
+        return obj;
+    }
+
+    private static void ValidateNoDuplicateKeys(JsonElement element)
+    {
+        switch (element.ValueKind)
+        {
+            case JsonValueKind.Object:
+                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var prop in element.EnumerateObject())
+                {
+                    if (!seen.Add(prop.Name))
+                        throw new ConfigTemplateException($"Duplicate JSON key '{prop.Name}' in config template.");
+                    ValidateNoDuplicateKeys(prop.Value);
+                }
+                break;
+            case JsonValueKind.Array:
+                foreach (var item in element.EnumerateArray())
+                    ValidateNoDuplicateKeys(item);
+                break;
+        }
+    }
+
+    private static void ValidateLauncherSettings(LauncherSettings settings)
+    {
+        RequireDefinedEnum(settings.DownloadSource, "launcher.downloadSource");
+        RequireDefinedEnum(settings.JvmPreset, "launcher.jvmPreset");
+        RequireDefinedEnum(settings.GpuPreference, "launcher.gpuPreference");
+        RequireDefinedEnum(settings.ProcessPriority, "launcher.processPriority");
+        RequireDefinedEnum(settings.OnGameStart, "launcher.onGameStart");
+        RequireDefinedEnum(settings.HomeLoading, "launcher.homeLoading");
+        RequireDefinedEnum(settings.VersionCardClick, "launcher.versionCardClick");
+        RequireDefinedEnum(settings.OpenGameLogIn, "launcher.openGameLogIn");
+        RequireDefinedEnum(settings.LibrarySort, "launcher.librarySort");
+        RequireDefinedEnum(settings.ConfirmPermanentDelete, "launcher.confirmPermanentDelete");
+        RequireDefinedEnum(settings.ShortcutLocation, "launcher.shortcutLocation");
+        RequireDefinedEnum(settings.ShortcutIcon, "launcher.shortcutIcon");
+        RequireDefinedEnum(settings.ShortcutIconFallback, "launcher.shortcutIconFallback");
+        RequireDefinedEnum(settings.ShortcutIconShape, "launcher.shortcutIconShape");
+        RequireDefinedEnum(settings.LauncherWindow, "launcher.launcherWindow");
+        RequireDefinedEnum(settings.Developer.ArgFileMode, "launcher.developer.argFileMode");
+
+        RequireRange(settings.MaxParallelDownloads, 1, 128, "launcher.maxParallelDownloads");
+        RequireRange(settings.MaxMemoryMb, 256, 1_048_576, "launcher.maxMemoryMb");
+        if (settings.MinMemoryMb is { } minMem)
+            RequireRange(minMem, 64, 1_048_576, "launcher.minMemoryMb");
+        RequireRange(settings.WindowWidth, 1, 16_384, "launcher.windowWidth");
+        RequireRange(settings.WindowHeight, 1, 16_384, "launcher.windowHeight");
+        RequireRange(settings.SessionHistoryLimit, LauncherSettings.MinSessionHistoryLimit, LauncherSettings.MaxSessionHistoryLimit, "launcher.sessionHistoryLimit");
+        RequireRange(settings.SessionRetentionDays, LauncherSettings.MinSessionRetentionDays, LauncherSettings.MaxSessionRetentionDays, "launcher.sessionRetentionDays");
+        RequireRange(settings.LogWindowWidth, 1, 16_384, "launcher.logWindowWidth");
+        RequireRange(settings.LogWindowHeight, 1, 16_384, "launcher.logWindowHeight");
+        RequireRange(settings.AutoBackupsToKeep, 1, 100, "launcher.autoBackupsToKeep");
+        RequireRange(settings.ShortcutIconPadding, 0, LauncherSettings.MaxShortcutIconPadding, "launcher.shortcutIconPadding");
+        RequireRange(settings.LogRetentionDays, 1, 365, "launcher.logRetentionDays");
+        RequireRange(settings.LauncherWidth, LauncherSettings.MinLauncherWidth, 16_384, "launcher.launcherWidth");
+        RequireRange(settings.LauncherHeight, LauncherSettings.MinLauncherHeight, 16_384, "launcher.launcherHeight");
+        RequireRange(settings.Developer.JdwpPort, DeveloperSettings.MinJdwpPort, DeveloperSettings.MaxJdwpPort, "launcher.developer.jdwpPort");
+        RequireRange(settings.Developer.DownloadRetryAttempts, DeveloperSettings.MinDownloadRetryAttempts, DeveloperSettings.MaxDownloadRetryAttempts, "launcher.developer.downloadRetryAttempts");
+
+        settings.CollapsedGroups ??= [];
+        settings.CreatedGroups ??= [];
+        settings.HiddenGroups ??= [];
+        settings.ExternalRoots ??= [];
+
+        RequireNoNullStrings(settings.CollapsedGroups, "launcher.collapsedGroups");
+        RequireNoNullStrings(settings.CreatedGroups, "launcher.createdGroups");
+        RequireNoNullStrings(settings.HiddenGroups, "launcher.hiddenGroups");
+
+        for (var i = 0; i < settings.ExternalRoots.Count; i++)
+        {
+            var root = settings.ExternalRoots[i]
+                ?? throw new ConfigTemplateException($"'launcher.externalRoots[{i}]' must not be null.");
+            if (string.IsNullOrWhiteSpace(root.Id))
+                throw new ConfigTemplateException($"'launcher.externalRoots[{i}].id' must not be empty.");
+            if (string.IsNullOrWhiteSpace(root.Path))
+                throw new ConfigTemplateException($"'launcher.externalRoots[{i}].path' must not be empty.");
+            RequireDefinedEnum(root.Kind, $"launcher.externalRoots[{i}].kind");
+            RequireDefinedEnum(root.Launcher, $"launcher.externalRoots[{i}].launcher");
+        }
+    }
+
+    private static void ValidateInstanceSettings(InstanceSettings settings)
+    {
+        if (settings.Arm64Mode is { } arm64)
+            RequireDefinedEnum(arm64, "instance.arm64Mode");
+        if (settings.MaxMemoryMb is { } maxMem)
+            RequireRange(maxMem, 256, 1_048_576, "instance.maxMemoryMb");
+        if (settings.MinMemoryMb is { } minMem)
+            RequireRange(minMem, 64, 1_048_576, "instance.minMemoryMb");
+        if (settings.WindowWidth is { } width)
+            RequireRange(width, 1, 16_384, "instance.windowWidth");
+        if (settings.WindowHeight is { } height)
+            RequireRange(height, 1, 16_384, "instance.windowHeight");
+    }
+
+    private static void RequireDefinedEnum<TEnum>(TEnum value, string keyPath) where TEnum : struct, Enum
+    {
+        if (!Enum.IsDefined(value))
+            throw new ConfigTemplateException($"'{keyPath}' has an unrecognized value '{value}'.");
+    }
+
+    private static void RequireRange(int value, int min, int max, string keyPath)
+    {
+        if (value < min || value > max)
+            throw new ConfigTemplateException($"'{keyPath}' must be between {min} and {max} (got {value}).");
+    }
+
+    private static void RequireNoNullStrings(List<string> items, string keyPath)
+    {
+        for (var i = 0; i < items.Count; i++)
+        {
+            if (items[i] is null)
+                throw new ConfigTemplateException($"'{keyPath}[{i}]' must not be null.");
+        }
     }
 
     private static void StripReadOnlyProperties(JsonObject obj, JsonTypeInfo typeInfo)
@@ -1131,17 +1304,20 @@ public static class ConfigTemplateEngine
 
     private static void RemoveCaseInsensitive(JsonObject obj, string key)
     {
-        string? existing = null;
+        List<string>? matches = null;
         foreach (var kv in obj)
         {
             if (kv.Key.Equals(key, StringComparison.OrdinalIgnoreCase))
             {
-                existing = kv.Key;
-                break;
+                matches ??= [];
+                matches.Add(kv.Key);
             }
         }
-        if (existing is not null)
-            obj.Remove(existing);
+        if (matches is not null)
+        {
+            foreach (var existing in matches)
+                obj.Remove(existing);
+        }
     }
 
     private static string? ReadOptionalString(JsonObject obj, string key)
@@ -1237,6 +1413,8 @@ public static class UnifiedDiffBuilder
 
     private sealed record EditStep(Op Op, string Line, int OldLine, int NewLine);
 
+    private const long MaxLcsCells = 250_000;
+
     private static List<EditStep> ComputeDiff(string[] a, string[] b)
     {
         // Trim common prefix and suffix to keep the LCS table tiny.
@@ -1251,17 +1429,6 @@ public static class UnifiedDiffBuilder
         var m = a.Length - prefix - suffix;
         var n = b.Length - prefix - suffix;
 
-        var dp = new int[m + 1, n + 1];
-        for (var i = m - 1; i >= 0; i--)
-        {
-            for (var j = n - 1; j >= 0; j--)
-            {
-                dp[i, j] = a[prefix + i] == b[prefix + j]
-                    ? dp[i + 1, j + 1] + 1
-                    : Math.Max(dp[i + 1, j], dp[i, j + 1]);
-            }
-        }
-
         var result = new List<EditStep>(a.Length + b.Length);
         var oldLine = 1;
         var newLine = 1;
@@ -1269,31 +1436,53 @@ public static class UnifiedDiffBuilder
         for (var k = 0; k < prefix; k++)
             result.Add(new EditStep(Op.Equal, a[k], oldLine++, newLine++));
 
-        var ai = 0;
-        var bi = 0;
-        while (ai < m && bi < n)
+        // Guard against quadratic memory/CPU blowups on very large diffs: fall back to a coarse single hunk.
+        if ((long)m * n > MaxLcsCells)
         {
-            if (a[prefix + ai] == b[prefix + bi])
-            {
-                result.Add(new EditStep(Op.Equal, a[prefix + ai], oldLine++, newLine++));
-                ai++;
-                bi++;
-            }
-            else if (dp[ai + 1, bi] >= dp[ai, bi + 1])
-            {
-                result.Add(new EditStep(Op.Delete, a[prefix + ai], oldLine++, newLine));
-                ai++;
-            }
-            else
-            {
-                result.Add(new EditStep(Op.Insert, b[prefix + bi], oldLine, newLine++));
-                bi++;
-            }
+            for (var i = 0; i < m; i++)
+                result.Add(new EditStep(Op.Delete, a[prefix + i], oldLine++, newLine));
+            for (var j = 0; j < n; j++)
+                result.Add(new EditStep(Op.Insert, b[prefix + j], oldLine, newLine++));
         }
-        while (ai < m)
-            result.Add(new EditStep(Op.Delete, a[prefix + ai++], oldLine++, newLine));
-        while (bi < n)
-            result.Add(new EditStep(Op.Insert, b[prefix + bi++], oldLine, newLine++));
+        else
+        {
+            var dp = new int[m + 1, n + 1];
+            for (var i = m - 1; i >= 0; i--)
+            {
+                for (var j = n - 1; j >= 0; j--)
+                {
+                    dp[i, j] = a[prefix + i] == b[prefix + j]
+                        ? dp[i + 1, j + 1] + 1
+                        : Math.Max(dp[i + 1, j], dp[i, j + 1]);
+                }
+            }
+
+            var ai = 0;
+            var bi = 0;
+            while (ai < m && bi < n)
+            {
+                if (a[prefix + ai] == b[prefix + bi])
+                {
+                    result.Add(new EditStep(Op.Equal, a[prefix + ai], oldLine++, newLine++));
+                    ai++;
+                    bi++;
+                }
+                else if (dp[ai + 1, bi] >= dp[ai, bi + 1])
+                {
+                    result.Add(new EditStep(Op.Delete, a[prefix + ai], oldLine++, newLine));
+                    ai++;
+                }
+                else
+                {
+                    result.Add(new EditStep(Op.Insert, b[prefix + bi], oldLine, newLine++));
+                    bi++;
+                }
+            }
+            while (ai < m)
+                result.Add(new EditStep(Op.Delete, a[prefix + ai++], oldLine++, newLine));
+            while (bi < n)
+                result.Add(new EditStep(Op.Insert, b[prefix + bi++], oldLine, newLine++));
+        }
 
         for (var k = 0; k < suffix; k++)
             result.Add(new EditStep(Op.Equal, a[a.Length - suffix + k], oldLine++, newLine++));

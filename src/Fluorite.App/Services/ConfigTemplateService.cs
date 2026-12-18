@@ -24,8 +24,14 @@ public sealed class ConfigTemplateService(
     InstanceRegistry registry,
     DeveloperService developer,
     DiscordService discord,
-    OtherLaunchersService launchers)
+    OtherLaunchersService launchers) : IDisposable
 {
+    // Serialize opens before reading current state so a second template queued behind an open dialog
+    // computes its diff against the post-apply state rather than stale settings.
+    private readonly SemaphoreSlim _openGate = new(1, 1);
+
+    public void Dispose() => _openGate.Dispose();
+
     /// <summary>Raised on the UI thread after a config template has been confirmed and applied.</summary>
     public event EventHandler<ConfigTemplateAppliedEventArgs>? Applied;
 
@@ -55,51 +61,59 @@ public sealed class ConfigTemplateService(
         if (string.IsNullOrWhiteSpace(path))
             return false;
 
-        ConfigTemplateDocument template;
-        IReadOnlyList<string> warnings;
+        await _openGate.WaitAsync();
         try
         {
-            (template, warnings) = await Task.Run(() => ConfigTemplateEngine.LoadFile(path));
-        }
-        catch (Exception ex) when (ex is ConfigTemplateException or IOException or UnauthorizedAccessException)
-        {
-            await Dialogs.ShowMessageAsync(Loc.Get("ConfigTemplate_ReadFailedTitle"), ex.Message);
-            return false;
-        }
-
-        IReadOnlyList<GameInstance> instances = [];
-        if (template.Instance is not null)
-        {
+            ConfigTemplateDocument template;
+            IReadOnlyList<string> warnings;
             try
             {
-                instances = (await registry.GetInstancesAsync())
-                    .OrderBy(i => i.Name, StringComparer.CurrentCultureIgnoreCase)
-                    .ToList();
+                (template, warnings) = await Task.Run(() => ConfigTemplateEngine.LoadFile(path));
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            catch (Exception ex) when (ex is ConfigTemplateException or IOException or UnauthorizedAccessException)
             {
-                instances = [];
+                await Dialogs.ShowMessageAsync(Loc.Get("ConfigTemplate_ReadFailedTitle"), ex.Message);
+                return false;
             }
+
+            IReadOnlyList<GameInstance> instances = [];
+            if (template.Instance is not null)
+            {
+                try
+                {
+                    instances = (await registry.GetInstancesAsync())
+                        .OrderBy(i => i.Name, StringComparer.CurrentCultureIgnoreCase)
+                        .ToList();
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    instances = [];
+                }
+            }
+
+            var confirmed = await ConfigTemplateDialog.ShowConfirmAsync(
+                template,
+                warnings,
+                path,
+                settings.Current,
+                instances,
+                preferredInstance);
+
+            if (confirmed is null)
+                return false;
+
+            return await ApplyConfirmedAsync(confirmed);
         }
-
-        var confirmed = await ConfigTemplateDialog.ShowConfirmAsync(
-            template,
-            warnings,
-            path,
-            settings.Current,
-            instances,
-            preferredInstance);
-
-        if (confirmed is null)
-            return false;
-
-        return await ApplyConfirmedAsync(confirmed);
+        finally
+        {
+            _openGate.Release();
+        }
     }
 
     /// <summary>Exports current launcher and/or instance settings as a shareable <c>.flconfig</c> file.</summary>
     public async Task<string?> ExportAsync(GameInstance? preferredInstance = null)
     {
-        if (Dialogs.Owner is not { } window)
+        if (Dialogs.Owner is null)
             return null;
 
         IReadOnlyList<GameInstance> instances;
@@ -126,7 +140,10 @@ public sealed class ConfigTemplateService(
                 : choice.Instance is not null ? $"{choice.Instance.Name}-config" : "fluorite-config",
             "fluorite-config");
 
-        var picker = new Microsoft.Windows.Storage.Pickers.FileSavePicker(window.AppWindow.Id)
+        if (Dialogs.Owner is not { } owner)
+            return null;
+
+        var picker = new Microsoft.Windows.Storage.Pickers.FileSavePicker(owner.AppWindow.Id)
         {
             SuggestedFileName = suggestedStem,
             DefaultFileExtension = ConfigTemplateEngine.FileExtension,
@@ -148,7 +165,7 @@ public sealed class ConfigTemplateService(
 
         try
         {
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"/select,\"{savePath}\"") { UseShellExecute = false });
+            using var _ = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"/select,\"{savePath}\"") { UseShellExecute = false });
         }
         catch (System.ComponentModel.Win32Exception)
         {
@@ -161,41 +178,61 @@ public sealed class ConfigTemplateService(
         var plan = confirmed.Plan;
         var launcherChanged = false;
         var updatedInstanceIds = new List<string>();
+        Exception? applyError = null;
 
         try
         {
-            if (plan.LauncherPlan is { HasChanges: true, MergedLauncherSettings: { } mergedLauncher })
-            {
-                ConfigTemplateEngine.CopyInPlace(mergedLauncher, settings.Current);
-                settings.Save();
-                launcherChanged = true;
-            }
-
+            // Apply instance changes before replacing launcher ExternalRoots so instances in removed roots still resolve,
+            // and use UpdateAsync so concurrent writes to Stats/Notes/Components/Uuid are preserved on disk.
             if (plan.InstancePlans.Count > 0)
             {
                 var byId = confirmed.SelectedInstances.ToDictionary(i => i.Id, StringComparer.OrdinalIgnoreCase);
                 foreach (var instPlan in plan.InstancePlans)
                 {
-                    if (!instPlan.HasChanges || instPlan.MergedInstanceSettings is null || instPlan.TargetId is null)
+                    if (!instPlan.HasChanges || instPlan.MergedInstanceSettings is not { } mergedInstance || instPlan.TargetId is null)
                         continue;
                     if (!byId.TryGetValue(instPlan.TargetId, out var instance))
                         continue;
-                    ConfigTemplateEngine.CopyInPlace(instPlan.MergedInstanceSettings, instance.Manifest.Settings);
-                    await registry.SaveAsync(instance);
+                    await registry.UpdateAsync(instance, manifest => ConfigTemplateEngine.CopyInPlace(mergedInstance, manifest.Settings));
+                    ConfigTemplateEngine.CopyInPlace(mergedInstance, instance.Manifest.Settings);
                     updatedInstanceIds.Add(instance.Id);
                 }
             }
+
+            if (plan.LauncherPlan is { HasChanges: true, MergedLauncherSettings: { } mergedLauncher })
+            {
+                var rollbackSnapshot = new LauncherSettings();
+                ConfigTemplateEngine.CopyInPlace(settings.Current, rollbackSnapshot);
+                try
+                {
+                    ConfigTemplateEngine.CopyInPlace(mergedLauncher, settings.Current);
+                    settings.Save();
+                    launcherChanged = true;
+                }
+                catch
+                {
+                    ConfigTemplateEngine.CopyInPlace(rollbackSnapshot, settings.Current);
+                    throw;
+                }
+            }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
-            await Dialogs.ShowMessageAsync(Loc.Get("ConfigTemplate_ApplyFailedTitle"), ex.Message);
+            applyError = ex;
+        }
+        finally
+        {
+            if (launcherChanged)
+                SyncLauncherRuntimeState(plan);
+            if (launcherChanged || updatedInstanceIds.Count > 0)
+                Applied?.Invoke(this, new ConfigTemplateAppliedEventArgs(launcherChanged, updatedInstanceIds, plan.RequiresRestart));
+        }
+
+        if (applyError is not null)
+        {
+            await Dialogs.ShowMessageAsync(Loc.Get("ConfigTemplate_ApplyFailedTitle"), applyError.Message);
             return false;
         }
-
-        if (launcherChanged)
-            SyncLauncherRuntimeState(plan);
-
-        Applied?.Invoke(this, new ConfigTemplateAppliedEventArgs(launcherChanged, updatedInstanceIds, plan.RequiresRestart));
 
         var count = plan.TotalChangeCount;
         var appliedMessage = count == 1
@@ -232,7 +269,8 @@ public sealed class ConfigTemplateService(
         settingsVm.SyncFromCurrent(markRestartRequired: plan.RequiresRestart);
 
         var devVm = App.Get<DeveloperOptionsViewModel>();
-        devVm.SyncFromSettings();
+        var devRequiresRestart = plan.LauncherPlan?.Changes.Any(c => c.Section == "developer" && c.RequiresRestart) ?? false;
+        devVm.SyncFromSettings(markRestartRequired: devRequiresRestart);
         developer.ApplyAll();
         developer.NotifyChanged();
 
@@ -250,6 +288,13 @@ public sealed class ConfigTemplateService(
             if (lp.Changes.Any(c => c.KeyPath.Equals("rememberSessions", StringComparison.OrdinalIgnoreCase))
                 && !settings.Current.RememberSessions)
                 App.Get<GameRunner>().CleanupOnOptOut();
+            if (lp.Changes.Any(c =>
+                c.KeyPath.Equals("librarySort", StringComparison.OrdinalIgnoreCase)
+                || c.KeyPath.Equals("libraryListView", StringComparison.OrdinalIgnoreCase)
+                || c.KeyPath.Equals("collapsedGroups", StringComparison.OrdinalIgnoreCase)
+                || c.KeyPath.Equals("createdGroups", StringComparison.OrdinalIgnoreCase)
+                || c.KeyPath.Equals("hiddenGroups", StringComparison.OrdinalIgnoreCase)))
+                App.Get<LibraryViewModel>().SyncFromSettings();
         }
     }
 }

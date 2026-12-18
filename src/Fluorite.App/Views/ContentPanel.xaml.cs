@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Fluorite.App.Services;
 using Fluorite.App.ViewModels;
 using Microsoft.UI.Xaml;
@@ -337,7 +338,20 @@ public sealed partial class ContentPanel : UserControl
         if (ViewModel is not { Location: not null } vm || !e.DataView.Contains(StandardDataFormats.StorageItems))
             return;
         e.Handled = true;
-        var items = await e.DataView.GetStorageItemsAsync();
+        var deferral = e.GetDeferral();
+        IReadOnlyList<IStorageItem> items;
+        try
+        {
+            items = await e.DataView.GetStorageItemsAsync();
+        }
+        catch (Exception ex) when (ex is COMException or IOException or UnauthorizedAccessException)
+        {
+            return;
+        }
+        finally
+        {
+            deferral.Complete();
+        }
         var dropped = items.OfType<StorageFile>().Select(f => f.Path).ToList();
         var template = dropped.FirstOrDefault(ConfigTemplateService.HasTemplateExtension);
         var remaining = dropped.Where(p => !ConfigTemplateService.HasTemplateExtension(p)).ToList();
