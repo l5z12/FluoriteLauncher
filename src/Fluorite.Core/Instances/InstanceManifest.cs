@@ -38,7 +38,7 @@ public sealed class ComponentRef
 /// <summary>Per-instance overrides; null means "inherit from group/global".</summary>
 public sealed class InstanceSettings
 {
-    [ConfigOption("Instance_JavaPath/Header")]
+    [ConfigOption(ConfigOptionTraits.Sensitive, "Instance_JavaPath/Header")]
     public string? JavaPath { get; set; }
 
     [ConfigOption("Instance_MaxMemory/Header")]
@@ -47,13 +47,13 @@ public sealed class InstanceSettings
     [ConfigOption("Instance_MinMemory/Header")]
     public int? MinMemoryMb { get; set; }
 
-    [ConfigOption("Instance_JvmArgs/Header")]
+    [ConfigOption(ConfigOptionTraits.Sensitive, "Instance_JvmArgs/Header")]
     public string? JvmArguments { get; set; }
 
-    [ConfigOption("Instance_GameArgs/Header")]
+    [ConfigOption(ConfigOptionTraits.Sensitive, "Instance_GameArgs/Header")]
     public string? GameArguments { get; set; }
 
-    [ConfigOption("Instance_EnvironmentVars/Header")]
+    [ConfigOption(ConfigOptionTraits.Sensitive | ConfigOptionTraits.MayContainSecrets, "Instance_EnvironmentVars/Header")]
     public Dictionary<string, string>? Environment { get; set; }
 
     [ConfigOption("Settings_ResolutionWidth/Header")]
@@ -74,7 +74,7 @@ public sealed class InstanceSettings
     [ConfigOption(ConfigOptionTraits.Sensitive, "Instance_WrapperCommand/Header")]
     public string? WrapperCommand { get; set; }
 
-    [ConfigOption("Instance_Account/Header")]
+    [ConfigOption(ConfigOptionTraits.MayContainSecrets, "Instance_Account/Header")]
     public string? DefaultAccountId { get; set; }
 
     /// <summary>On an ARM64 PC; null means automatic (native where possible).</summary>

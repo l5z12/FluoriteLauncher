@@ -1972,7 +1972,7 @@
   <data name="ConfigTemplate_AuthorUnverified" xml:space="preserve"><value>Unverified</value></data>
   <data name="ConfigTemplate_AuthorUnverifiedTip" xml:space="preserve"><value>Self-reported in the file; cannot be verified.</value></data>
   <data name="ConfigTemplate_SensitiveTitle" xml:space="preserve"><value>Review sensitive changes carefully</value></data>
-  <data name="ConfigTemplate_SensitiveMessage" xml:space="preserve"><value>This template changes sensitive settings (launch commands, proxies, API/auth overrides, external folders, or developer options). Only apply templates you trust.</value></data>
+  <data name="ConfigTemplate_SensitiveMessage" xml:space="preserve"><value>This template changes sensitive settings (Java path, JVM/game arguments, environment variables, commands, proxies, API/auth overrides, or developer options). Only apply templates you trust.</value></data>
   <data name="ConfigTemplate_UnknownKeysTitle" xml:space="preserve"><value>Unrecognized keys skipped</value></data>
   <data name="ConfigTemplate_UnknownKeysMessage" xml:space="preserve"><value>Ignored by this version: {0}</value></data>
   <data name="ConfigTemplate_RestartNote" xml:space="preserve"><value>Some changes take effect after restarting Fluorite.</value></data>
@@ -1996,6 +1996,7 @@
   <data name="ConfigTemplate_SectionDeveloper" xml:space="preserve"><value>Developer options</value></data>
   <data name="ConfigTemplate_SectionInstance" xml:space="preserve"><value>Instance: {0}</value></data>
   <data name="ConfigTemplate_BadgeSensitive" xml:space="preserve"><value>Sensitive</value></data>
+  <data name="ConfigTemplate_BadgePrivate" xml:space="preserve"><value>Private</value></data>
   <data name="ConfigTemplate_BadgeRestart" xml:space="preserve"><value>Restart</value></data>
   <data name="ConfigTemplate_KindAdded" xml:space="preserve"><value>Added</value></data>
   <data name="ConfigTemplate_KindRemoved" xml:space="preserve"><value>Removed</value></data>
@@ -2016,6 +2017,15 @@
   <data name="ConfigTemplate_ExportIncludeDeveloper" xml:space="preserve"><value>Include developer options</value></data>
   <data name="ConfigTemplate_ExportIncludeInstance" xml:space="preserve"><value>Include instance settings</value></data>
   <data name="ConfigTemplate_ExportConfirm" xml:space="preserve"><value>Export…</value></data>
+  <data name="ConfigTemplate_ExportViewFields" xml:space="preserve"><value>Fields</value></data>
+  <data name="ConfigTemplate_ExportViewJson" xml:space="preserve"><value>JSON</value></data>
+  <data name="ConfigTemplate_ExportViewModeA11y" xml:space="preserve"><value>Export preview mode</value></data>
+  <data name="ConfigTemplate_ExportCountZero" xml:space="preserve"><value>Preview (no settings)</value></data>
+  <data name="ConfigTemplate_ExportCountOne" xml:space="preserve"><value>Preview (1 setting)</value></data>
+  <data name="ConfigTemplate_ExportCountMany" xml:space="preserve"><value>Preview ({0} settings)</value></data>
+  <data name="ConfigTemplate_ExportCountSelected" xml:space="preserve"><value>Preview ({0} of {1})</value></data>
+  <data name="ConfigTemplate_ExportEmptyHint" xml:space="preserve"><value>No customized settings yet. Uncheck "Only customized settings" or include an instance.</value></data>
+  <data name="ConfigTemplate_ExportSensitiveNote" xml:space="preserve"><value>May contain API keys, credentials, or private environment variables. Review before sharing.</value></data>
   <data name="ConfigTemplate_FileType" xml:space="preserve"><value>Fluorite config template</value></data>
   <data name="ConfigTemplate_ReadFailedTitle" xml:space="preserve"><value>Couldn't read config template</value></data>
   <data name="ConfigTemplate_ExportFailedTitle" xml:space="preserve"><value>Couldn't export config template</value></data>

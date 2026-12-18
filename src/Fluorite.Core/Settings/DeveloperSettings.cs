@@ -52,7 +52,7 @@ public sealed class DeveloperSettings
     // ── Game launch & JVM ────────────────────────────────────────────────
 
     /// <summary>Attach a JDWP remote debugging agent to every launched Minecraft JVM.</summary>
-    [ConfigOption("Dev_Jdwp/Header")]
+    [ConfigOption(ConfigOptionTraits.SensitiveWhenEnabled, "Dev_Jdwp/Header")]
     public bool EnableJdwp { get; set; }
 
     /// <summary>TCP port the JDWP agent listens on (1024–65535).</summary>
@@ -138,7 +138,7 @@ public sealed class DeveloperSettings
     public string? MicrosoftAuthorityOverride { get; set; }
 
     /// <summary>Overrides the CurseForge for Studios API key (empty = env var or build-time key).</summary>
-    [ConfigOption(ConfigOptionTraits.RequiresRestart | ConfigOptionTraits.Sensitive, "Dev_CurseForgeKey/Header")]
+    [ConfigOption(ConfigOptionTraits.RequiresRestart | ConfigOptionTraits.Sensitive | ConfigOptionTraits.MayContainSecrets, "Dev_CurseForgeKey/Header")]
     public string? CurseForgeApiKeyOverride { get; set; }
 
     /// <summary>Overrides the Discord Rich Presence application ID (numeric snowflake; empty = env var or build-time ID).</summary>
@@ -162,7 +162,7 @@ public sealed class DeveloperSettings
     public string? HttpUserAgentOverride { get; set; }
 
     /// <summary>Explicit HTTP/HTTPS proxy URI (e.g. http://127.0.0.1:8888 for Fiddler/mitmproxy; empty = system proxy).</summary>
-    [ConfigOption(ConfigOptionTraits.RequiresRestart | ConfigOptionTraits.Sensitive, "Dev_HttpProxy/Header")]
+    [ConfigOption(ConfigOptionTraits.RequiresRestart | ConfigOptionTraits.Sensitive | ConfigOptionTraits.MayContainSecrets, "Dev_HttpProxy/Header")]
     public string? HttpProxyOverride { get; set; }
 
     public int ClampedJdwpPort => Math.Clamp(JdwpPort, MinJdwpPort, MaxJdwpPort);

@@ -18,14 +18,17 @@ public enum ConfigOptionTraits
     /// <summary>Changing this setting takes effect after restarting Fluorite.</summary>
     RequiresRestart = 1 << 0,
 
-    /// <summary>Security/trust-sensitive setting (external commands, proxies, auth/API overrides, external folders).</summary>
+    /// <summary>Security/trust-sensitive setting when importing/applying (code execution, commands, proxies, auth/API overrides, external folders).</summary>
     Sensitive = 1 << 1,
 
-    /// <summary>Sensitive only when turned on (<c>true</c>), e.g. enabling Developer options.</summary>
+    /// <summary>Sensitive on import only when turned on (<c>true</c>), e.g. enabling Developer options or JDWP.</summary>
     SensitiveWhenEnabled = 1 << 2,
 
     /// <summary>Runtime/UI state omitted when exporting non-default launcher settings as a shareable template.</summary>
     Ephemeral = 1 << 3,
+
+    /// <summary>May hold personal credentials, API keys, or private environment data when exporting to share.</summary>
+    MayContainSecrets = 1 << 4,
 }
 
 /// <summary>
@@ -81,6 +84,17 @@ public enum ConfigTargetKind
 {
     Launcher,
     Instance,
+}
+
+/// <summary>One concrete setting entry included inside a <see cref="ConfigTemplateDocument"/> (used for export preview).</summary>
+public sealed record ConfigExportEntry(
+    string Section,
+    string KeyPath,
+    string? LabelKey,
+    string? Value,
+    bool MayContainSecrets)
+{
+    public string SelectionKey => $"{Section}:{KeyPath}";
 }
 
 /// <summary>One concrete field-level change produced when applying a template to a target config.</summary>
@@ -500,7 +514,7 @@ public static class ConfigTemplateEngine
         }
     }
 
-    /// <summary>Creates a shareable template from current launcher and/or instance settings.</summary>
+    /// <summary>Creates a shareable template from current launcher, developer, and/or instance settings.</summary>
     public static ConfigTemplateDocument CreateTemplate(
         LauncherSettings? launcher = null,
         InstanceSettings? instance = null,
@@ -508,10 +522,11 @@ public static class ConfigTemplateEngine
         bool includeDeveloper = false,
         string? name = null,
         string? description = null,
-        string? author = null)
+        string? author = null,
+        bool includeLauncherSettings = true)
     {
         JsonObject? launcherObj = null;
-        if (launcher is not null)
+        if (launcher is not null && (includeLauncherSettings || includeDeveloper))
         {
             var currentNode = ToJsonObject(launcher, FluoriteJsonContext.Default.LauncherSettings);
             var defaultNode = ToJsonObject(new LauncherSettings(), FluoriteJsonContext.Default.LauncherSettings);
@@ -523,8 +538,6 @@ public static class ConfigTemplateEngine
                     continue;
                 var key = prop.Name;
                 if (key.Equals("formatVersion", StringComparison.OrdinalIgnoreCase))
-                    continue;
-                if (onlyNonDefaultLauncher && (LookupMetadata("launcher", key)?.Flags.HasFlag(ConfigOptionTraits.Ephemeral) ?? false))
                     continue;
 
                 if (key.Equals("developer", StringComparison.OrdinalIgnoreCase))
@@ -538,6 +551,11 @@ public static class ConfigTemplateEngine
                         launcherObj["developer"] = exportedDev;
                     continue;
                 }
+
+                if (!includeLauncherSettings)
+                    continue;
+                if (onlyNonDefaultLauncher && (LookupMetadata("launcher", key)?.Flags.HasFlag(ConfigOptionTraits.Ephemeral) ?? false))
+                    continue;
 
                 currentNode.TryGetPropertyValue(key, out var curVal);
                 defaultNode.TryGetPropertyValue(key, out var defVal);
@@ -572,6 +590,143 @@ public static class ConfigTemplateEngine
     {
         ArgumentNullException.ThrowIfNull(document);
         return JsonSerializer.Serialize(document, FluoriteJsonContext.Default.ConfigTemplateDocument);
+    }
+
+    /// <summary>Lists every setting entry contained in <paramref name="document"/> using declarative <see cref="ConfigOptionAttribute"/> metadata.</summary>
+    public static IReadOnlyList<ConfigExportEntry> InspectEntries(ConfigTemplateDocument document)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        var entries = new List<ConfigExportEntry>();
+
+        if (document.Launcher is not null)
+        {
+            foreach (var (key, value) in document.Launcher)
+            {
+                if (key.Equals("developer", StringComparison.OrdinalIgnoreCase) && value is JsonObject devObj)
+                {
+                    foreach (var (devKey, devVal) in devObj)
+                        entries.Add(BuildExportEntry("developer", $"developer.{devKey}", devKey, devVal));
+                    continue;
+                }
+                if (key.Equals("mainWindow", StringComparison.OrdinalIgnoreCase) && value is JsonObject mwObj)
+                {
+                    foreach (var (mwKey, mwVal) in mwObj)
+                        entries.Add(BuildExportEntry("launcher", $"mainWindow.{mwKey}", mwKey, mwVal));
+                    continue;
+                }
+                entries.Add(BuildExportEntry("launcher", key, key, value));
+            }
+        }
+
+        if (document.Instance is not null)
+        {
+            foreach (var (key, value) in document.Instance)
+            {
+                if (key.Equals("environment", StringComparison.OrdinalIgnoreCase) && value is JsonObject envObj)
+                {
+                    foreach (var (envKey, envVal) in envObj)
+                        entries.Add(BuildExportEntry("instance", $"environment.{envKey}", "environment", envVal));
+                    continue;
+                }
+                entries.Add(BuildExportEntry("instance", key, key, value));
+            }
+        }
+
+        return entries;
+    }
+
+    /// <summary>
+    /// Returns a copy of <paramref name="document"/> keeping only entries whose <see cref="ConfigExportEntry.SelectionKey"/>
+    /// is not in <paramref name="excludedKeys"/>. Empty sections and sub-objects are omitted.
+    /// </summary>
+    public static ConfigTemplateDocument FilterTemplate(ConfigTemplateDocument document, IReadOnlySet<string> excludedKeys)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(excludedKeys);
+
+        JsonObject? launcher = null;
+        if (document.Launcher is not null)
+        {
+            var filtered = new JsonObject();
+            foreach (var (key, value) in document.Launcher)
+            {
+                if (key.Equals("developer", StringComparison.OrdinalIgnoreCase) && value is JsonObject devObj)
+                {
+                    var filteredDev = new JsonObject();
+                    foreach (var (devKey, devVal) in devObj)
+                    {
+                        if (!excludedKeys.Contains($"developer:developer.{devKey}"))
+                            filteredDev[devKey] = devVal?.DeepClone();
+                    }
+                    if (filteredDev.Count > 0)
+                        filtered["developer"] = filteredDev;
+                    continue;
+                }
+                if (key.Equals("mainWindow", StringComparison.OrdinalIgnoreCase) && value is JsonObject mwObj)
+                {
+                    var filteredMw = new JsonObject();
+                    foreach (var (mwKey, mwVal) in mwObj)
+                    {
+                        if (!excludedKeys.Contains($"launcher:mainWindow.{mwKey}"))
+                            filteredMw[mwKey] = mwVal?.DeepClone();
+                    }
+                    if (filteredMw.Count > 0)
+                        filtered["mainWindow"] = filteredMw;
+                    continue;
+                }
+                if (!excludedKeys.Contains($"launcher:{key}"))
+                    filtered[key] = value?.DeepClone();
+            }
+            if (filtered.Count > 0)
+                launcher = filtered;
+        }
+
+        JsonObject? instance = null;
+        if (document.Instance is not null)
+        {
+            var filtered = new JsonObject();
+            foreach (var (key, value) in document.Instance)
+            {
+                if (key.Equals("environment", StringComparison.OrdinalIgnoreCase) && value is JsonObject envObj)
+                {
+                    var filteredEnv = new JsonObject();
+                    foreach (var (envKey, envVal) in envObj)
+                    {
+                        if (!excludedKeys.Contains($"instance:environment.{envKey}"))
+                            filteredEnv[envKey] = envVal?.DeepClone();
+                    }
+                    if (filteredEnv.Count > 0)
+                        filtered["environment"] = filteredEnv;
+                    continue;
+                }
+                if (!excludedKeys.Contains($"instance:{key}"))
+                    filtered[key] = value?.DeepClone();
+            }
+            if (filtered.Count > 0)
+                instance = filtered;
+        }
+
+        return new ConfigTemplateDocument
+        {
+            FormatVersion = document.FormatVersion,
+            Name = document.Name,
+            Description = document.Description,
+            Author = document.Author,
+            Launcher = launcher,
+            Instance = instance,
+        };
+    }
+
+    private static ConfigExportEntry BuildExportEntry(string section, string keyPath, string propertyName, JsonNode? value)
+    {
+        var meta = LookupMetadata(section, propertyName);
+        var flags = meta?.Flags ?? ConfigOptionTraits.None;
+        return new ConfigExportEntry(
+            section,
+            keyPath,
+            meta?.LabelKey,
+            FormatDisplayValue(value),
+            MayContainSecrets: flags.HasFlag(ConfigOptionTraits.MayContainSecrets));
     }
 
     // ── Patch merging ────────────────────────────────────────────────────

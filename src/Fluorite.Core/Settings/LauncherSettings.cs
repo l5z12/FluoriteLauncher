@@ -213,10 +213,10 @@ public sealed class LauncherSettings
     [ConfigOption("Settings_Priority/Header")]
     public Launch.GameProcessPriority ProcessPriority { get; set; } = Launch.GameProcessPriority.Normal;
 
-    [ConfigOption("Settings_JvmArgs/Header")]
+    [ConfigOption(ConfigOptionTraits.Sensitive, "Settings_JvmArgs/Header")]
     public string? JvmArguments { get; set; }
 
-    [ConfigOption("Settings_Java/Header")]
+    [ConfigOption(ConfigOptionTraits.Sensitive, "Settings_Java/Header")]
     public string? JavaPath { get; set; }
 
     public bool AutoInstallJava { get; set; } = true;
@@ -378,7 +378,7 @@ public sealed class LauncherSettings
     public ShortcutLocation ShortcutLocation { get; set; } = ShortcutLocation.Desktop;
 
     /// <summary>Folder used when <see cref="ShortcutLocation"/> is <see cref="Settings.ShortcutLocation.CustomFolder"/>.</summary>
-    [ConfigOption("Settings_ShortcutFolder/Header")]
+    [ConfigOption(ConfigOptionTraits.Sensitive, "Settings_ShortcutFolder/Header")]
     public string? ShortcutFolder { get; set; }
 
     /// <summary>Which icon shortcuts created for instances, worlds and servers use.</summary>

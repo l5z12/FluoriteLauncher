@@ -114,22 +114,15 @@ public sealed class ConfigTemplateService(
             instances = [];
         }
 
-        var choice = await ConfigTemplateDialog.ShowExportAsync(instances, preferredInstance);
+        var choice = await ConfigTemplateDialog.ShowExportAsync(settings.Current, instances, preferredInstance);
         if (choice is null)
             return null;
 
-        var document = ConfigTemplateEngine.CreateTemplate(
-            launcher: choice.IncludeLauncher ? settings.Current : null,
-            instance: choice.Instance?.Manifest.Settings,
-            onlyNonDefaultLauncher: choice.OnlyNonDefaultLauncher,
-            includeDeveloper: choice.IncludeDeveloper,
-            name: choice.Name,
-            description: choice.Description,
-            author: choice.Author);
+        var document = choice.Document;
 
         var suggestedStem = FileNames.Safe(
-            !string.IsNullOrWhiteSpace(choice.Name)
-                ? choice.Name
+            !string.IsNullOrWhiteSpace(document.Name)
+                ? document.Name
                 : choice.Instance is not null ? $"{choice.Instance.Name}-config" : "fluorite-config",
             "fluorite-config");
 

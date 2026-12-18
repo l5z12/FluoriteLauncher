@@ -15,12 +15,7 @@ public sealed record ConfigTemplateConfirmResult(ConfigTemplatePlan Plan, IReadO
 
 /// <summary>Result of the export config template dialog.</summary>
 public sealed record ConfigTemplateExportChoice(
-    string? Name,
-    string? Description,
-    string? Author,
-    bool IncludeLauncher,
-    bool OnlyNonDefaultLauncher,
-    bool IncludeDeveloper,
+    ConfigTemplateDocument Document,
     GameInstance? Instance);
 
 /// <summary>
@@ -39,7 +34,24 @@ public static class ConfigTemplateDialog
         IReadOnlyList<GameInstance> availableInstances,
         GameInstance? preferredInstance)
     {
-        var rootPanel = new StackPanel { Spacing = 12, MinWidth = 600, MaxWidth = 680 };
+        var layout = new Grid
+        {
+            Width = 860,
+            Height = 460,
+            ColumnSpacing = 20,
+        };
+        layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(320) });
+        layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+        // ── Left column: metadata, warnings & target instances ───────────
+        var leftPanel = new StackPanel { Spacing = 10 };
+        var leftScroll = new ScrollViewer
+        {
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            Padding = new Thickness(0, 0, 12, 0),
+            Content = leftPanel,
+        };
+        layout.Children.Add(leftScroll);
 
         // ── Template metadata header ─────────────────────────────────────
         var displayName = !string.IsNullOrWhiteSpace(template.Name)
@@ -117,7 +129,7 @@ public static class ConfigTemplateDialog
         ToolTipService.SetToolTip(fileBlock, sourcePath);
         metaPanel.Children.Add(fileBlock);
 
-        rootPanel.Children.Add(new Border
+        leftPanel.Children.Add(new Border
         {
             Background = Brush("CardBackgroundFillColorDefaultBrush"),
             BorderBrush = Brush("CardStrokeColorDefaultBrush"),
@@ -153,9 +165,9 @@ public static class ConfigTemplateDialog
             IsOpen = false,
             Visibility = Visibility.Collapsed,
         };
-        rootPanel.Children.Add(sensitiveBar);
-        rootPanel.Children.Add(warningsBar);
-        rootPanel.Children.Add(restartBar);
+        leftPanel.Children.Add(sensitiveBar);
+        leftPanel.Children.Add(warningsBar);
+        leftPanel.Children.Add(restartBar);
 
         // ── Instance target selector (only when template has an instance patch) ──
         var instanceCheckboxes = new List<(GameInstance Instance, CheckBox Box)>();
@@ -218,20 +230,19 @@ public static class ConfigTemplateDialog
                     BorderThickness = new Thickness(1),
                     CornerRadius = new CornerRadius(6),
                     Padding = new Thickness(10, 6, 10, 6),
-                    Child = new ScrollViewer
-                    {
-                        MaxHeight = 132,
-                        VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                        Content = listPanel,
-                    },
+                    Child = listPanel,
                 });
             }
 
-            rootPanel.Children.Add(targetSection);
+            leftPanel.Children.Add(targetSection);
         }
 
-        // ── Diff header & view switcher (Changes | JSON diff) ────────────
-        var diffHeader = new Grid();
+        // ── Right column: clean diff preview (Changes | JSON diff) ───────
+        var diffPane = new Grid { RowSpacing = 8 };
+        diffPane.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        diffPane.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+
+        var diffHeader = new Grid { ColumnSpacing = 8 };
         diffHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         diffHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
@@ -239,7 +250,7 @@ public static class ConfigTemplateDialog
         {
             Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"],
             VerticalAlignment = VerticalAlignment.Center,
-            TextWrapping = TextWrapping.Wrap,
+            TextTrimming = TextTrimming.CharacterEllipsis,
         };
         diffHeader.Children.Add(summaryText);
 
@@ -249,15 +260,16 @@ public static class ConfigTemplateDialog
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(modeSwitcher, Loc.Get("ConfigTemplate_ViewModeA11y"));
         Grid.SetColumn(modeSwitcher, 1);
         diffHeader.Children.Add(modeSwitcher);
-        rootPanel.Children.Add(diffHeader);
+        diffPane.Children.Add(diffHeader);
 
-        // ── Diff content container ───────────────────────────────────────
+        var diffHost = new Grid();
+        Grid.SetRow(diffHost, 1);
+
         var fieldsPanel = new StackPanel { Spacing = 8 };
         var fieldsScroll = new ScrollViewer
         {
-            MaxHeight = 320,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            Padding = new Thickness(0, 0, 12, 0),
+            Padding = new Thickness(0, 0, 14, 4),
             Content = fieldsPanel,
         };
 
@@ -265,8 +277,17 @@ public static class ConfigTemplateDialog
         {
             FontFamily = s_mono,
             FontSize = 12,
+            LineHeight = 18,
+            LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
             IsTextSelectionEnabled = true,
             TextWrapping = TextWrapping.NoWrap,
+        };
+        var jsonDiffScroll = new ScrollViewer
+        {
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            Padding = new Thickness(12, 10, 16, 18),
+            Content = jsonDiffBlock,
         };
         var jsonDiffBorder = new Border
         {
@@ -274,37 +295,37 @@ public static class ConfigTemplateDialog
             BorderBrush = Brush("CardStrokeColorDefaultBrush"),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(6),
-            Padding = new Thickness(12, 10, 12, 10),
             Visibility = Visibility.Collapsed,
-            Child = new ScrollViewer
-            {
-                MaxHeight = 320,
-                HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                Content = jsonDiffBlock,
-            },
+            Child = jsonDiffScroll,
         };
 
         var emptyStateText = new TextBlock
         {
             Foreground = Brush("TextFillColorSecondaryBrush"),
             TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(0, 8, 0, 8),
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            TextAlignment = TextAlignment.Center,
+            Margin = new Thickness(16),
             Visibility = Visibility.Collapsed,
         };
 
-        rootPanel.Children.Add(emptyStateText);
-        rootPanel.Children.Add(fieldsScroll);
-        rootPanel.Children.Add(jsonDiffBorder);
+        diffHost.Children.Add(emptyStateText);
+        diffHost.Children.Add(fieldsScroll);
+        diffHost.Children.Add(jsonDiffBorder);
+        diffPane.Children.Add(diffHost);
+
+        Grid.SetColumn(diffPane, 1);
+        layout.Children.Add(diffPane);
 
         var dialog = Dialogs.Create(
             Loc.Get("ConfigTemplate_ConfirmTitle"),
-            Dialogs.Scroll(rootPanel, 580),
+            layout,
             primary: Loc.Get("ConfigTemplate_Apply"),
             close: Loc.Get("Common_CancelLabel"));
         // Safety-first: default focus on Cancel so accidental Enter never applies an external config.
         dialog.DefaultButton = ContentDialogButton.Close;
-        dialog.Resources["ContentDialogMaxWidth"] = 780d;
+        dialog.Resources["ContentDialogMaxWidth"] = 960d;
         Dialogs.FocusCloseOnOpen(dialog);
 
         ConfigTemplatePlan? currentPlan = null;
@@ -324,6 +345,8 @@ public static class ConfigTemplateDialog
             var showJson = modeSwitcher.SelectedIndex == 1;
             fieldsScroll.Visibility = showJson ? Visibility.Collapsed : Visibility.Visible;
             jsonDiffBorder.Visibility = showJson ? Visibility.Visible : Visibility.Collapsed;
+            if (showJson)
+                jsonDiffScroll.ChangeView(0, 0, null, disableAnimation: true);
         }
 
         void Rebuild()
@@ -434,11 +457,22 @@ public static class ConfigTemplateDialog
     }
 
     public static async Task<ConfigTemplateExportChoice?> ShowExportAsync(
+        LauncherSettings currentLauncher,
         IReadOnlyList<GameInstance> instances,
         GameInstance? preferredInstance)
     {
-        var panel = new StackPanel { Spacing = 10, MinWidth = 460 };
-        panel.Children.Add(Dialogs.Text(Loc.Get("ConfigTemplate_ExportHint"), secondary: true));
+        var layout = new Grid
+        {
+            Width = 860,
+            Height = 460,
+            ColumnSpacing = 20,
+        };
+        layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(320) });
+        layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+        // ── Left column: metadata & export options ───────────────────────
+        var optionsPanel = new StackPanel { Spacing = 10 };
+        optionsPanel.Children.Add(Dialogs.Text(Loc.Get("ConfigTemplate_ExportHint"), secondary: true));
 
         var nameBox = new TextBox
         {
@@ -447,38 +481,36 @@ public static class ConfigTemplateDialog
             Text = preferredInstance?.Name ?? "",
             MaxLength = 100,
         };
-        var descBox = new TextBox
-        {
-            Header = Loc.Get("ConfigTemplate_FieldDescription"),
-            PlaceholderText = Loc.Get("ConfigTemplate_FieldDescriptionPlaceholder"),
-            MaxLength = 240,
-        };
         var authorBox = new TextBox
         {
             Header = Loc.Get("ConfigTemplate_FieldAuthor"),
             PlaceholderText = Loc.Get("ConfigTemplate_FieldAuthorPlaceholder"),
             MaxLength = 80,
         };
-        panel.Children.Add(nameBox);
-        panel.Children.Add(descBox);
-        panel.Children.Add(authorBox);
+        var descBox = new TextBox
+        {
+            Header = Loc.Get("ConfigTemplate_FieldDescription"),
+            PlaceholderText = Loc.Get("ConfigTemplate_FieldDescriptionPlaceholder"),
+            MaxLength = 240,
+        };
+        optionsPanel.Children.Add(nameBox);
+        optionsPanel.Children.Add(authorBox);
+        optionsPanel.Children.Add(descBox);
 
         var includeLauncher = new CheckBox
         {
             Content = Loc.Get("ConfigTemplate_ExportIncludeLauncher"),
             IsChecked = preferredInstance is null,
         };
-        var onlyNonDefault = new CheckBox
-        {
-            Content = Loc.Get("ConfigTemplate_ExportOnlyChanged"),
-            IsChecked = true,
-            Margin = new Thickness(24, 0, 0, 0),
-        };
         var includeDeveloper = new CheckBox
         {
             Content = Loc.Get("ConfigTemplate_ExportIncludeDeveloper"),
             IsChecked = false,
-            Margin = new Thickness(24, 0, 0, 0),
+        };
+        var onlyNonDefault = new CheckBox
+        {
+            Content = Loc.Get("ConfigTemplate_ExportOnlyChanged"),
+            IsChecked = true,
         };
 
         var includeInstance = new CheckBox
@@ -505,51 +537,433 @@ public static class ConfigTemplateDialog
             instancePicker.SelectedIndex = 0;
         }
 
-        panel.Children.Add(includeLauncher);
-        panel.Children.Add(onlyNonDefault);
-        panel.Children.Add(includeDeveloper);
-        panel.Children.Add(includeInstance);
+        optionsPanel.Children.Add(includeLauncher);
+        optionsPanel.Children.Add(includeDeveloper);
+        optionsPanel.Children.Add(onlyNonDefault);
+        optionsPanel.Children.Add(includeInstance);
         if (instances.Count > 0)
-            panel.Children.Add(instancePicker);
+            optionsPanel.Children.Add(instancePicker);
+
+        var leftScroll = new ScrollViewer
+        {
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            Padding = new Thickness(0, 0, 12, 0),
+            Content = optionsPanel,
+        };
+        layout.Children.Add(leftScroll);
+
+        // ── Right column: live export preview ────────────────────────────
+        var previewPane = new Grid { RowSpacing = 8 };
+        previewPane.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        previewPane.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        previewPane.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+
+        var previewHeader = new Grid { ColumnSpacing = 8 };
+        previewHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        previewHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        previewHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var previewSummary = new TextBlock
+        {
+            Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"],
+            VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        };
+        previewHeader.Children.Add(previewSummary);
+
+        var quickSelect = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
+        var selectAllFieldsBtn = new HyperlinkButton { Content = Loc.Get("ConfigTemplate_SelectAll"), Padding = new Thickness(6, 2, 6, 2) };
+        var clearFieldsBtn = new HyperlinkButton { Content = Loc.Get("ConfigTemplate_SelectNone"), Padding = new Thickness(6, 2, 6, 2) };
+        quickSelect.Children.Add(selectAllFieldsBtn);
+        quickSelect.Children.Add(clearFieldsBtn);
+        Grid.SetColumn(quickSelect, 1);
+        previewHeader.Children.Add(quickSelect);
+
+        var previewMode = new Segmented { SelectedIndex = 0 };
+        previewMode.Items.Add(new SegmentedItem { Content = Loc.Get("ConfigTemplate_ExportViewFields") });
+        previewMode.Items.Add(new SegmentedItem { Content = Loc.Get("ConfigTemplate_ExportViewJson") });
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(previewMode, Loc.Get("ConfigTemplate_ExportViewModeA11y"));
+        Grid.SetColumn(previewMode, 2);
+        previewHeader.Children.Add(previewMode);
+        previewPane.Children.Add(previewHeader);
+
+        var sensitiveBar = new InfoBar
+        {
+            Severity = InfoBarSeverity.Warning,
+            IsClosable = false,
+            Message = Loc.Get("ConfigTemplate_ExportSensitiveNote"),
+            IsOpen = false,
+            Visibility = Visibility.Collapsed,
+        };
+        Grid.SetRow(sensitiveBar, 1);
+        previewPane.Children.Add(sensitiveBar);
+
+        var previewContentHost = new Grid();
+        Grid.SetRow(previewContentHost, 2);
+
+        var previewFields = new StackPanel { Spacing = 6 };
+        var previewFieldsScroll = new ScrollViewer
+        {
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            Padding = new Thickness(0, 0, 12, 0),
+            Content = previewFields,
+        };
+
+        var previewJsonText = new TextBlock
+        {
+            FontFamily = s_mono,
+            FontSize = 12,
+            LineHeight = 18,
+            LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
+            IsTextSelectionEnabled = true,
+            TextWrapping = TextWrapping.NoWrap,
+            Foreground = Brush("TextFillColorSecondaryBrush"),
+        };
+        var previewJsonScroll = new ScrollViewer
+        {
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            Padding = new Thickness(12, 10, 16, 18),
+            Content = previewJsonText,
+        };
+        var previewJsonBorder = new Border
+        {
+            Background = Brush("CardBackgroundFillColorDefaultBrush"),
+            BorderBrush = Brush("CardStrokeColorDefaultBrush"),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(6),
+            Visibility = Visibility.Collapsed,
+            Child = previewJsonScroll,
+        };
+
+        var emptyHint = new TextBlock
+        {
+            Text = Loc.Get("ConfigTemplate_ExportEmptyHint"),
+            Foreground = Brush("TextFillColorSecondaryBrush"),
+            TextWrapping = TextWrapping.Wrap,
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            TextAlignment = TextAlignment.Center,
+            Margin = new Thickness(16),
+            Visibility = Visibility.Collapsed,
+        };
+
+        previewContentHost.Children.Add(emptyHint);
+        previewContentHost.Children.Add(previewFieldsScroll);
+        previewContentHost.Children.Add(previewJsonBorder);
+        previewPane.Children.Add(previewContentHost);
+
+        Grid.SetColumn(previewPane, 1);
+        layout.Children.Add(previewPane);
 
         var dialog = Dialogs.Create(
             Loc.Get("ConfigTemplate_ExportTitle"),
-            Dialogs.Scroll(panel, 520),
+            layout,
             primary: Loc.Get("ConfigTemplate_ExportConfirm"),
             close: Loc.Get("Common_CancelLabel"));
+        dialog.Resources["ContentDialogMaxWidth"] = 960d;
 
-        void UpdateEnabled()
+        ConfigTemplateDocument? fullDoc = null;
+        ConfigTemplateDocument? filteredDoc = null;
+        IReadOnlyList<ConfigExportEntry> currentEntries = [];
+        GameInstance? currentInstance = null;
+        var excludedKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var fieldControls = new List<(string Key, CheckBox Box, UIElement Content)>();
+        var suppressFieldToggle = false;
+
+        void UpdatePreviewVisibility()
         {
-            var launcherOn = includeLauncher.IsChecked == true;
-            onlyNonDefault.IsEnabled = launcherOn;
-            includeDeveloper.IsEnabled = launcherOn;
-            var instanceOn = includeInstance.IsChecked == true && instances.Count > 0;
-            instancePicker.IsEnabled = instanceOn;
-            dialog.IsPrimaryButtonEnabled = launcherOn || (instanceOn && instancePicker.SelectedIndex >= 0);
+            var total = currentEntries.Count;
+            var showJson = previewMode.SelectedIndex == 1;
+            quickSelect.Visibility = !showJson && total > 0 ? Visibility.Visible : Visibility.Collapsed;
+            if (showJson)
+            {
+                emptyHint.Visibility = Visibility.Collapsed;
+                previewFieldsScroll.Visibility = Visibility.Collapsed;
+                previewJsonBorder.Visibility = Visibility.Visible;
+                previewJsonScroll.ChangeView(0, 0, null, disableAnimation: true);
+                return;
+            }
+            previewJsonBorder.Visibility = Visibility.Collapsed;
+            emptyHint.Visibility = total == 0 ? Visibility.Visible : Visibility.Collapsed;
+            previewFieldsScroll.Visibility = total > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 
-        includeLauncher.Checked += (_, _) => UpdateEnabled();
-        includeLauncher.Unchecked += (_, _) => UpdateEnabled();
-        includeInstance.Checked += (_, _) => UpdateEnabled();
-        includeInstance.Unchecked += (_, _) => UpdateEnabled();
-        instancePicker.SelectionChanged += (_, _) => UpdateEnabled();
-        UpdateEnabled();
+        void UpdateFilteredPreview()
+        {
+            if (fullDoc is null)
+            {
+                filteredDoc = null;
+                sensitiveBar.IsOpen = false;
+                sensitiveBar.Visibility = Visibility.Collapsed;
+                previewSummary.Text = Loc.Get("ConfigTemplate_ExportCountZero");
+                previewJsonText.Text = "";
+                dialog.IsPrimaryButtonEnabled = false;
+                UpdatePreviewVisibility();
+                return;
+            }
 
-        if (await Dialogs.ShowAsync(dialog) != ContentDialogResult.Primary)
+            // Keep metadata fields (name/description/author) up to date without rebuilding field rows.
+            fullDoc.Name = string.IsNullOrWhiteSpace(nameBox.Text) ? null : nameBox.Text.Trim();
+            fullDoc.Description = string.IsNullOrWhiteSpace(descBox.Text) ? null : descBox.Text.Trim();
+            fullDoc.Author = string.IsNullOrWhiteSpace(authorBox.Text) ? null : authorBox.Text.Trim();
+
+            filteredDoc = ConfigTemplateEngine.FilterTemplate(fullDoc, excludedKeys);
+            var selectedEntries = currentEntries.Where(e => !excludedKeys.Contains(e.SelectionKey)).ToList();
+            var selectedCount = selectedEntries.Count;
+            var totalCount = currentEntries.Count;
+
+            var hasSecrets = selectedEntries.Any(e => e.MayContainSecrets);
+            sensitiveBar.IsOpen = hasSecrets;
+            sensitiveBar.Visibility = hasSecrets ? Visibility.Visible : Visibility.Collapsed;
+
+            previewSummary.Text = totalCount == 0
+                ? Loc.Get("ConfigTemplate_ExportCountZero")
+                : selectedCount == totalCount
+                    ? (selectedCount == 1 ? Loc.Get("ConfigTemplate_ExportCountOne") : Loc.Format("ConfigTemplate_ExportCountMany", selectedCount))
+                    : Loc.Format("ConfigTemplate_ExportCountSelected", selectedCount, totalCount);
+
+            dialog.IsPrimaryButtonEnabled = selectedCount > 0;
+            previewJsonText.Text = ConfigTemplateEngine.Serialize(filteredDoc);
+            UpdatePreviewVisibility();
+        }
+
+        void RebuildFieldList()
+        {
+            var launcherOn = includeLauncher.IsChecked == true;
+            var devOn = includeDeveloper.IsChecked == true;
+            onlyNonDefault.IsEnabled = launcherOn || devOn;
+            var instanceOn = includeInstance.IsChecked == true && instances.Count > 0;
+            instancePicker.IsEnabled = instanceOn;
+
+            currentInstance = instanceOn && instancePicker.SelectedIndex >= 0 && instancePicker.SelectedIndex < instances.Count
+                ? instances[instancePicker.SelectedIndex]
+                : null;
+
+            previewFields.Children.Clear();
+            fieldControls.Clear();
+
+            if (!launcherOn && !devOn && currentInstance is null)
+            {
+                fullDoc = null;
+                currentEntries = [];
+                UpdateFilteredPreview();
+                return;
+            }
+
+            fullDoc = ConfigTemplateEngine.CreateTemplate(
+                launcher: launcherOn || devOn ? currentLauncher : null,
+                instance: currentInstance?.Manifest.Settings,
+                onlyNonDefaultLauncher: onlyNonDefault.IsChecked == true,
+                includeDeveloper: devOn,
+                name: nameBox.Text.Trim(),
+                description: descBox.Text.Trim(),
+                author: authorBox.Text.Trim(),
+                includeLauncherSettings: launcherOn);
+
+            currentEntries = ConfigTemplateEngine.InspectEntries(fullDoc);
+
+            var regularLauncher = currentEntries.Where(e => e.Section == "launcher").ToList();
+            var devEntries = currentEntries.Where(e => e.Section == "developer").ToList();
+            var instEntries = currentEntries.Where(e => e.Section == "instance").ToList();
+
+            void OnToggle(string key, bool isChecked, UIElement content)
+            {
+                if (isChecked)
+                    excludedKeys.Remove(key);
+                else
+                    excludedKeys.Add(key);
+                content.Opacity = isChecked ? 1.0 : 0.55;
+                if (!suppressFieldToggle)
+                    UpdateFilteredPreview();
+            }
+
+            if (regularLauncher.Count > 0)
+                AddExportGroup(previewFields, Loc.Get("ConfigTemplate_SectionLauncher"), regularLauncher, isInstance: false, excludedKeys, fieldControls, OnToggle);
+            if (devEntries.Count > 0)
+                AddExportGroup(previewFields, Loc.Get("ConfigTemplate_SectionDeveloper"), devEntries, isInstance: false, excludedKeys, fieldControls, OnToggle);
+            if (instEntries.Count > 0 && currentInstance is not null)
+                AddExportGroup(previewFields, Loc.Format("ConfigTemplate_SectionInstance", currentInstance.Name), instEntries, isInstance: true, excludedKeys, fieldControls, OnToggle);
+
+            UpdateFilteredPreview();
+        }
+
+        selectAllFieldsBtn.Click += (_, _) =>
+        {
+            suppressFieldToggle = true;
+            foreach (var (key, box, content) in fieldControls)
+            {
+                excludedKeys.Remove(key);
+                box.IsChecked = true;
+                content.Opacity = 1.0;
+            }
+            suppressFieldToggle = false;
+            UpdateFilteredPreview();
+        };
+        clearFieldsBtn.Click += (_, _) =>
+        {
+            suppressFieldToggle = true;
+            foreach (var (key, box, content) in fieldControls)
+            {
+                excludedKeys.Add(key);
+                box.IsChecked = false;
+                content.Opacity = 0.55;
+            }
+            suppressFieldToggle = false;
+            UpdateFilteredPreview();
+        };
+
+        includeLauncher.Checked += (_, _) => RebuildFieldList();
+        includeLauncher.Unchecked += (_, _) => RebuildFieldList();
+        onlyNonDefault.Checked += (_, _) => RebuildFieldList();
+        onlyNonDefault.Unchecked += (_, _) => RebuildFieldList();
+        includeDeveloper.Checked += (_, _) => RebuildFieldList();
+        includeDeveloper.Unchecked += (_, _) => RebuildFieldList();
+        includeInstance.Checked += (_, _) => RebuildFieldList();
+        includeInstance.Unchecked += (_, _) => RebuildFieldList();
+        instancePicker.SelectionChanged += (_, _) => RebuildFieldList();
+        nameBox.TextChanged += (_, _) => UpdateFilteredPreview();
+        descBox.TextChanged += (_, _) => UpdateFilteredPreview();
+        authorBox.TextChanged += (_, _) => UpdateFilteredPreview();
+        previewMode.SelectionChanged += (_, _) => UpdatePreviewVisibility();
+
+        RebuildFieldList();
+
+        if (await Dialogs.ShowAsync(dialog) != ContentDialogResult.Primary || filteredDoc is null)
             return null;
 
-        var chosenInstance = includeInstance.IsChecked == true && instancePicker.SelectedIndex >= 0 && instancePicker.SelectedIndex < instances.Count
-            ? instances[instancePicker.SelectedIndex]
-            : null;
+        return new ConfigTemplateExportChoice(filteredDoc, currentInstance);
+    }
 
-        return new ConfigTemplateExportChoice(
-            Name: nameBox.Text.Trim(),
-            Description: descBox.Text.Trim(),
-            Author: authorBox.Text.Trim(),
-            IncludeLauncher: includeLauncher.IsChecked == true,
-            OnlyNonDefaultLauncher: onlyNonDefault.IsChecked == true,
-            IncludeDeveloper: includeDeveloper.IsChecked == true,
-            Instance: chosenInstance);
+    private static void AddExportGroup(
+        StackPanel container,
+        string headerText,
+        IReadOnlyList<ConfigExportEntry> entries,
+        bool isInstance,
+        HashSet<string> excludedKeys,
+        List<(string Key, CheckBox Box, UIElement Content)> controls,
+        Action<string, bool, UIElement> onToggle)
+    {
+        var group = new StackPanel { Spacing = 4, Margin = new Thickness(0, container.Children.Count > 0 ? 6 : 0, 0, 0) };
+        group.Children.Add(new TextBlock
+        {
+            Text = headerText,
+            Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
+            FontWeight = FontWeights.SemiBold,
+            Foreground = Brush("TextFillColorSecondaryBrush"),
+        });
+
+        foreach (var entry in entries)
+        {
+            var isSelected = !excludedKeys.Contains(entry.SelectionKey);
+            var row = new Grid { ColumnSpacing = 8 };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+            var cb = new CheckBox
+            {
+                IsChecked = isSelected,
+                MinWidth = 0,
+                MinHeight = 0,
+                Padding = new Thickness(0),
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            var label = FriendlyLabel(entry.KeyPath, entry.LabelKey, isInstance);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(cb, label);
+            row.Children.Add(cb);
+
+            // Keep the CheckBox at full opacity so it never looks disabled; only dim the text/value content.
+            var contentGrid = new Grid
+            {
+                ColumnSpacing = 8,
+                Opacity = isSelected ? 1.0 : 0.55,
+            };
+            contentGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            contentGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var left = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };
+            var labelBlock = new TextBlock
+            {
+                Text = label,
+                FontWeight = FontWeights.SemiBold,
+                FontSize = 12,
+                MaxLines = 1,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+            };
+            ToolTipService.SetToolTip(labelBlock, label);
+            left.Children.Add(labelBlock);
+
+            var keyBlock = new TextBlock
+            {
+                Text = entry.KeyPath,
+                FontFamily = s_mono,
+                FontSize = 11,
+                Foreground = Brush("TextFillColorTertiaryBrush"),
+                MaxLines = 1,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+            };
+            ToolTipService.SetToolTip(keyBlock, entry.KeyPath);
+            left.Children.Add(keyBlock);
+            contentGrid.Children.Add(left);
+
+            var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
+            if (entry.MayContainSecrets)
+                right.Children.Add(Pill(Loc.Get("ConfigTemplate_BadgePrivate"), "SystemFillColorCautionBackgroundBrush", "SystemFillColorCautionBrush"));
+            var valueText = entry.Value ?? Loc.Get("ConfigTemplate_ValueUnset");
+            var valBlock = new TextBlock
+            {
+                Text = valueText,
+                FontFamily = entry.Value is null ? (FontFamily)Application.Current.Resources["ContentControlThemeFontFamily"] : s_mono,
+                FontSize = 12,
+                Foreground = Brush("TextFillColorSecondaryBrush"),
+                MaxWidth = 180,
+                MaxLines = 1,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            ToolTipService.SetToolTip(valBlock, valueText);
+            right.Children.Add(valBlock);
+            Grid.SetColumn(right, 1);
+            contentGrid.Children.Add(right);
+
+            Grid.SetColumn(contentGrid, 1);
+            row.Children.Add(contentGrid);
+
+            var card = new Border
+            {
+                Background = Brush("CardBackgroundFillColorDefaultBrush"),
+                BorderBrush = Brush("CardStrokeColorDefaultBrush"),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(6),
+                Padding = new Thickness(10, 6, 10, 6),
+                Child = row,
+            };
+
+            var key = entry.SelectionKey;
+            cb.Checked += (_, _) => onToggle(key, true, contentGrid);
+            cb.Unchecked += (_, _) => onToggle(key, false, contentGrid);
+            card.Tapped += (_, e) =>
+            {
+                if (e.OriginalSource is DependencyObject src && IsInsideCheckBox(src, cb))
+                    return;
+                cb.IsChecked = cb.IsChecked != true;
+            };
+
+            controls.Add((key, cb, contentGrid));
+            group.Children.Add(card);
+        }
+
+        container.Children.Add(group);
+    }
+
+    private static bool IsInsideCheckBox(DependencyObject current, CheckBox target)
+    {
+        for (var node = current; node is not null; node = VisualTreeHelper.GetParent(node))
+        {
+            if (ReferenceEquals(node, target))
+                return true;
+        }
+        return false;
     }
 
     // ── Field diff rendering ─────────────────────────────────────────────
@@ -746,13 +1160,15 @@ public static class ConfigTemplateDialog
         target.Blocks.Add(paragraph);
     }
 
-    private static string FriendlyLabel(ConfigDiffEntry entry, bool isInstance)
+    private static string FriendlyLabel(ConfigDiffEntry entry, bool isInstance) =>
+        FriendlyLabel(entry.KeyPath, entry.LabelKey, isInstance);
+
+    private static string FriendlyLabel(string keyPath, string? labelKey, bool isInstance)
     {
-        var keyPath = entry.KeyPath;
         if (isInstance && keyPath.StartsWith("environment.", StringComparison.OrdinalIgnoreCase))
             return Loc.Format("ConfigTemplate_EnvVarLabel", keyPath["environment.".Length..]);
 
-        if (entry.LabelKey is { Length: > 0 } resKey)
+        if (labelKey is { Length: > 0 } resKey)
         {
             var loc = Loc.Get(resKey);
             if (!string.IsNullOrEmpty(loc) && loc != resKey)

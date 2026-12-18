@@ -1972,7 +1972,7 @@
   <data name="ConfigTemplate_AuthorUnverified" xml:space="preserve"><value>未验证</value></data>
   <data name="ConfigTemplate_AuthorUnverifiedTip" xml:space="preserve"><value>由文件自行填写，无法验证。</value></data>
   <data name="ConfigTemplate_SensitiveTitle" xml:space="preserve"><value>请仔细核对敏感更改</value></data>
-  <data name="ConfigTemplate_SensitiveMessage" xml:space="preserve"><value>此模板会修改敏感设置（启动命令、代理、API/认证覆盖、外部目录或开发者选项）。请仅应用来源可信的模板。</value></data>
+  <data name="ConfigTemplate_SensitiveMessage" xml:space="preserve"><value>此模板会修改敏感设置（Java 路径、JVM/游戏参数、环境变量、启动命令、代理、API/认证覆盖或开发者选项）。请仅应用来源可信的模板。</value></data>
   <data name="ConfigTemplate_UnknownKeysTitle" xml:space="preserve"><value>已跳过无法识别的键</value></data>
   <data name="ConfigTemplate_UnknownKeysMessage" xml:space="preserve"><value>当前版本不支持，将忽略：{0}</value></data>
   <data name="ConfigTemplate_RestartNote" xml:space="preserve"><value>部分更改将在重启 Fluorite 后生效。</value></data>
@@ -1996,6 +1996,7 @@
   <data name="ConfigTemplate_SectionDeveloper" xml:space="preserve"><value>开发者选项</value></data>
   <data name="ConfigTemplate_SectionInstance" xml:space="preserve"><value>实例：{0}</value></data>
   <data name="ConfigTemplate_BadgeSensitive" xml:space="preserve"><value>敏感</value></data>
+  <data name="ConfigTemplate_BadgePrivate" xml:space="preserve"><value>私密</value></data>
   <data name="ConfigTemplate_BadgeRestart" xml:space="preserve"><value>需重启</value></data>
   <data name="ConfigTemplate_KindAdded" xml:space="preserve"><value>新增</value></data>
   <data name="ConfigTemplate_KindRemoved" xml:space="preserve"><value>移除</value></data>
@@ -2016,6 +2017,15 @@
   <data name="ConfigTemplate_ExportIncludeDeveloper" xml:space="preserve"><value>包含开发者选项</value></data>
   <data name="ConfigTemplate_ExportIncludeInstance" xml:space="preserve"><value>包含实例设置</value></data>
   <data name="ConfigTemplate_ExportConfirm" xml:space="preserve"><value>导出…</value></data>
+  <data name="ConfigTemplate_ExportViewFields" xml:space="preserve"><value>字段</value></data>
+  <data name="ConfigTemplate_ExportViewJson" xml:space="preserve"><value>JSON</value></data>
+  <data name="ConfigTemplate_ExportViewModeA11y" xml:space="preserve"><value>导出预览模式</value></data>
+  <data name="ConfigTemplate_ExportCountZero" xml:space="preserve"><value>预览（无设置）</value></data>
+  <data name="ConfigTemplate_ExportCountOne" xml:space="preserve"><value>预览（1 项设置）</value></data>
+  <data name="ConfigTemplate_ExportCountMany" xml:space="preserve"><value>预览（{0} 项设置）</value></data>
+  <data name="ConfigTemplate_ExportCountSelected" xml:space="preserve"><value>预览（已选 {0} / {1}）</value></data>
+  <data name="ConfigTemplate_ExportEmptyHint" xml:space="preserve"><value>当前没有已修改的设置。可取消勾选“仅导出已修改的设置”或包含实例设置。</value></data>
+  <data name="ConfigTemplate_ExportSensitiveNote" xml:space="preserve"><value>可能包含 API 密钥、凭据或私密环境变量，分享前请先核对。</value></data>
   <data name="ConfigTemplate_FileType" xml:space="preserve"><value>Fluorite 配置模板</value></data>
   <data name="ConfigTemplate_ReadFailedTitle" xml:space="preserve"><value>无法读取配置模板</value></data>
   <data name="ConfigTemplate_ExportFailedTitle" xml:space="preserve"><value>无法导出配置模板</value></data>

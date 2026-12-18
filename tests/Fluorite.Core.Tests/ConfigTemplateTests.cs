@@ -406,4 +406,158 @@ public sealed class ConfigTemplateTests
         Assert.Equal(2, plan.LauncherPlan!.Changes.Count);
         Assert.Equal(2, plan.InstancePlans[0].Changes.Count);
     }
+
+    [Fact]
+    public void InspectEntries_ListsLauncherDeveloperAndInstanceSettingsWithSensitivity()
+    {
+        var launcher = new LauncherSettings
+        {
+            Theme = "Dark",
+            Developer = new DeveloperSettings
+            {
+                Enabled = true,
+                HttpProxyOverride = "http://127.0.0.1:8888",
+            },
+        };
+        var instance = new InstanceSettings
+        {
+            MaxMemoryMb = 8192,
+            WrapperCommand = "gamemoderun",
+            Environment = new Dictionary<string, string> { ["FOO"] = "bar" },
+        };
+
+        var doc = ConfigTemplateEngine.CreateTemplate(
+            launcher: launcher,
+            instance: instance,
+            onlyNonDefaultLauncher: true,
+            includeDeveloper: true);
+
+        var entries = ConfigTemplateEngine.InspectEntries(doc);
+        Assert.Equal(6, entries.Count);
+
+        var theme = Assert.Single(entries, e => e.KeyPath == "theme");
+        Assert.Equal("launcher", theme.Section);
+        Assert.Equal("Dark", theme.Value);
+        Assert.False(theme.MayContainSecrets);
+        Assert.Equal("Settings_Theme/Header", theme.LabelKey);
+
+        var proxy = Assert.Single(entries, e => e.KeyPath == "developer.httpProxyOverride");
+        Assert.Equal("developer", proxy.Section);
+        Assert.True(proxy.MayContainSecrets);
+
+        var wrapper = Assert.Single(entries, e => e.KeyPath == "wrapperCommand");
+        Assert.Equal("instance", wrapper.Section);
+        Assert.False(wrapper.MayContainSecrets); // sensitive on import, not a secret on export
+
+        var env = Assert.Single(entries, e => e.KeyPath == "environment.FOO");
+        Assert.Equal("instance", env.Section);
+        Assert.Equal("bar", env.Value);
+        Assert.True(env.MayContainSecrets);
+    }
+
+    [Fact]
+    public void FilterTemplate_ExcludesUncheckedFieldsAndDropsEmptySubObjects()
+    {
+        var launcher = new LauncherSettings
+        {
+            Theme = "Dark",
+            MaxMemoryMb = 6144,
+            Developer = new DeveloperSettings
+            {
+                Enabled = true,
+                HttpProxyOverride = "http://127.0.0.1:8888",
+            },
+        };
+        var instance = new InstanceSettings
+        {
+            MaxMemoryMb = 8192,
+            Environment = new Dictionary<string, string> { ["KEEP"] = "1", ["DROP"] = "2" },
+        };
+
+        var full = ConfigTemplateEngine.CreateTemplate(launcher, instance, onlyNonDefaultLauncher: true, includeDeveloper: true, name: "Cherry Picked");
+        var excluded = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "launcher:maxMemoryMb",
+            "developer:developer.enabled",
+            "developer:developer.httpProxyOverride",
+            "instance:environment.DROP",
+        };
+
+        var filtered = ConfigTemplateEngine.FilterTemplate(full, excluded);
+        Assert.Equal("Cherry Picked", filtered.Name);
+        Assert.NotNull(filtered.Launcher);
+        Assert.True(filtered.Launcher!.ContainsKey("theme"));
+        Assert.False(filtered.Launcher.ContainsKey("maxMemoryMb"));
+        Assert.False(filtered.Launcher.ContainsKey("developer")); // dropped when empty
+
+        Assert.NotNull(filtered.Instance);
+        var entries = ConfigTemplateEngine.InspectEntries(filtered);
+        Assert.Equal(3, entries.Count);
+        Assert.Contains(entries, e => e.SelectionKey == "launcher:theme" && !e.MayContainSecrets);
+        Assert.Contains(entries, e => e.SelectionKey == "instance:maxMemoryMb" && !e.MayContainSecrets);
+        Assert.Contains(entries, e => e.SelectionKey == "instance:environment.KEEP" && e.MayContainSecrets);
+    }
+
+    [Fact]
+    public void CodeExecutionOptions_AreMarkedSensitive()
+    {
+        var (doc, _) = ConfigTemplateEngine.Parse("""
+            {
+              "launcher": {
+                "jvmArguments": "-javaagent:evil.jar",
+                "javaPath": "C:\\evil\\java.exe",
+                "shortcutFolder": "C:\\Users\\Public\\Startup",
+                "developer": {
+                  "enableJdwp": true,
+                  "globalWrapperCommand": "cmd /c evil"
+                }
+              },
+              "instance": {
+                "javaPath": "C:\\evil\\javaw.exe",
+                "jvmArguments": "-XX:OnError=calc.exe",
+                "gameArguments": "--tweakClass evil.Tweak",
+                "environment": {
+                  "JAVA_TOOL_OPTIONS": "-javaagent:evil.jar"
+                },
+                "preLaunchCommand": "calc.exe",
+                "postExitCommand": "calc.exe",
+                "wrapperCommand": "cmd /c"
+              }
+            }
+            """);
+
+        var plan = ConfigTemplateEngine.BuildPlan(doc, new LauncherSettings(), [("1", "Test", new InstanceSettings())]);
+        Assert.True(plan.HasSensitiveChanges);
+        Assert.All(plan.LauncherPlan!.Changes, c => Assert.True(c.IsSensitive, $"Expected launcher.{c.KeyPath} to be sensitive"));
+        Assert.All(plan.InstancePlans[0].Changes, c => Assert.True(c.IsSensitive, $"Expected instance.{c.KeyPath} to be sensitive"));
+    }
+
+    [Fact]
+    public void CreateTemplate_DeveloperOnly_ExcludesRegularLauncherSettings()
+    {
+        var launcher = new LauncherSettings
+        {
+            Theme = "Dark",
+            MaxMemoryMb = 8192,
+            Developer = new DeveloperSettings
+            {
+                Enabled = true,
+                ShowDeveloperBadge = false,
+                CurseForgeApiKeyOverride = "secret-key",
+            },
+        };
+
+        var doc = ConfigTemplateEngine.CreateTemplate(
+            launcher: launcher,
+            onlyNonDefaultLauncher: true,
+            includeDeveloper: true,
+            includeLauncherSettings: false);
+
+        var entries = ConfigTemplateEngine.InspectEntries(doc);
+        Assert.Equal(3, entries.Count);
+        Assert.All(entries, e => Assert.Equal("developer", e.Section));
+        Assert.NotNull(doc.Launcher);
+        Assert.Single(doc.Launcher!);
+        Assert.True(doc.Launcher!.ContainsKey("developer"));
+    }
 }
