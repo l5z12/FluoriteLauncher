@@ -17,7 +17,7 @@ internal static class PaletteCommands
         "Settings_OpenGameLog", "Settings_ShowLogOnLaunch", "Settings_ShowLogOnCrash", "Settings_CloseLogWindow", "Settings_RememberSessions", "Settings_NotifyExit", "Settings_DiscordPresence", "Settings_CheckMods",
         "Settings_FixMods", "Settings_LoaderAvailability", "Settings_AutoBackup", "Settings_Language", "Settings_Theme", "Settings_LauncherWindow",
         "Settings_HomeLoading", "Settings_VersionCardClick",
-        "Settings_DataRoot", "Settings_ShortcutLocation", "Settings_ShortcutIcon", "Settings_ShortcutAdvanced", "Settings_StartMenuShortcuts", "Settings_LogRetention", "Settings_About",
+        "Settings_DataRoot", "Settings_ConfigTemplates", "Settings_ShortcutLocation", "Settings_ShortcutIcon", "Settings_ShortcutAdvanced", "Settings_StartMenuShortcuts", "Settings_LogRetention", "Settings_About",
     ];
 
     private static readonly (string Tag, string Glyph)[] s_pages =
@@ -87,6 +87,10 @@ internal static class PaletteCommands
             () => Go(window, "Library", "NewInstance")) { Suggested = true });
         list.Add(new PaletteCommand("", Loc.Get("Palette_ImportFile"), Loc.Get("Palette_Action"),
             () => Go(window, "Library", "ImportFile")) { Keywords = ".mrpack zip modpack" });
+        list.Add(new PaletteCommand("", Loc.Get("Palette_OpenConfigTemplate"), Loc.Get("Palette_Action"),
+            () => App.Get<ConfigTemplateService>().PickAndOpenAsync(window.CurrentInstance)) { Keywords = ".flconfig template config settings diff apply" });
+        list.Add(new PaletteCommand("", Loc.Get("Palette_ExportConfigTemplate"), Loc.Get("Palette_Action"),
+            () => App.Get<ConfigTemplateService>().ExportAsync(window.CurrentInstance)) { Keywords = ".flconfig template config settings export share" });
         list.Add(new PaletteCommand("", Loc.Get("Palette_ImportLink"), Loc.Get("Palette_Action"),
             () => Go(window, "Library", "ImportLink")) { Keywords = "url modpack" });
         list.Add(new PaletteCommand("", Loc.Get("Palette_ImportLaunchers"), Loc.Get("Palette_Action"),

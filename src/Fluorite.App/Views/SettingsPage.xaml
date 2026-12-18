@@ -375,6 +375,13 @@
                     <Button x:Uid="Settings_ChangeFolder" Click="ChangeDataRoot_Click" />
                 </StackPanel>
             </toolkit:SettingsCard>
+            <toolkit:SettingsCard x:Uid="Settings_ConfigTemplates">
+                <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE9F3;" /></toolkit:SettingsCard.HeaderIcon>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button x:Uid="Settings_OpenConfigTemplate" Click="OpenConfigTemplate_Click" />
+                    <Button x:Uid="Settings_ExportConfigTemplate" Click="ExportConfigTemplate_Click" />
+                </StackPanel>
+            </toolkit:SettingsCard>
             <toolkit:SettingsExpander x:Uid="Settings_ShortcutLocation" IsExpanded="{x:Bind ViewModel.IsCustomShortcutFolder, Mode=OneWay}">
                 <toolkit:SettingsExpander.HeaderIcon><FontIcon Glyph="&#xE71B;" /></toolkit:SettingsExpander.HeaderIcon>
                 <!-- In ShortcutLocation's order. -->

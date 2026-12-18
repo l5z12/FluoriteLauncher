@@ -476,19 +476,29 @@ public sealed partial class MainWindow : Window
             foreach (var file in request.Files ?? [])
                 await packs.InstallFromFileAsync(file);
         }
+        if (request.ConfigTemplates is { Count: > 0 })
+        {
+            await WhenLoadedAsync();
+            BringToFront();
+            var templates = App.Get<ConfigTemplateService>();
+            foreach (var templatePath in request.ConfigTemplates)
+                await templates.OpenFileAsync(templatePath, CurrentInstance);
+        }
     }
 
-    // ── Modpack files dropped anywhere ────────────────────────────────────
+    internal GameInstance? CurrentInstance => (ContentFrame.Content as InstancePage)?.ViewModel.Instance;
+
+    // ── Modpack & config template files dropped anywhere ──────────────────
 
     /// <summary>
-    /// A modpack file (.mrpack, .zip) can be dropped anywhere in the window. Panels that take files of their own (an
-    /// instance's mods, worlds) handle their drops first, so this only sees what they leave.
+    /// A modpack (.mrpack, .zip) or config template (.flconfig) can be dropped anywhere in the window. Panels that
+    /// take files of their own (an instance's mods, worlds) handle their drops first, so this only sees what they leave.
     /// </summary>
     private async void RootGrid_DragOver(object sender, DragEventArgs e)
     {
         if (IsBusyWithOverlay() || !e.DataView.Contains(StandardDataFormats.StorageItems))
             return;
-        // Taken only with a modpack file in it, else a folder or a screenshot would look welcome and then do nothing.
+        // Taken only with a modpack or config template file in it, else a folder or screenshot would look welcome and do nothing.
         // What's dragged takes a read to know: once per drag, with the answer deferred until then.
         var view = e.DataView;
         if (!ReferenceEquals(view, _draggedView))
@@ -497,29 +507,39 @@ public sealed partial class MainWindow : Window
             try
             {
                 var items = await view.GetStorageItemsAsync();
-                _draggedHasPack = items.OfType<StorageFile>().Any(f => ModpackInstallService.HasModpackExtension(f.Path));
+                var files = items.OfType<StorageFile>().Select(f => f.Path).ToList();
+                _draggedHasTemplate = files.Any(ConfigTemplateService.HasTemplateExtension);
+                _draggedHasPack = !_draggedHasTemplate && files.Any(ModpackInstallService.HasModpackExtension);
                 _draggedView = view;
             }
             catch (Exception ex) when (ex is COMException or IOException or UnauthorizedAccessException)
             {
+                _draggedHasTemplate = false;
                 _draggedHasPack = false;
             }
             finally
             {
-                AcceptModpackDrop(e);
+                AcceptWindowDrop(e);
                 deferral.Complete();
             }
             return;
         }
-        AcceptModpackDrop(e);
+        AcceptWindowDrop(e);
     }
 
-    /// <summary>The drag last read by <see cref="RootGrid_DragOver"/>, and whether it holds a modpack file.</summary>
+    /// <summary>The drag last read by <see cref="RootGrid_DragOver"/>, and what kind of file it holds.</summary>
     private DataPackageView? _draggedView;
     private bool _draggedHasPack;
+    private bool _draggedHasTemplate;
 
-    private void AcceptModpackDrop(DragEventArgs e)
+    private void AcceptWindowDrop(DragEventArgs e)
     {
+        if (_draggedHasTemplate)
+        {
+            e.AcceptedOperation = DataPackageOperation.Copy;
+            e.DragUIOverride.Caption = Loc.Get("ConfigTemplate_DropCaption");
+            return;
+        }
         if (!_draggedHasPack)
             return;
         e.AcceptedOperation = DataPackageOperation.Copy;
@@ -538,12 +558,23 @@ public sealed partial class MainWindow : Window
         {
             items = await e.DataView.GetStorageItemsAsync();
         }
+        catch (Exception ex) when (ex is COMException or IOException or UnauthorizedAccessException)
+        {
+            return;
+        }
         finally
         {
             deferral.Complete();
         }
+        var paths = items.OfType<StorageFile>().Select(f => f.Path).ToList();
+        // Config templates always show a clean diff and require explicit user confirmation.
+        if (paths.FirstOrDefault(ConfigTemplateService.HasTemplateExtension) is { } templatePath)
+        {
+            await App.Get<ConfigTemplateService>().OpenFileAsync(templatePath, CurrentInstance);
+            return;
+        }
         // One at a time; each install asks for confirmation.
-        if (items.OfType<StorageFile>().Select(f => f.Path).FirstOrDefault(ModpackInstallService.HasModpackExtension) is { } path)
+        if (paths.FirstOrDefault(ModpackInstallService.HasModpackExtension) is { } path)
             await InstallModpackAsync(path);
     }
 

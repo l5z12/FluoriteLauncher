@@ -55,6 +55,8 @@ public sealed class OtherLaunchersService(SettingsService settings, FluoriteLayo
         RootsChanged?.Invoke(this, EventArgs.Empty);
     }
 
+    public void NotifyRootsChanged() => RootsChanged?.Invoke(this, EventArgs.Empty);
+
     /// <summary>Folder picker → recognise the launcher → add it.</summary>
     public async Task<ExternalRoot?> AddFolderAsync()
     {

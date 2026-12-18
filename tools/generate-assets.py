@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["pillow>=11"]
+# dependencies = ["pillow>=11", "resvg-py>=0.2"]
 # ///
 """
 Renders the Fluorite logo into every MSIX visual asset, the in-app logos, a multi-size AppIcon.ico and the
@@ -26,11 +26,13 @@ import struct
 import sys
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
+import resvg_py
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "src/Fluorite.App/Assets"
 SITE_OUT = OUT if len(sys.argv) > 1 else ROOT / "website/src/assets"
+FLUENT_SETTINGS_SVG = ROOT / "tools/assets/ic_fluent_settings_48_color.svg"
 
 # ── Bands ─────────────────────────────────────────────────────────────────────────────
 # Band colours: (dark, mid, light) texel tones.
@@ -156,12 +158,67 @@ def logo_svg():
 
 
 # ── Output ────────────────────────────────────────────────────────────────────────────
-def canvas(w, h, fill):
-    """Logo centred on a transparent w x h canvas, `fill` of the shorter side."""
+def canvas(w, h, fill, render_fn=render):
+    """Icon centred on a transparent w x h canvas, `fill` of the shorter side."""
     px = round(min(w, h) * fill)
     img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    img.alpha_composite(render(px), ((w - px) // 2, (h - px) // 2))
+    img.alpha_composite(render_fn(px), ((w - px) // 2, (h - px) // 2))
     return img
+
+
+def render_fluent_settings(px):
+    """Renders Microsoft's Fluent settings color SVG cleanly at px x px."""
+    png = resvg_py.svg_to_bytes(svg_path=str(FLUENT_SETTINGS_SVG), width=px, height=px)
+    return Image.open(io.BytesIO(png)).convert("RGBA")
+
+
+def render_config_template_icon(px):
+    """Explorer file icon for .flconfig: Fluorite block with the Fluent settings gear badge in the bottom-right."""
+    img = Image.new("RGBA", (px, px), (0, 0, 0, 0))
+    block_px = max(10, round(px * 0.84))
+    pad = max(0, round(px * 0.02))
+    img.alpha_composite(render(block_px), (pad, pad))
+
+    gear_px = max(9, round(px * 0.56))
+    gear = render_fluent_settings(gear_px)
+    gx, gy = px - gear_px, px - gear_px
+
+    # Subtle elevation shadow so the silver gear separates crisply from the green Fluorite block.
+    shadow_layer = Image.new("RGBA", (px, px), (0, 0, 0, 0))
+    alpha = gear.getchannel("A")
+    shadow_strength = 0.42 if px >= 32 else 0.55
+    shadow_alpha = alpha.point(lambda a: round(a * shadow_strength))
+    shadow_gear = Image.merge("RGBA", (
+        Image.new("L", (gear_px, gear_px), 0),
+        Image.new("L", (gear_px, gear_px), 0),
+        Image.new("L", (gear_px, gear_px), 0),
+        shadow_alpha,
+    ))
+    offset_y = max(1, round(px * 0.02)) if px >= 24 else 0
+    shadow_layer.paste(shadow_gear, (gx, min(px - gear_px, gy + offset_y)))
+    blur = max(0.6, px * 0.025) if px >= 24 else 0.4
+    shadow_layer = shadow_layer.filter(ImageFilter.GaussianBlur(radius=blur))
+    img.alpha_composite(shadow_layer)
+    img.alpha_composite(gear, (gx, gy))
+    return img
+
+
+def write_ico(path, render_fn):
+    """Writes a multi-size ICO with PNG entries, each drawn at its own size."""
+    sizes = (16, 20, 24, 32, 40, 48, 64, 96, 128, 256)
+    blobs = []
+    for s in sizes:
+        buf = io.BytesIO()
+        render_fn(s).save(buf, "PNG", optimize=True)
+        blobs.append(buf.getvalue())
+    ico = bytearray(struct.pack("<HHH", 0, 1, len(sizes)))
+    offset = 6 + 16 * len(sizes)
+    for s, blob in zip(sizes, blobs):
+        ico += struct.pack("<BBBBHHII", s % 256, s % 256, 0, 0, 1, 32, len(blob), offset)
+        offset += len(blob)
+    for blob in blobs:
+        ico += blob
+    path.write_bytes(bytes(ico))
 
 
 def save(img, name):
@@ -259,15 +316,19 @@ def main():
     for old in OUT.glob("Logo*.png"):
         old.unlink()
 
-    # Taskbar / Start / title bar: unplated target sizes, drawn edge to edge.
+    # Taskbar / Start / title bar & .flconfig file type: unplated target sizes, drawn edge to edge.
     for t in (16, 20, 24, 30, 32, 36, 40, 48, 60, 64, 72, 80, 96, 256):
         icon = render(t)
         save(icon, f"Square44x44Logo.targetsize-{t}_altform-unplated.png")
         save(icon, f"Square44x44Logo.targetsize-{t}.png")
+        cfg_icon = render_config_template_icon(t)
+        save(cfg_icon, f"ConfigTemplateIcon.targetsize-{t}_altform-unplated.png")
+        save(cfg_icon, f"ConfigTemplateIcon.targetsize-{t}.png")
 
     for scale in SCALES:
         f = scale / 100
         save(canvas(round(44 * f), round(44 * f), 0.92), f"Square44x44Logo.scale-{scale}.png")
+        save(canvas(round(44 * f), round(44 * f), 0.94, render_config_template_icon), f"ConfigTemplateIcon.scale-{scale}.png")
         save(canvas(round(150 * f), round(150 * f), 0.66), f"Square150x150Logo.scale-{scale}.png")
         save(canvas(round(310 * f), round(150 * f), 0.66), f"Wide310x150Logo.scale-{scale}.png")
         save(canvas(round(620 * f), round(300 * f), 0.5), f"SplashScreen.scale-{scale}.png")
@@ -279,21 +340,8 @@ def main():
     save(canvas(48, 48, 0.96), "LockScreenLogo.scale-200.png")
     save(canvas(50, 50, 0.96), "StoreLogo.png")
 
-    # Multi-size ICO with PNG entries, each drawn at its own size.
-    sizes = (16, 20, 24, 32, 40, 48, 64, 96, 128, 256)
-    blobs = []
-    for s in sizes:
-        buf = io.BytesIO()
-        render(s).save(buf, "PNG", optimize=True)
-        blobs.append(buf.getvalue())
-    ico = bytearray(struct.pack("<HHH", 0, 1, len(sizes)))
-    offset = 6 + 16 * len(sizes)
-    for s, blob in zip(sizes, blobs):
-        ico += struct.pack("<BBBBHHII", s % 256, s % 256, 0, 0, 1, 32, len(blob), offset)
-        offset += len(blob)
-    for blob in blobs:
-        ico += blob
-    (OUT / "AppIcon.ico").write_bytes(bytes(ico))
+    write_ico(OUT / "AppIcon.ico", render)
+    write_ico(OUT / "ConfigTemplateIcon.ico", render_config_template_icon)
 
     (OUT / "Logo.svg").write_text(logo_svg(), encoding="utf-8")
 

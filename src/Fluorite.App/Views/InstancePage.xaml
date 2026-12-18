@@ -316,6 +316,18 @@
                             <MenuFlyout Opening="ShortcutFlyout_Opening" />
                         </SplitButton.Flyout>
                     </SplitButton>
+                    <Button x:Uid="Instance_ConfigTemplates">
+                        <Button.Flyout>
+                            <MenuFlyout>
+                                <MenuFlyoutItem x:Uid="Instance_ApplyConfigTemplate" Click="ApplyConfigTemplate_Click">
+                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8E5;" /></MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem x:Uid="Instance_ExportConfigTemplate" Click="ExportConfigTemplate_Click">
+                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xEDE1;" /></MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                            </MenuFlyout>
+                        </Button.Flyout>
+                    </Button>
                     <Button x:Uid="Instance_PreviewLaunch" Click="PreviewLaunch_Click"
                             Visibility="{x:Bind local:Bind.Visible(ViewModel.ShowDeveloperInstanceSettings), Mode=OneWay, FallbackValue=Collapsed}" />
                     <TextBlock Text="{x:Bind ViewModel.SaveStatus, Mode=OneWay}" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />

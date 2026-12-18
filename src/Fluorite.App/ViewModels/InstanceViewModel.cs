@@ -452,6 +452,44 @@ public sealed partial class InstanceViewModel(
         SaveStatus = Loc.Get("Settings_Saved");
     }
 
+    /// <summary>Refreshes the Settings tab fields from the current instance and launcher settings (e.g. after applying a config template).</summary>
+    public async Task ReloadSettingsFromInstanceAsync()
+    {
+        if (Instance is null)
+            return;
+        if (await layout.GetAsync(Instance.Id) is { } fresh)
+        {
+            Core.Settings.ConfigTemplateEngine.CopyInPlace(fresh.Manifest.Settings, Instance.Manifest.Settings);
+        }
+        var s = Instance.Manifest.Settings;
+        MaxMemory = s.MaxMemoryMb ?? double.NaN;
+        MinMemory = s.MinMemoryMb ?? double.NaN;
+        GlobalMemory = settings.Current.AutoMemory
+            ? Loc.Get("Instance_MemoryAutomatic")
+            : settings.Current.MaxMemoryMb.ToString(System.Globalization.CultureInfo.CurrentCulture);
+        JvmArguments = s.JvmArguments ?? "";
+        GameArguments = s.GameArguments ?? "";
+        WrapperCommand = s.WrapperCommand ?? "";
+        EnvironmentText = Core.Settings.DeveloperSettings.FormatEnvironmentText(s.Environment);
+        FullscreenModeIndex = s.Fullscreen switch { false => 1, true => 2, null => 0 };
+        WindowWidth = s.WindowWidth ?? double.NaN;
+        WindowHeight = s.WindowHeight ?? double.NaN;
+        GlobalWindowWidth = settings.Current.WindowWidth.ToString(System.Globalization.CultureInfo.CurrentCulture);
+        GlobalWindowHeight = settings.Current.WindowHeight.ToString(System.Globalization.CultureInfo.CurrentCulture);
+        Arm64ModeIndex = s.Arm64Mode == Core.Libraries.Arm64Mode.Emulate ? 1 : 0;
+        if (AccountChoices.Count > 0)
+        {
+            var index = AccountChoices.ToList().FindIndex(c => c.Id is not null && c.Id == s.DefaultAccountId);
+            AccountIndex = index < 0 ? 0 : index;
+        }
+        await LoadJavaChoicesAsync(s.JavaPath);
+        OnPropertyChanged(nameof(IsArm64Pc));
+        if (IsArm64Pc)
+            await LoadArm64Async();
+        OnPropertyChanged(nameof(ShowDeveloperInstanceSettings));
+        SaveStatus = null;
+    }
+
     public Task<(Core.Launch.PreparedLaunch Prepared, string RedactedCommand)> PrepareDryRunAsync(CancellationToken ct = default) =>
         Instance is null
             ? throw new InvalidOperationException("No instance loaded.")

@@ -1956,4 +1956,94 @@
   <data name="Dev_HttpProxyBox.PlaceholderText" xml:space="preserve"><value>System proxy (e.g. http://127.0.0.1:8888)</value></data>
   <data name="Dev_InvalidUrl.Text" xml:space="preserve"><value>Enter a valid http:// or https:// URL (ignored until valid).</value></data>
   <data name="Dev_InvalidDigits.Text" xml:space="preserve"><value>Enter a numeric Discord application ID (digits only).</value></data>
+  <data name="Flags_Template" xml:space="preserve"><value>Open a .flconfig config template and preview its diff before applying</value></data>
+  <data name="Settings_ConfigTemplates.Header" xml:space="preserve"><value>Config templates</value></data>
+  <data name="Settings_ConfigTemplates.Description" xml:space="preserve"><value>Apply or export .flconfig templates for launcher and instance settings.</value></data>
+  <data name="Settings_OpenConfigTemplate.Content" xml:space="preserve"><value>Open template…</value></data>
+  <data name="Settings_ExportConfigTemplate.Content" xml:space="preserve"><value>Export…</value></data>
+  <data name="Instance_ConfigTemplates.Content" xml:space="preserve"><value>Config templates</value></data>
+  <data name="Instance_ApplyConfigTemplate.Text" xml:space="preserve"><value>Apply config template…</value></data>
+  <data name="Instance_ExportConfigTemplate.Text" xml:space="preserve"><value>Export config template…</value></data>
+  <data name="Palette_OpenConfigTemplate" xml:space="preserve"><value>Open config template…</value></data>
+  <data name="Palette_ExportConfigTemplate" xml:space="preserve"><value>Export config template…</value></data>
+  <data name="ConfigTemplate_DropCaption" xml:space="preserve"><value>Apply config template</value></data>
+  <data name="ConfigTemplate_ConfirmTitle" xml:space="preserve"><value>Apply config template</value></data>
+  <data name="ConfigTemplate_ByAuthor" xml:space="preserve"><value>by {0}</value></data>
+  <data name="ConfigTemplate_AuthorUnverified" xml:space="preserve"><value>Unverified</value></data>
+  <data name="ConfigTemplate_AuthorUnverifiedTip" xml:space="preserve"><value>Self-reported in the file; cannot be verified.</value></data>
+  <data name="ConfigTemplate_SensitiveTitle" xml:space="preserve"><value>Review sensitive changes carefully</value></data>
+  <data name="ConfigTemplate_SensitiveMessage" xml:space="preserve"><value>This template changes sensitive settings (Java path, JVM/game arguments, environment variables, commands, proxies, API/auth overrides, or developer options). Only apply templates you trust.</value></data>
+  <data name="ConfigTemplate_UnknownKeysTitle" xml:space="preserve"><value>Unrecognized keys skipped</value></data>
+  <data name="ConfigTemplate_UnknownKeysMessage" xml:space="preserve"><value>Ignored by this version: {0}</value></data>
+  <data name="ConfigTemplate_RestartNote" xml:space="preserve"><value>Some changes take effect after restarting Fluorite.</value></data>
+  <data name="ConfigTemplate_TargetInstances" xml:space="preserve"><value>Apply instance settings to</value></data>
+  <data name="ConfigTemplate_SelectAll" xml:space="preserve"><value>Select all</value></data>
+  <data name="ConfigTemplate_SelectNone" xml:space="preserve"><value>Clear</value></data>
+  <data name="ConfigTemplate_NoInstances" xml:space="preserve"><value>No instances yet.</value></data>
+  <data name="ConfigTemplate_ViewChanges" xml:space="preserve"><value>Changes</value></data>
+  <data name="ConfigTemplate_ViewJsonDiff" xml:space="preserve"><value>JSON diff</value></data>
+  <data name="ConfigTemplate_ViewModeA11y" xml:space="preserve"><value>Diff view mode</value></data>
+  <data name="ConfigTemplate_PickInstanceSummary" xml:space="preserve"><value>Select at least one instance</value></data>
+  <data name="ConfigTemplate_PickInstanceHint" xml:space="preserve"><value>Choose at least one instance to preview changes.</value></data>
+  <data name="ConfigTemplate_NoChangesSummary" xml:space="preserve"><value>No changes needed</value></data>
+  <data name="ConfigTemplate_NoChangesHint" xml:space="preserve"><value>Your current configuration already matches this template.</value></data>
+  <data name="ConfigTemplate_ChangeCountOne" xml:space="preserve"><value>1 setting will change</value></data>
+  <data name="ConfigTemplate_ChangeCountMany" xml:space="preserve"><value>{0} settings will change</value></data>
+  <data name="ConfigTemplate_Apply" xml:space="preserve"><value>Apply</value></data>
+  <data name="ConfigTemplate_ApplyOne" xml:space="preserve"><value>Apply 1 change</value></data>
+  <data name="ConfigTemplate_ApplyMany" xml:space="preserve"><value>Apply {0} changes</value></data>
+  <data name="ConfigTemplate_SectionLauncher" xml:space="preserve"><value>Launcher settings</value></data>
+  <data name="ConfigTemplate_SectionDeveloper" xml:space="preserve"><value>Developer options</value></data>
+  <data name="ConfigTemplate_SectionInstance" xml:space="preserve"><value>Instance: {0}</value></data>
+  <data name="ConfigTemplate_BadgeSensitive" xml:space="preserve"><value>Sensitive</value></data>
+  <data name="ConfigTemplate_BadgePrivate" xml:space="preserve"><value>Private</value></data>
+  <data name="ConfigTemplate_BadgePrivateTip" xml:space="preserve"><value>May contain API keys, local paths, or private environment variables.</value></data>
+  <data name="ConfigTemplate_BadgeRestart" xml:space="preserve"><value>Restart</value></data>
+  <data name="ConfigTemplate_KindAdded" xml:space="preserve"><value>Added</value></data>
+  <data name="ConfigTemplate_KindRemoved" xml:space="preserve"><value>Removed</value></data>
+  <data name="ConfigTemplate_KindReset" xml:space="preserve"><value>Reset</value></data>
+  <data name="ConfigTemplate_KindModified" xml:space="preserve"><value>Modified</value></data>
+  <data name="ConfigTemplate_ValueUnset" xml:space="preserve"><value>(unset / inherit)</value></data>
+  <data name="ConfigTemplate_EnvVarLabel" xml:space="preserve"><value>Environment: {0}</value></data>
+  <data name="ConfigTemplate_ExportTitle" xml:space="preserve"><value>Export config template</value></data>
+  <data name="ConfigTemplate_ExportHint" xml:space="preserve"><value>Save your settings as a .flconfig file to share or reuse.</value></data>
+  <data name="ConfigTemplate_FieldName" xml:space="preserve"><value>Template name</value></data>
+  <data name="ConfigTemplate_FieldNamePlaceholder" xml:space="preserve"><value>e.g. Low-latency modded</value></data>
+  <data name="ConfigTemplate_FieldDescription" xml:space="preserve"><value>Description (optional)</value></data>
+  <data name="ConfigTemplate_FieldDescriptionPlaceholder" xml:space="preserve"><value>Short summary of these settings</value></data>
+  <data name="ConfigTemplate_FieldAuthor" xml:space="preserve"><value>Author (optional)</value></data>
+  <data name="ConfigTemplate_FieldAuthorPlaceholder" xml:space="preserve"><value>Your name or handle</value></data>
+  <data name="ConfigTemplate_ExportIncludeLauncher" xml:space="preserve"><value>Include launcher settings</value></data>
+  <data name="ConfigTemplate_ExportOnlyChanged" xml:space="preserve"><value>Only customized settings</value></data>
+  <data name="ConfigTemplate_ExportIncludeDeveloper" xml:space="preserve"><value>Include developer options</value></data>
+  <data name="ConfigTemplate_ExportIncludeInstance" xml:space="preserve"><value>Include instance settings</value></data>
+  <data name="ConfigTemplate_ExportConfirm" xml:space="preserve"><value>Export…</value></data>
+  <data name="ConfigTemplate_ExportViewFields" xml:space="preserve"><value>Fields</value></data>
+  <data name="ConfigTemplate_ExportViewJson" xml:space="preserve"><value>JSON</value></data>
+  <data name="ConfigTemplate_ExportViewModeA11y" xml:space="preserve"><value>Export preview mode</value></data>
+  <data name="ConfigTemplate_ExportCountZero" xml:space="preserve"><value>Preview (no settings)</value></data>
+  <data name="ConfigTemplate_ExportCountOne" xml:space="preserve"><value>Preview (1 setting)</value></data>
+  <data name="ConfigTemplate_ExportCountMany" xml:space="preserve"><value>Preview ({0} settings)</value></data>
+  <data name="ConfigTemplate_ExportCountSelected" xml:space="preserve"><value>Preview ({0} of {1})</value></data>
+  <data name="ConfigTemplate_ExportEmptyHint" xml:space="preserve"><value>No customized settings yet. Uncheck "Only customized settings" or include an instance.</value></data>
+  <data name="ConfigTemplate_ExportNoSectionHint" xml:space="preserve"><value>Select at least one section to export.</value></data>
+  <data name="ConfigTemplate_ExportSensitiveNote" xml:space="preserve"><value>May contain API keys, credentials, local paths, or private environment variables. Review before sharing.</value></data>
+  <data name="ConfigTemplate_MoreItems" xml:space="preserve"><value>(+{0} more)</value></data>
+  <data name="ConfigTemplate_DiffEntriesTruncated" xml:space="preserve"><value>Showing the first {0} of {1} changes.</value></data>
+  <data name="ConfigTemplate_DiffLinesTruncated" xml:space="preserve"><value>… showing the first {0} of {1} lines.</value></data>
+  <data name="ConfigTemplate_LabelWindowWidth" xml:space="preserve"><value>Game window width</value></data>
+  <data name="ConfigTemplate_LabelWindowHeight" xml:space="preserve"><value>Game window height</value></data>
+  <data name="ConfigTemplate_LabelLauncherWidth" xml:space="preserve"><value>Launcher window width</value></data>
+  <data name="ConfigTemplate_LabelLauncherHeight" xml:space="preserve"><value>Launcher window height</value></data>
+  <data name="ConfigTemplate_LabelPreLaunchCommand" xml:space="preserve"><value>Pre-launch command</value></data>
+  <data name="ConfigTemplate_LabelPostExitCommand" xml:space="preserve"><value>Post-exit command</value></data>
+  <data name="ConfigTemplate_FileType" xml:space="preserve"><value>Fluorite config template</value></data>
+  <data name="ConfigTemplate_ReadFailedTitle" xml:space="preserve"><value>Couldn't read config template</value></data>
+  <data name="ConfigTemplate_ExportFailedTitle" xml:space="preserve"><value>Couldn't export config template</value></data>
+  <data name="ConfigTemplate_ApplyFailedTitle" xml:space="preserve"><value>Couldn't apply config template</value></data>
+  <data name="ConfigTemplate_AppliedTitle" xml:space="preserve"><value>Config template applied</value></data>
+  <data name="ConfigTemplate_AppliedMessageOne" xml:space="preserve"><value>Applied 1 setting change.</value></data>
+  <data name="ConfigTemplate_AppliedMessageMany" xml:space="preserve"><value>Applied {0} setting changes.</value></data>
+  <data name="ConfigTemplate_RestartPrompt" xml:space="preserve"><value>Some changes take effect after restarting Fluorite. Restart now?</value></data>
+  <data name="ConfigTemplate_RestartLater" xml:space="preserve"><value>Later</value></data>
 </root>

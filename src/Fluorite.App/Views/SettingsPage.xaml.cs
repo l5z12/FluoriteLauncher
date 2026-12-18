@@ -465,6 +465,12 @@ public sealed partial class SettingsPage : Page
         }
     }
 
+    private async void OpenConfigTemplate_Click(object sender, RoutedEventArgs e) =>
+        await App.Get<ConfigTemplateService>().PickAndOpenAsync();
+
+    private async void ExportConfigTemplate_Click(object sender, RoutedEventArgs e) =>
+        await App.Get<ConfigTemplateService>().ExportAsync();
+
     private void OpenDeveloperOptions_Click(object sender, RoutedEventArgs e)
     {
         DevUnlockBar.IsOpen = false;

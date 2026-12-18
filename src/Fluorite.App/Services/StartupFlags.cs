@@ -23,6 +23,7 @@ public sealed record StartupFlags
         new("--page", null, "<page>", "Flags_Page"),
         new("--launch", null, "<instance id>", "Flags_Launch"),
         new("--install", null, "<link or file>", "Flags_Install"),
+        new("--template", null, "<.flconfig file>", "Flags_Template"),
         new("--flags", null, null, "Flags_Flags"),
         new("", "FLUORITE_CURSEFORGE_API_KEY", "<key>", "Flags_CurseForgeKey"),
         new("", "FLUORITE_DISCORD_APP_ID", "<application id>", "Flags_DiscordAppId"),
@@ -33,7 +34,7 @@ public sealed record StartupFlags
 
     /// <summary>Switches followed by a value (so the value isn't mistaken for a file to open).</summary>
     public static IReadOnlySet<string> ValueSwitches { get; } = new HashSet<string>(
-        ["--root", "--lang", "--theme", "--page", "--launch", "--world", "--server", "--install", "--restarted"], StringComparer.OrdinalIgnoreCase);
+        ["--root", "--lang", "--theme", "--page", "--launch", "--world", "--server", "--install", "--template", "--restarted"], StringComparer.OrdinalIgnoreCase);
 
     public bool ShowWelcome { get; init; }
     public bool Fresh { get; init; }

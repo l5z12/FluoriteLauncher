@@ -57,6 +57,15 @@
             </uap:SupportedFileTypes>
           </uap:FileTypeAssociation>
         </uap:Extension>
+        <uap:Extension Category="windows.fileTypeAssociation">
+          <uap:FileTypeAssociation Name="flconfig">
+            <uap:DisplayName>Fluorite config template</uap:DisplayName>
+            <uap:Logo>Assets\ConfigTemplateIcon.png</uap:Logo>
+            <uap:SupportedFileTypes>
+              <uap:FileType>.flconfig</uap:FileType>
+            </uap:SupportedFileTypes>
+          </uap:FileTypeAssociation>
+        </uap:Extension>
         <uap5:Extension Category="windows.startupTask">
           <uap5:StartupTask TaskId="FluoriteStartup" Enabled="false" DisplayName="Fluorite Launcher" />
         </uap5:Extension>

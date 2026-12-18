@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Fluorite.Core.Assets;
 using Fluorite.Core.Instances;
@@ -28,10 +29,15 @@ namespace Fluorite.Core.Json;
 [JsonSerializable(typeof(Dictionary<string, Dictionary<string, List<MojangRuntimeEntry>>>))]
 [JsonSerializable(typeof(MojangRuntimeFileManifest))]
 [JsonSerializable(typeof(InstanceManifest))]
+[JsonSerializable(typeof(InstanceSettings))]
 [JsonSerializable(typeof(SnapshotManifest))]
 [JsonSerializable(typeof(List<ComponentRef>))]
 [JsonSerializable(typeof(LauncherSettings))]
+[JsonSerializable(typeof(WindowPlacement))]
 [JsonSerializable(typeof(DeveloperSettings))]
+[JsonSerializable(typeof(ConfigTemplateDocument))]
+[JsonSerializable(typeof(JsonObject))]
+[JsonSerializable(typeof(JsonNode))]
 [JsonSerializable(typeof(News.PatchNotesFeed))]
 [JsonSerializable(typeof(News.PatchNoteContent))]
 [JsonSerializable(typeof(News.NewsFeed))]
