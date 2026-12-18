@@ -32,106 +32,137 @@ public sealed class DeveloperSettings
     public const int DefaultArgFileThreshold = 30_000;
 
     /// <summary>Master switch: when false, Developer options are hidden and all developer overrides are inactive.</summary>
+    [ConfigOption(ConfigOptionTraits.SensitiveWhenEnabled, "Dev_MasterToggle/Header")]
     public bool Enabled { get; set; }
 
     // ── Debugging & logging ──────────────────────────────────────────────
 
     /// <summary>Write Debug-level entries to <c>logs/launcher-*.log</c> without restarting.</summary>
+    [ConfigOption("Dev_VerboseLogging/Header")]
     public bool VerboseLogging { get; set; }
 
     /// <summary>Log every thrown exception (including handled ones) to <c>logs/exceptions.log</c>.</summary>
+    [ConfigOption("Dev_TraceExceptions/Header")]
     public bool TraceFirstChanceExceptions { get; set; }
 
     /// <summary>Show a subtle DEV badge in the title bar while developer options are active.</summary>
+    [ConfigOption("Dev_ShowBadge/Header")]
     public bool ShowDeveloperBadge { get; set; } = true;
 
     // ── Game launch & JVM ────────────────────────────────────────────────
 
     /// <summary>Attach a JDWP remote debugging agent to every launched Minecraft JVM.</summary>
+    [ConfigOption("Dev_Jdwp/Header")]
     public bool EnableJdwp { get; set; }
 
     /// <summary>TCP port the JDWP agent listens on (1024–65535).</summary>
+    [ConfigOption("Dev_JdwpPort/Header")]
     public int JdwpPort { get; set; } = DefaultJdwpPort;
 
     /// <summary>Wait for a debugger to attach before starting Minecraft (<c>suspend=y</c>).</summary>
+    [ConfigOption("Dev_JdwpSuspend/Header")]
     public bool JdwpSuspend { get; set; }
 
     /// <summary>Controls when the launcher uses a Java @argfile (or Java 8 pathing jar).</summary>
+    [ConfigOption("Dev_ArgFileMode/Header")]
     public ArgFileMode ArgFileMode { get; set; } = ArgFileMode.Default;
 
     /// <summary>Keep generated Java @argfile files on disk after the game exits for inspection (contains session token).</summary>
+    [ConfigOption(ConfigOptionTraits.Sensitive, "Dev_KeepArgFile/Header")]
     public bool KeepArgFile { get; set; }
 
     /// <summary>Print the redacted launch command, Java runtime and working directory into each game session's log.</summary>
+    [ConfigOption("Dev_LogLaunchCommand/Header")]
     public bool LogLaunchCommand { get; set; }
 
     /// <summary>Launch Minecraft in demo mode (<c>--demo</c>).</summary>
+    [ConfigOption("Dev_ForceDemoMode/Header")]
     public bool ForceDemoMode { get; set; }
 
     /// <summary>Replaces <c>${version_type}</c> on Minecraft's title screen when non-empty.</summary>
+    [ConfigOption("Dev_VersionTypeOverride/Header")]
     public string? VersionTypeOverride { get; set; }
 
     /// <summary>Global wrapper command prepended to every game launch unless an instance sets its own.</summary>
+    [ConfigOption(ConfigOptionTraits.Sensitive, "Dev_GlobalWrapper/Header")]
     public string? GlobalWrapperCommand { get; set; }
 
     // ── Networking & downloads ───────────────────────────────────────────
 
     /// <summary>Verify full SHA-1 hashes of every existing library, asset and jar on launch instead of size-only fast checks.</summary>
+    [ConfigOption("Dev_FullHashVerify/Header")]
     public bool FullHashVerification { get; set; }
 
     /// <summary>Number of download retry attempts per mirror/source (1–10).</summary>
+    [ConfigOption("Dev_DownloadRetries/Header")]
     public int DownloadRetryAttempts { get; set; } = DefaultDownloadRetryAttempts;
 
     // ── UI, rendering & layout ───────────────────────────────────────────
 
     /// <summary>Show live heap, working set and GC telemetry in the title bar.</summary>
+    [ConfigOption("Dev_PerfHud/Header")]
     public bool ShowPerformanceOverlay { get; set; }
 
     /// <summary>Enable WinUI's built-in compositor frame rate counter.</summary>
+    [ConfigOption("Dev_WinUiFps/Header")]
     public bool WinUiFrameRateCounter { get; set; }
 
     /// <summary>Highlight text rendered through WinUI's text fast-path visualization.</summary>
+    [ConfigOption("Dev_WinUiTextPerf/Header")]
     public bool WinUiTextPerformance { get; set; }
 
     /// <summary>Fail fast immediately on XAML / WinRT framework errors.</summary>
+    [ConfigOption("Dev_WinUiFailFast/Header")]
     public bool WinUiFailFastOnErrors { get; set; }
 
     /// <summary>Show Windows on ARM instance UI on non-ARM64 PCs (persisted equivalent of <c>--pretend-arm64</c>).</summary>
+    [ConfigOption("Dev_PretendArm64/Header")]
     public bool PretendArm64 { get; set; }
 
     /// <summary>Show internal IDs (instance ID, root, profile ID, session ID, process PID) on Instance and Session views.</summary>
+    [ConfigOption("Dev_ShowInternalIds/Header")]
     public bool ShowInternalIds { get; set; }
 
     /// <summary>Reveal advanced per-instance launch settings (min memory, game args, env vars, wrapper, dry run).</summary>
+    [ConfigOption("Dev_ShowAdvancedInstance/Header")]
     public bool ShowAdvancedInstanceSettings { get; set; } = true;
 
     // ── Advanced configuration (Client IDs, API keys, endpoints, HTTP) ───
 
     /// <summary>Overrides the Azure / Microsoft OAuth client ID (empty = Fluorite&apos;s built-in client ID).</summary>
+    [ConfigOption(ConfigOptionTraits.RequiresRestart | ConfigOptionTraits.Sensitive, "Dev_MsClientId/Header")]
     public string? MicrosoftClientIdOverride { get; set; }
 
     /// <summary>Overrides the Microsoft OAuth authority URL (empty = consumers v2.0 endpoint).</summary>
+    [ConfigOption(ConfigOptionTraits.RequiresRestart | ConfigOptionTraits.Sensitive, "Dev_MsAuthority/Header")]
     public string? MicrosoftAuthorityOverride { get; set; }
 
     /// <summary>Overrides the CurseForge for Studios API key (empty = env var or build-time key).</summary>
+    [ConfigOption(ConfigOptionTraits.RequiresRestart | ConfigOptionTraits.Sensitive, "Dev_CurseForgeKey/Header")]
     public string? CurseForgeApiKeyOverride { get; set; }
 
     /// <summary>Overrides the Discord Rich Presence application ID (numeric snowflake; empty = env var or build-time ID).</summary>
+    [ConfigOption(ConfigOptionTraits.RequiresRestart | ConfigOptionTraits.Sensitive, "Dev_DiscordAppId/Header")]
     public string? DiscordAppIdOverride { get; set; }
 
     /// <summary>Overrides the mclo.gs upload API endpoint (empty = https://api.mclo.gs/1/log).</summary>
+    [ConfigOption(ConfigOptionTraits.Sensitive, "Dev_MclogsEndpoint/Header")]
     public string? MclogsEndpointOverride { get; set; }
 
     /// <summary>Overrides the BMCLAPI mirror base URL (empty = https://bmclapi2.bangbang93.com).</summary>
+    [ConfigOption(ConfigOptionTraits.RequiresRestart | ConfigOptionTraits.Sensitive, "Dev_BmclapiMirror/Header")]
     public string? BmclapiMirrorOverride { get; set; }
 
     /// <summary>Overrides the MCIM content mirror base URL (empty = https://mod.mcimirror.top).</summary>
+    [ConfigOption(ConfigOptionTraits.RequiresRestart | ConfigOptionTraits.Sensitive, "Dev_McimMirror/Header")]
     public string? McimMirrorOverride { get; set; }
 
     /// <summary>Overrides the HTTP User-Agent header sent by the launcher (empty = default Fluorite UA).</summary>
+    [ConfigOption(ConfigOptionTraits.RequiresRestart | ConfigOptionTraits.Sensitive, "Dev_HttpUserAgent/Header")]
     public string? HttpUserAgentOverride { get; set; }
 
     /// <summary>Explicit HTTP/HTTPS proxy URI (e.g. http://127.0.0.1:8888 for Fiddler/mitmproxy; empty = system proxy).</summary>
+    [ConfigOption(ConfigOptionTraits.RequiresRestart | ConfigOptionTraits.Sensitive, "Dev_HttpProxy/Header")]
     public string? HttpProxyOverride { get; set; }
 
     public int ClampedJdwpPort => Math.Clamp(JdwpPort, MinJdwpPort, MaxJdwpPort);

@@ -104,6 +104,7 @@ public static class AppHost
         s.AddSingleton(sp => new Fluorite.Modding.Modpacks.ModpackService(sp.GetRequiredService<Fluorite.Modding.Content.ContentService>(), sp.GetRequiredService<HttpClient>(), sp.GetRequiredService<DownloadEngine>(), sp.GetRequiredService<MirrorTable>()));
         s.AddSingleton<ModpackInstallService>();
         s.AddSingleton<OtherLaunchersService>();
+        s.AddSingleton<ConfigTemplateService>();
 
         s.AddSingleton<ISecretProtector, DpapiSecretProtector>();
         s.AddSingleton(sp => new AccountStore(Path.Combine(AppPaths.DataRoot, "accounts.dat"), sp.GetRequiredService<ISecretProtector>()));

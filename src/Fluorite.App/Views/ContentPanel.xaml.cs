@@ -338,10 +338,15 @@ public sealed partial class ContentPanel : UserControl
             return;
         e.Handled = true;
         var items = await e.DataView.GetStorageItemsAsync();
+        var dropped = items.OfType<StorageFile>().Select(f => f.Path).ToList();
+        var template = dropped.FirstOrDefault(ConfigTemplateService.HasTemplateExtension);
+        var remaining = dropped.Where(p => !ConfigTemplateService.HasTemplateExtension(p)).ToList();
         // A modpack is never content: it installs as its own instance, as anywhere else in the window.
-        var (packs, files) = await ModpackInstallService.SplitModpacksAsync(items.OfType<StorageFile>().Select(f => f.Path));
-        if (files.Count > 0 || packs.Count == 0)
+        var (packs, files) = await ModpackInstallService.SplitModpacksAsync(remaining);
+        if (files.Count > 0 || (packs.Count == 0 && template is null))
             ReportImported(await vm.ImportAsync(files));
+        if (template is not null)
+            await App.Get<ConfigTemplateService>().OpenFileAsync(template, vm.Instance);
         if (packs.Count > 0 && App.Window is { } window)
             await window.InstallModpackAsync(packs[0]); // One at a time; each install asks for confirmation.
     }

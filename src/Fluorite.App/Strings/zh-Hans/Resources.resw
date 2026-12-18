@@ -1956,4 +1956,73 @@
   <data name="Dev_HttpProxyBox.PlaceholderText" xml:space="preserve"><value>系统代理（例如 http://127.0.0.1:8888）</value></data>
   <data name="Dev_InvalidUrl.Text" xml:space="preserve"><value>请输入有效的 http:// 或 https:// 地址（有效前将被忽略）。</value></data>
   <data name="Dev_InvalidDigits.Text" xml:space="preserve"><value>请输入纯数字的 Discord 应用 ID。</value></data>
+  <data name="Flags_Template" xml:space="preserve"><value>打开 .flconfig 配置模板并在应用前预览差异</value></data>
+  <data name="Settings_ConfigTemplates.Header" xml:space="preserve"><value>配置模板</value></data>
+  <data name="Settings_ConfigTemplates.Description" xml:space="preserve"><value>应用或导出启动器与实例的 .flconfig 配置模板。</value></data>
+  <data name="Settings_OpenConfigTemplate.Content" xml:space="preserve"><value>打开模板…</value></data>
+  <data name="Settings_ExportConfigTemplate.Content" xml:space="preserve"><value>导出…</value></data>
+  <data name="Instance_ConfigTemplates.Content" xml:space="preserve"><value>配置模板</value></data>
+  <data name="Instance_ApplyConfigTemplate.Text" xml:space="preserve"><value>应用配置模板…</value></data>
+  <data name="Instance_ExportConfigTemplate.Text" xml:space="preserve"><value>导出配置模板…</value></data>
+  <data name="Palette_OpenConfigTemplate" xml:space="preserve"><value>打开配置模板…</value></data>
+  <data name="Palette_ExportConfigTemplate" xml:space="preserve"><value>导出配置模板…</value></data>
+  <data name="ConfigTemplate_DropCaption" xml:space="preserve"><value>应用配置模板</value></data>
+  <data name="ConfigTemplate_ConfirmTitle" xml:space="preserve"><value>应用配置模板</value></data>
+  <data name="ConfigTemplate_ByAuthor" xml:space="preserve"><value>作者：{0}</value></data>
+  <data name="ConfigTemplate_AuthorUnverified" xml:space="preserve"><value>未验证</value></data>
+  <data name="ConfigTemplate_AuthorUnverifiedTip" xml:space="preserve"><value>由文件自行填写，无法验证。</value></data>
+  <data name="ConfigTemplate_SensitiveTitle" xml:space="preserve"><value>请仔细核对敏感更改</value></data>
+  <data name="ConfigTemplate_SensitiveMessage" xml:space="preserve"><value>此模板会修改敏感设置（启动命令、代理、API/认证覆盖、外部目录或开发者选项）。请仅应用来源可信的模板。</value></data>
+  <data name="ConfigTemplate_UnknownKeysTitle" xml:space="preserve"><value>已跳过无法识别的键</value></data>
+  <data name="ConfigTemplate_UnknownKeysMessage" xml:space="preserve"><value>当前版本不支持，将忽略：{0}</value></data>
+  <data name="ConfigTemplate_RestartNote" xml:space="preserve"><value>部分更改将在重启 Fluorite 后生效。</value></data>
+  <data name="ConfigTemplate_TargetInstances" xml:space="preserve"><value>将实例设置应用到</value></data>
+  <data name="ConfigTemplate_SelectAll" xml:space="preserve"><value>全选</value></data>
+  <data name="ConfigTemplate_SelectNone" xml:space="preserve"><value>清除</value></data>
+  <data name="ConfigTemplate_NoInstances" xml:space="preserve"><value>暂无实例。</value></data>
+  <data name="ConfigTemplate_ViewChanges" xml:space="preserve"><value>更改列表</value></data>
+  <data name="ConfigTemplate_ViewJsonDiff" xml:space="preserve"><value>JSON 差异</value></data>
+  <data name="ConfigTemplate_ViewModeA11y" xml:space="preserve"><value>差异视图模式</value></data>
+  <data name="ConfigTemplate_PickInstanceSummary" xml:space="preserve"><value>请至少选择一个实例</value></data>
+  <data name="ConfigTemplate_PickInstanceHint" xml:space="preserve"><value>请先在上方选择实例以预览更改。</value></data>
+  <data name="ConfigTemplate_NoChangesSummary" xml:space="preserve"><value>无需更改</value></data>
+  <data name="ConfigTemplate_NoChangesHint" xml:space="preserve"><value>当前配置已与此模板一致。</value></data>
+  <data name="ConfigTemplate_ChangeCountOne" xml:space="preserve"><value>将更改 1 项设置</value></data>
+  <data name="ConfigTemplate_ChangeCountMany" xml:space="preserve"><value>将更改 {0} 项设置</value></data>
+  <data name="ConfigTemplate_Apply" xml:space="preserve"><value>应用</value></data>
+  <data name="ConfigTemplate_ApplyOne" xml:space="preserve"><value>应用 1 项更改</value></data>
+  <data name="ConfigTemplate_ApplyMany" xml:space="preserve"><value>应用 {0} 项更改</value></data>
+  <data name="ConfigTemplate_SectionLauncher" xml:space="preserve"><value>启动器设置</value></data>
+  <data name="ConfigTemplate_SectionDeveloper" xml:space="preserve"><value>开发者选项</value></data>
+  <data name="ConfigTemplate_SectionInstance" xml:space="preserve"><value>实例：{0}</value></data>
+  <data name="ConfigTemplate_BadgeSensitive" xml:space="preserve"><value>敏感</value></data>
+  <data name="ConfigTemplate_BadgeRestart" xml:space="preserve"><value>需重启</value></data>
+  <data name="ConfigTemplate_KindAdded" xml:space="preserve"><value>新增</value></data>
+  <data name="ConfigTemplate_KindRemoved" xml:space="preserve"><value>移除</value></data>
+  <data name="ConfigTemplate_KindReset" xml:space="preserve"><value>重置</value></data>
+  <data name="ConfigTemplate_KindModified" xml:space="preserve"><value>修改</value></data>
+  <data name="ConfigTemplate_ValueUnset" xml:space="preserve"><value>（未设置 / 继承）</value></data>
+  <data name="ConfigTemplate_EnvVarLabel" xml:space="preserve"><value>环境变量：{0}</value></data>
+  <data name="ConfigTemplate_ExportTitle" xml:space="preserve"><value>导出配置模板</value></data>
+  <data name="ConfigTemplate_ExportHint" xml:space="preserve"><value>将当前设置保存为 .flconfig 文件，方便分享或复用。</value></data>
+  <data name="ConfigTemplate_FieldName" xml:space="preserve"><value>模板名称</value></data>
+  <data name="ConfigTemplate_FieldNamePlaceholder" xml:space="preserve"><value>例如：低延迟整合包配置</value></data>
+  <data name="ConfigTemplate_FieldDescription" xml:space="preserve"><value>说明（可选）</value></data>
+  <data name="ConfigTemplate_FieldDescriptionPlaceholder" xml:space="preserve"><value>简述此模板的用途</value></data>
+  <data name="ConfigTemplate_FieldAuthor" xml:space="preserve"><value>作者（可选）</value></data>
+  <data name="ConfigTemplate_FieldAuthorPlaceholder" xml:space="preserve"><value>你的昵称或署名</value></data>
+  <data name="ConfigTemplate_ExportIncludeLauncher" xml:space="preserve"><value>包含启动器设置</value></data>
+  <data name="ConfigTemplate_ExportOnlyChanged" xml:space="preserve"><value>仅导出已修改的设置</value></data>
+  <data name="ConfigTemplate_ExportIncludeDeveloper" xml:space="preserve"><value>包含开发者选项</value></data>
+  <data name="ConfigTemplate_ExportIncludeInstance" xml:space="preserve"><value>包含实例设置</value></data>
+  <data name="ConfigTemplate_ExportConfirm" xml:space="preserve"><value>导出…</value></data>
+  <data name="ConfigTemplate_FileType" xml:space="preserve"><value>Fluorite 配置模板</value></data>
+  <data name="ConfigTemplate_ReadFailedTitle" xml:space="preserve"><value>无法读取配置模板</value></data>
+  <data name="ConfigTemplate_ExportFailedTitle" xml:space="preserve"><value>无法导出配置模板</value></data>
+  <data name="ConfigTemplate_ApplyFailedTitle" xml:space="preserve"><value>无法应用配置模板</value></data>
+  <data name="ConfigTemplate_AppliedTitle" xml:space="preserve"><value>已应用配置模板</value></data>
+  <data name="ConfigTemplate_AppliedMessageOne" xml:space="preserve"><value>已应用 1 项设置更改。</value></data>
+  <data name="ConfigTemplate_AppliedMessageMany" xml:space="preserve"><value>已应用 {0} 项设置更改。</value></data>
+  <data name="ConfigTemplate_RestartPrompt" xml:space="preserve"><value>部分更改将在重启 Fluorite 后生效，是否立即重启？</value></data>
+  <data name="ConfigTemplate_RestartLater" xml:space="preserve"><value>稍后</value></data>
 </root>

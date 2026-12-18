@@ -25,61 +25,101 @@ public sealed partial class SettingsViewModel : ObservableObject
         _discord = discord;
         _developer = developer;
         _shortcuts = shortcuts;
+        SyncFromCurrent();
+    }
+
+    /// <summary>Reloads all view-model properties from <see cref="SettingsService.Current"/> without re-saving.</summary>
+    public void SyncFromCurrent(bool markRestartRequired = false)
+    {
         _loading = true;
-        var s = settings.Current;
-        ShowDiscordPresence = s.ShowDiscordPresence;
-        DownloadSourceIndex = (int)s.DownloadSource;
-        MaxParallelDownloads = s.MaxParallelDownloads;
-        ShowDownloadDetails = s.ShowDownloadDetails;
-        MaxMemoryMb = s.MaxMemoryMb;
-        JvmArguments = s.JvmArguments ?? "";
-        // The default shows as the empty box's placeholder, so a box with a number in it is always a change.
-        WindowWidth = s.WindowWidth == DefaultWidth ? double.NaN : s.WindowWidth;
-        WindowHeight = s.WindowHeight == DefaultHeight ? double.NaN : s.WindowHeight;
-        ThemeIndex = s.Theme switch { "Light" => 1, "Dark" => 2, _ => 0 };
-        var iconColor = Core.Instances.IconColors.Normalize(s.IconColor);
-        IconColorIndex = iconColor switch
+        try
         {
-            null or Core.Instances.IconColors.Brand => 0,
-            Core.Instances.IconColors.Accent => 1,
-            Core.Instances.IconColors.Transparent => 2,
-            _ => 3,
-        };
-        IconCustomColor = IconColorIndex == 3 ? iconColor! : DefaultCustomIconColor;
-        LanguageIndex = Array.IndexOf(s_languages, s.Language) is var li and >= 0 ? li : 0;
-        OnGameStartIndex = (int)s.OnGameStart;
-        HomeLoadingIndex = (int)s.HomeLoading;
-        VersionCardClickIndex = (int)s.VersionCardClick;
-        ConfirmPermanentDeleteIndex = (int)s.ConfirmPermanentDelete;
-        SyncShortcutSettingsFromCurrent();
-        LauncherWindowIndex = (int)s.LauncherWindow;
-        LauncherWidth = s.LauncherWidth == DefaultLauncherWidth ? double.NaN : s.LauncherWidth;
-        LauncherHeight = s.LauncherHeight == DefaultLauncherHeight ? double.NaN : s.LauncherHeight;
-        CloseToTray = s.CloseToTray;
-        ShowLogOnCrash = s.ShowLogOnCrash;
-        OpenGameLogInIndex = (int)s.OpenGameLogIn;
-        ShowLogOnLaunch = s.ShowLogOnLaunch;
-        CloseLogWindowOnExit = s.CloseLogWindowOnExit;
-        RememberSessions = s.RememberSessions;
-        ReattachRunningGames = s.ReattachRunningGames;
-        RememberFinishedSessions = s.RememberFinishedSessions;
-        SessionHistoryLimit = s.SessionHistoryLimit == DefaultSessionHistoryLimit ? double.NaN : s.SessionHistoryLimit;
-        SessionRetentionDays = s.SessionRetentionDays == DefaultSessionRetentionDays ? double.NaN : s.SessionRetentionDays;
-        RestoreSessionWindows = s.RestoreSessionWindows;
-        NotifyOnGameExit = s.NotifyOnGameExit;
-        CheckModsBeforeLaunch = s.CheckModsBeforeLaunch;
-        FixModProblems = s.FixModProblems;
-        SnapshotBeforeUpdates = s.SnapshotBeforeUpdates;
-        ExportLocalOnly = s.ExportLocalOnly;
-        ShowLoaderAvailability = s.ShowLoaderAvailability;
-        AutoBackupWorlds = s.AutoBackupWorlds;
-        AutoBackupsToKeep = s.AutoBackupsToKeep;
-        LogRetentionDays = s.LogRetentionDays == DefaultLogRetention ? double.NaN : s.LogRetentionDays;
-        AutoMemory = s.AutoMemory;
-        JvmPresetIndex = (int)s.JvmPreset;
-        GpuPreferenceIndex = (int)s.GpuPreference;
-        PriorityIndex = Math.Max(0, Array.IndexOf(s_priorities, s.ProcessPriority));
-        _loading = false;
+            var s = _settings.Current;
+            ShowDiscordPresence = s.ShowDiscordPresence;
+            DownloadSourceIndex = (int)s.DownloadSource;
+            MaxParallelDownloads = s.MaxParallelDownloads;
+            ShowDownloadDetails = s.ShowDownloadDetails;
+            MaxMemoryMb = s.MaxMemoryMb;
+            JvmArguments = s.JvmArguments ?? "";
+            // The default shows as the empty box's placeholder, so a box with a number in it is always a change.
+            WindowWidth = s.WindowWidth == DefaultWidth ? double.NaN : s.WindowWidth;
+            WindowHeight = s.WindowHeight == DefaultHeight ? double.NaN : s.WindowHeight;
+            ThemeIndex = s.Theme switch { "Light" => 1, "Dark" => 2, _ => 0 };
+            var iconColor = Core.Instances.IconColors.Normalize(s.IconColor);
+            IconColorIndex = iconColor switch
+            {
+                null or Core.Instances.IconColors.Brand => 0,
+                Core.Instances.IconColors.Accent => 1,
+                Core.Instances.IconColors.Transparent => 2,
+                _ => 3,
+            };
+            IconCustomColor = IconColorIndex == 3 ? iconColor! : DefaultCustomIconColor;
+            LanguageIndex = Array.IndexOf(s_languages, s.Language) is var li and >= 0 ? li : 0;
+            OnGameStartIndex = (int)s.OnGameStart;
+            HomeLoadingIndex = (int)s.HomeLoading;
+            VersionCardClickIndex = (int)s.VersionCardClick;
+            ConfirmPermanentDeleteIndex = (int)s.ConfirmPermanentDelete;
+            SyncShortcutSettingsFromCurrent();
+            LauncherWindowIndex = (int)s.LauncherWindow;
+            LauncherWidth = s.LauncherWidth == DefaultLauncherWidth ? double.NaN : s.LauncherWidth;
+            LauncherHeight = s.LauncherHeight == DefaultLauncherHeight ? double.NaN : s.LauncherHeight;
+            CloseToTray = s.CloseToTray;
+            ShowLogOnCrash = s.ShowLogOnCrash;
+            OpenGameLogInIndex = (int)s.OpenGameLogIn;
+            ShowLogOnLaunch = s.ShowLogOnLaunch;
+            CloseLogWindowOnExit = s.CloseLogWindowOnExit;
+            RememberSessions = s.RememberSessions;
+            ReattachRunningGames = s.ReattachRunningGames;
+            RememberFinishedSessions = s.RememberFinishedSessions;
+            SessionHistoryLimit = s.SessionHistoryLimit == DefaultSessionHistoryLimit ? double.NaN : s.SessionHistoryLimit;
+            SessionRetentionDays = s.SessionRetentionDays == DefaultSessionRetentionDays ? double.NaN : s.SessionRetentionDays;
+            RestoreSessionWindows = s.RestoreSessionWindows;
+            NotifyOnGameExit = s.NotifyOnGameExit;
+            CheckModsBeforeLaunch = s.CheckModsBeforeLaunch;
+            FixModProblems = s.FixModProblems;
+            SnapshotBeforeUpdates = s.SnapshotBeforeUpdates;
+            ExportLocalOnly = s.ExportLocalOnly;
+            ShowLoaderAvailability = s.ShowLoaderAvailability;
+            AutoBackupWorlds = s.AutoBackupWorlds;
+            AutoBackupsToKeep = s.AutoBackupsToKeep;
+            LogRetentionDays = s.LogRetentionDays == DefaultLogRetention ? double.NaN : s.LogRetentionDays;
+            AutoMemory = s.AutoMemory;
+            JvmPresetIndex = (int)s.JvmPreset;
+            GpuPreferenceIndex = (int)s.GpuPreference;
+            PriorityIndex = Math.Max(0, Array.IndexOf(s_priorities, s.ProcessPriority));
+
+            if (JavaChoices.Count > 0)
+            {
+                _fillingJava = true;
+                try
+                {
+                    var match = JavaChoice.IndexOf(JavaChoices, s.JavaPath);
+                    if (match < 0 && !string.IsNullOrWhiteSpace(s.JavaPath))
+                    {
+                        var trimmed = s.JavaPath.Trim().Trim('"');
+                        var at = JavaChoices[^1].IsBrowse ? JavaChoices.Count - 1 : JavaChoices.Count;
+                        JavaChoices.Insert(at, new JavaChoice(trimmed, trimmed, Loc.Get("Java_CustomPath")));
+                        match = at;
+                    }
+                    JavaIndex = Math.Max(0, match);
+                }
+                finally
+                {
+                    _fillingJava = false;
+                }
+            }
+        }
+        finally
+        {
+            _loading = false;
+        }
+        OnPropertyChanged(nameof(ManualMemory));
+        OnPropertyChanged(nameof(MemorySizeText));
+        OnPropertyChanged(nameof(CustomLauncherSize));
+        OnPropertyChanged(nameof(IsDefaultLauncherSize));
+        RefreshDeveloperState();
+        if (markRestartRequired)
+            RestartRequired = true;
     }
 
     // ── Performance ──────────────────────────────────────────────────────

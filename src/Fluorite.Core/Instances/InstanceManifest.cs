@@ -1,3 +1,5 @@
+using Fluorite.Core.Settings;
+
 namespace Fluorite.Core.Instances;
 
 /// <summary>Well-known component UIDs (Prism/MultiMC compatible so <c>mmc-pack.json</c> maps 1:1).</summary>
@@ -36,21 +38,47 @@ public sealed class ComponentRef
 /// <summary>Per-instance overrides; null means "inherit from group/global".</summary>
 public sealed class InstanceSettings
 {
+    [ConfigOption("Instance_JavaPath/Header")]
     public string? JavaPath { get; set; }
+
+    [ConfigOption("Instance_MaxMemory/Header")]
     public int? MaxMemoryMb { get; set; }
+
+    [ConfigOption("Instance_MinMemory/Header")]
     public int? MinMemoryMb { get; set; }
+
+    [ConfigOption("Instance_JvmArgs/Header")]
     public string? JvmArguments { get; set; }
+
+    [ConfigOption("Instance_GameArgs/Header")]
     public string? GameArguments { get; set; }
+
+    [ConfigOption("Instance_EnvironmentVars/Header")]
     public Dictionary<string, string>? Environment { get; set; }
+
+    [ConfigOption("Settings_ResolutionWidth/Header")]
     public int? WindowWidth { get; set; }
+
+    [ConfigOption("Settings_ResolutionHeight/Header")]
     public int? WindowHeight { get; set; }
+
+    [ConfigOption("Instance_Fullscreen/Header")]
     public bool? Fullscreen { get; set; }
+
+    [ConfigOption(ConfigOptionTraits.Sensitive)]
     public string? PreLaunchCommand { get; set; }
+
+    [ConfigOption(ConfigOptionTraits.Sensitive)]
     public string? PostExitCommand { get; set; }
+
+    [ConfigOption(ConfigOptionTraits.Sensitive, "Instance_WrapperCommand/Header")]
     public string? WrapperCommand { get; set; }
+
+    [ConfigOption("Instance_Account/Header")]
     public string? DefaultAccountId { get; set; }
 
     /// <summary>On an ARM64 PC; null means automatic (native where possible).</summary>
+    [ConfigOption("Instance_Arm64Mode/Header")]
     public Libraries.Arm64Mode? Arm64Mode { get; set; }
 }
 

@@ -9,6 +9,7 @@ namespace Fluorite.Platform.Windows.Shell;
 public static class ShellIntegration
 {
     public const string Scheme = "fluorite";
+    public const string ConfigTemplateProgId = "FluoriteLauncher.ConfigTemplate";
 
     /// <summary>
     /// Unpackaged builds register <c>fluorite://</c> per user (HKCU, no elevation). Packaged builds declare the protocol
@@ -24,6 +25,28 @@ public static class ShellIntegration
         using (var icon = key.CreateSubKey("DefaultIcon"))
             icon.SetValue("", $"\"{exePath}\",0");
         using var command = key.CreateSubKey(@"shell\open\command");
+        command.SetValue("", $"\"{exePath}\" \"%1\"");
+    }
+
+    /// <summary>
+    /// Unpackaged builds register <c>.flconfig</c> per user (HKCU, no elevation) so double-clicking opens Fluorite.
+    /// Packaged builds declare the file association in the MSIX manifest instead, so this is a no-op there.
+    /// </summary>
+    public static void EnsureConfigTemplateAssociationRegistered(string exePath)
+    {
+        if (PackageInfo.HasPackageIdentity || string.IsNullOrWhiteSpace(exePath))
+            return;
+        using (var extKey = Registry.CurrentUser.CreateSubKey($@"Software\Classes\{Core.Settings.ConfigTemplateEngine.FileExtension}"))
+        {
+            extKey.SetValue("", ConfigTemplateProgId);
+            extKey.SetValue("Content Type", "application/json");
+            extKey.SetValue("PerceivedType", "text");
+        }
+        using var progKey = Registry.CurrentUser.CreateSubKey($@"Software\Classes\{ConfigTemplateProgId}");
+        progKey.SetValue("", "Fluorite Config Template");
+        using (var icon = progKey.CreateSubKey("DefaultIcon"))
+            icon.SetValue("", $"\"{exePath}\",0");
+        using var command = progKey.CreateSubKey(@"shell\open\command");
         command.SetValue("", $"\"{exePath}\" \"%1\"");
     }
 

@@ -78,6 +78,7 @@ public partial class App : Application
         _ = Get<DiscordService>(); // Follows game starts and exits from now on.
         var notifications = Get<NotificationService>();
         notifications.Register();
+        RegisterConfigTemplateAssociation();
         Get<DeveloperService>().ApplyWinUiDebugSettings();
 
         Window = new MainWindow();
@@ -149,6 +150,18 @@ public partial class App : Application
             if (flags.ShowFlags || flags.HasStartupOnly)
                 await Window.ShowFlagsAsync(startupOnlyIgnored: flags.HasStartupOnly);
         });
+    }
+
+    private static void RegisterConfigTemplateAssociation()
+    {
+        try
+        {
+            if (Environment.ProcessPath is { Length: > 0 } exe)
+                Fluorite.Platform.Windows.Shell.ShellIntegration.EnsureConfigTemplateAssociationRegistered(exe);
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+        {
+        }
     }
 
     private void OnUnhandledException(object sender, Microsoft.UI.Xaml.UnhandledExceptionEventArgs e)

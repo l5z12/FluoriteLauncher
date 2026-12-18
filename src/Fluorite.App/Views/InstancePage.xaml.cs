@@ -19,6 +19,7 @@ public sealed partial class InstancePage : Page
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
         App.Get<ContentInstallService>().ComponentsChanged += Installer_ComponentsChanged;
+        App.Get<ConfigTemplateService>().Applied += Templates_Applied;
         ViewModel.Launched += ViewModel_Launched;
         if (e.Parameter is InstanceItem item)
         {
@@ -65,6 +66,7 @@ public sealed partial class InstancePage : Page
         if (ViewModel.Item is { } shown)
             shown.ReturnTab = Tabs.SelectedItem?.Tag as string;
         App.Get<ContentInstallService>().ComponentsChanged -= Installer_ComponentsChanged;
+        App.Get<ConfigTemplateService>().Applied -= Templates_Applied;
         ViewModel.Launched -= ViewModel_Launched;
         Bindings.StopTracking();
         ViewModel.Detach();
@@ -365,6 +367,20 @@ public sealed partial class InstancePage : Page
     }
 
     private void RunningBadge_Click(object sender, RoutedEventArgs e) => ShowTab("Sessions");
+
+    private async void Templates_Applied(object? sender, ConfigTemplateAppliedEventArgs e)
+    {
+        if (ViewModel.Instance is not { } shown)
+            return;
+        if (e.LauncherChanged || e.UpdatedInstanceIds.Contains(shown.Id, StringComparer.OrdinalIgnoreCase))
+            await ViewModel.ReloadSettingsFromInstanceAsync();
+    }
+
+    private async void ApplyConfigTemplate_Click(object sender, RoutedEventArgs e) =>
+        await App.Get<ConfigTemplateService>().PickAndOpenAsync(ViewModel.Instance);
+
+    private async void ExportConfigTemplate_Click(object sender, RoutedEventArgs e) =>
+        await App.Get<ConfigTemplateService>().ExportAsync(ViewModel.Instance);
 
     private async void PreviewLaunch_Click(object sender, RoutedEventArgs e)
     {

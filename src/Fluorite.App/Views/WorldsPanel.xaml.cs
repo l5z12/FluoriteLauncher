@@ -217,13 +217,18 @@ public sealed partial class WorldsPanel : UserControl
             return;
         e.Handled = true;
         var items = await e.DataView.GetStorageItemsAsync();
+        var dropped = items.OfType<StorageFile>().Select(f => f.Path).ToList();
+        var template = dropped.FirstOrDefault(ConfigTemplateService.HasTemplateExtension);
+        var remaining = dropped.Where(p => !ConfigTemplateService.HasTemplateExtension(p)).ToList();
         // A modpack is never a world: it installs as its own instance, as anywhere else in the window.
-        var (packs, files) = await ModpackInstallService.SplitModpacksAsync(items.OfType<StorageFile>().Select(f => f.Path));
+        var (packs, files) = await ModpackInstallService.SplitModpacksAsync(remaining);
         var worlds = items.OfType<StorageFolder>().Select(f => f.Path)
             .Concat(files.Where(p => p.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)))
             .ToList();
         if (worlds.Count > 0)
             await vm.ImportAsync(worlds);
+        if (template is not null)
+            await App.Get<ConfigTemplateService>().OpenFileAsync(template, vm.Instance);
         if (packs.Count > 0 && App.Window is { } window)
             await window.InstallModpackAsync(packs[0]); // One at a time; each install asks for confirmation.
     }

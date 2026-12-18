@@ -4,14 +4,17 @@ using Windows.ApplicationModel.Activation;
 namespace Fluorite.App.Services;
 
 /// <summary>
-/// A normalized activation: command line (<c>--page</c>, <c>--launch</c> [<c>--world</c>|<c>--server</c>], <c>--install</c>),
+/// A normalized activation: command line (<c>--page</c>, <c>--launch</c> [<c>--world</c>|<c>--server</c>], <c>--install</c>, <c>--template</c>),
 /// protocol (<c>fluorite://launch/&lt;uuid|id&gt;[?world=…|?server=…]</c>, <c>fluorite://instance/&lt;uuid|id&gt;</c>,
-/// <c>fluorite://page/&lt;tag&gt;</c>, <c>fluorite://install?…</c>), or file (<c>.mrpack</c>, modpack <c>.zip</c>).
+/// <c>fluorite://page/&lt;tag&gt;</c>, <c>fluorite://install?…</c>), or file (<c>.mrpack</c>, modpack <c>.zip</c>, <c>.flconfig</c>).
 /// </summary>
 public sealed record ActivationRequest(string? Page = null, string? LaunchInstanceId = null, string? OpenInstanceId = null, IReadOnlyList<string>? Files = null)
 {
     /// <summary>A modpack to install: URL, packwiz <c>pack.toml</c>, or <c>modrinth:id[@version]</c>-style short form.</summary>
     public string? InstallLocation { get; init; }
+
+    /// <summary>Config template files (<c>.flconfig</c>) to open for diff preview and confirmation.</summary>
+    public IReadOnlyList<string>? ConfigTemplates { get; init; }
 
     /// <summary>With <see cref="LaunchInstanceId"/>: open this world or join this server once the game starts.</summary>
     public Core.Launch.QuickPlay? QuickPlay { get; init; }
@@ -43,12 +46,14 @@ public sealed record ActivationRequest(string? Page = null, string? LaunchInstan
 
     private static string Quote(string s) => "\"" + s.Replace("\"", "", StringComparison.Ordinal) + "\"";
 
-    public bool IsEmpty => Page is null && LaunchInstanceId is null && OpenInstanceId is null && InstallLocation is null && (Files is null || Files.Count == 0);
+    public bool IsEmpty => Page is null && LaunchInstanceId is null && OpenInstanceId is null && InstallLocation is null
+        && (Files is null || Files.Count == 0) && (ConfigTemplates is null || ConfigTemplates.Count == 0);
 
     public static ActivationRequest FromCommandLine(IReadOnlyList<string> args)
     {
         string? page = null, launch = null, install = null, world = null, server = null;
         var files = new List<string>();
+        var templates = new List<string>();
         for (var i = 0; i < args.Count; i++)
         {
             var a = args[i];
@@ -62,17 +67,26 @@ public sealed record ActivationRequest(string? Page = null, string? LaunchInstan
                 server = args[++i];
             else if (a == "--install" && i + 1 < args.Count)
                 install = args[++i];
+            else if (a == "--template" && i + 1 < args.Count)
+            {
+                var t = args[++i];
+                if (!string.IsNullOrWhiteSpace(t))
+                    templates.Add(t);
+            }
             else if (StartupFlags.ValueSwitches.Contains(a) && i + 1 < args.Count)
                 i++; // --root, --lang, --theme: their value isn't a file to open.
             else if ((a.StartsWith(Platform.Windows.Shell.ShellIntegration.Scheme + ":", StringComparison.OrdinalIgnoreCase) || a.StartsWith("curseforge:", StringComparison.OrdinalIgnoreCase))
                 && Uri.TryCreate(a, UriKind.Absolute, out var uri))
                 return FromUri(uri);
+            else if (Core.Settings.ConfigTemplateEngine.HasExtension(a) && File.Exists(a))
+                templates.Add(a);
             else if ((a.EndsWith(".mrpack", StringComparison.OrdinalIgnoreCase) || a.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) && File.Exists(a))
                 files.Add(a);
         }
         return new ActivationRequest(page, launch, null, files)
         {
             InstallLocation = install,
+            ConfigTemplates = templates.Count > 0 ? templates : null,
             QuickPlay = launch is null ? null : QuickPlayFrom(world, server),
         };
     }
@@ -135,8 +149,24 @@ public sealed record ActivationRequest(string? Page = null, string? LaunchInstan
         ExtendedActivationKind.Launch when args.Data is ILaunchActivatedEventArgs l =>
             FromCommandLine(Program.SplitArguments(l.Arguments)),
         ExtendedActivationKind.Protocol when args.Data is IProtocolActivatedEventArgs p => FromUri(p.Uri),
-        ExtendedActivationKind.File when args.Data is IFileActivatedEventArgs f =>
-            new ActivationRequest(Files: f.Files.Select(x => x.Path).ToList()),
+        ExtendedActivationKind.File when args.Data is IFileActivatedEventArgs f => FromFilePaths(f.Files.Select(x => x.Path)),
         _ => new ActivationRequest(),
     };
+
+    private static ActivationRequest FromFilePaths(IEnumerable<string> paths)
+    {
+        var packs = new List<string>();
+        var templates = new List<string>();
+        foreach (var path in paths)
+        {
+            if (Core.Settings.ConfigTemplateEngine.HasExtension(path))
+                templates.Add(path);
+            else
+                packs.Add(path);
+        }
+        return new ActivationRequest(Files: packs.Count > 0 ? packs : null)
+        {
+            ConfigTemplates = templates.Count > 0 ? templates : null,
+        };
+    }
 }
