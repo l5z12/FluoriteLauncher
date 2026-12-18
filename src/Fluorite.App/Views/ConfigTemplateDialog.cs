@@ -39,7 +39,7 @@ public static class ConfigTemplateDialog
         IReadOnlyList<GameInstance> availableInstances,
         GameInstance? preferredInstance)
     {
-        var rootPanel = new StackPanel { Spacing = 12, MinWidth = 600 };
+        var rootPanel = new StackPanel { Spacing = 12, MinWidth = 600, MaxWidth = 680 };
 
         // ── Template metadata header ─────────────────────────────────────
         var displayName = !string.IsNullOrWhiteSpace(template.Name)
@@ -47,43 +47,75 @@ public static class ConfigTemplateDialog
             : Path.GetFileNameWithoutExtension(sourcePath);
 
         var metaPanel = new StackPanel { Spacing = 4 };
-        var titleRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        titleRow.Children.Add(new TextBlock
+        var nameBlock = new TextBlock
         {
             Text = displayName,
             Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"],
             TextWrapping = TextWrapping.Wrap,
-        });
+            MaxLines = 2,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        };
+        ToolTipService.SetToolTip(nameBlock, displayName);
+        metaPanel.Children.Add(nameBlock);
+
         if (!string.IsNullOrWhiteSpace(template.Author))
         {
+            // HorizontalAlignment.Left keeps the Unverified pill snug beside short names, while the 1*/Auto grid
+            // guarantees a huge author string trims with an ellipsis and can never push the pill off-screen.
+            var authorRow = new Grid { ColumnSpacing = 8, HorizontalAlignment = HorizontalAlignment.Left };
+            authorRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            authorRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var authorLabel = Loc.Format("ConfigTemplate_ByAuthor", template.Author);
             var authorText = new TextBlock
             {
-                Text = Loc.Format("ConfigTemplate_ByAuthor", template.Author),
+                Text = authorLabel,
                 Foreground = Brush("TextFillColorSecondaryBrush"),
                 VerticalAlignment = VerticalAlignment.Center,
+                MaxLines = 1,
+                TextTrimming = TextTrimming.CharacterEllipsis,
             };
+            ToolTipService.SetToolTip(authorText, authorLabel);
+            authorRow.Children.Add(authorText);
+
             var unverifiedBadge = Pill(
                 Loc.Get("ConfigTemplate_AuthorUnverified"),
                 "SystemFillColorNeutralBackgroundBrush",
                 "TextFillColorSecondaryBrush");
             unverifiedBadge.VerticalAlignment = VerticalAlignment.Center;
             ToolTipService.SetToolTip(unverifiedBadge, Loc.Get("ConfigTemplate_AuthorUnverifiedTip"));
-            titleRow.Children.Add(authorText);
-            titleRow.Children.Add(unverifiedBadge);
+            Grid.SetColumn(unverifiedBadge, 1);
+            authorRow.Children.Add(unverifiedBadge);
+
+            metaPanel.Children.Add(authorRow);
         }
-        metaPanel.Children.Add(titleRow);
 
         if (!string.IsNullOrWhiteSpace(template.Description))
-            metaPanel.Children.Add(Dialogs.Text(template.Description, secondary: true));
-
-        metaPanel.Children.Add(new TextBlock
         {
-            Text = Path.GetFileName(sourcePath),
+            var descBlock = new TextBlock
+            {
+                Text = template.Description,
+                Foreground = Brush("TextFillColorSecondaryBrush"),
+                TextWrapping = TextWrapping.Wrap,
+                MaxLines = 3,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+            };
+            ToolTipService.SetToolTip(descBlock, template.Description);
+            metaPanel.Children.Add(descBlock);
+        }
+
+        var fileName = Path.GetFileName(sourcePath);
+        var fileBlock = new TextBlock
+        {
+            Text = fileName,
             Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
             Foreground = Brush("TextFillColorTertiaryBrush"),
             FontFamily = s_mono,
+            MaxLines = 1,
             TextTrimming = TextTrimming.CharacterEllipsis,
-        });
+        };
+        ToolTipService.SetToolTip(fileBlock, sourcePath);
+        metaPanel.Children.Add(fileBlock);
 
         rootPanel.Children.Add(new Border
         {
@@ -548,22 +580,29 @@ public static class ConfigTemplateDialog
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        var labelStack = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        labelStack.Children.Add(new TextBlock
+        var labelStack = new StackPanel { Spacing = 1 };
+        var friendly = FriendlyLabel(entry, isInstance);
+        var labelText = new TextBlock
         {
-            Text = FriendlyLabel(entry, isInstance),
+            Text = friendly,
             FontWeight = FontWeights.SemiBold,
+            MaxLines = 1,
             TextTrimming = TextTrimming.CharacterEllipsis,
-        });
-        labelStack.Children.Add(new TextBlock
+        };
+        ToolTipService.SetToolTip(labelText, friendly);
+        labelStack.Children.Add(labelText);
+
+        var keyText = new TextBlock
         {
             Text = entry.KeyPath,
             FontFamily = s_mono,
             FontSize = 11,
             Foreground = Brush("TextFillColorTertiaryBrush"),
-            VerticalAlignment = VerticalAlignment.Center,
+            MaxLines = 1,
             TextTrimming = TextTrimming.CharacterEllipsis,
-        });
+        };
+        ToolTipService.SetToolTip(keyText, entry.KeyPath);
+        labelStack.Children.Add(keyText);
         top.Children.Add(labelStack);
 
         var badges = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
@@ -629,11 +668,15 @@ public static class ConfigTemplateDialog
             FontFamily = isUnset ? (FontFamily)Application.Current.Resources["ContentControlThemeFontFamily"] : s_mono,
             FontSize = 12,
             TextWrapping = TextWrapping.Wrap,
+            MaxLines = 4,
+            TextTrimming = TextTrimming.CharacterEllipsis,
             IsTextSelectionEnabled = true,
             Foreground = isUnset
                 ? Brush("TextFillColorTertiaryBrush")
                 : Brush(isNew ? "SystemFillColorSuccessBrush" : "SystemFillColorCriticalBrush"),
         };
+        if (!isUnset)
+            ToolTipService.SetToolTip(tb, value);
         if (isUnset)
             tb.FontStyle = Windows.UI.Text.FontStyle.Italic;
 
