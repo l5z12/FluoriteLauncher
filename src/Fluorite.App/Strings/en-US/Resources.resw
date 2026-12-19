@@ -1942,7 +1942,6 @@
   <data name="Dev_ClearButton.Content" xml:space="preserve"><value>Clear</value></data>
   <data name="Dev_DiscordAppId.Header" xml:space="preserve"><value>Discord Application ID</value></data>
   <data name="Dev_DiscordAppId.Description" xml:space="preserve"><value>Overrides FLUORITE_DISCORD_APP_ID and the build-time ID for Rich Presence (restart required)</value></data>
-  <data name="Dev_DiscordAppIdBox.PlaceholderText" xml:space="preserve"><value>Built-in / env var (numeric ID)</value></data>
   <data name="Dev_MclogsEndpoint.Header" xml:space="preserve"><value>mclo.gs upload endpoint</value></data>
   <data name="Dev_MclogsEndpoint.Description" xml:space="preserve"><value>Custom paste API URL for uploading session logs (applies immediately)</value></data>
   <data name="Dev_BmclapiMirror.Header" xml:space="preserve"><value>BMCLAPI mirror base URL</value></data>

@@ -169,8 +169,9 @@
                 <toolkit:SettingsCard x:Uid="Dev_DiscordAppId">
                     <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE8BD;" /></toolkit:SettingsCard.HeaderIcon>
                     <StackPanel Spacing="4">
-                        <TextBox x:Uid="Dev_DiscordAppIdBox" Width="340" FontFamily="Cascadia Mono, Consolas" IsSpellCheckEnabled="False"
-                                 Text="{x:Bind ViewModel.DiscordAppIdOverride, Mode=TwoWay}" />
+                        <TextBox Width="340" FontFamily="Cascadia Mono, Consolas" IsSpellCheckEnabled="False"
+                                 Text="{x:Bind ViewModel.DiscordAppIdOverride, Mode=TwoWay}"
+                                 PlaceholderText="{x:Bind vm:DeveloperOptionsViewModel.DefaultDiscordAppId}" />
                         <TextBlock x:Uid="Dev_InvalidDigits" Style="{StaticResource CaptionTextBlockStyle}"
                                    Foreground="{ThemeResource SystemFillColorCriticalBrush}"
                                    Visibility="{x:Bind local:Bind.Visible(ViewModel.IsDiscordAppIdInvalid), Mode=OneWay, FallbackValue=Collapsed}" />

@@ -6,11 +6,17 @@ namespace Fluorite.App.Services;
 
 /// <summary>
 /// Shows the game being played on Discord: the instance, its Minecraft version and loader, and the time played.
-/// Needs a Discord application id (build property <c>FluoriteDiscordAppId</c> or the <c>FLUORITE_DISCORD_APP_ID</c>
-/// environment variable); without one, or with the setting off, it does nothing.
+/// Uses Fluorite's built-in Discord application ID by default; can be overridden via Developer Options, the
+/// <c>FLUORITE_DISCORD_APP_ID</c> environment variable, or the <c>FluoriteDiscordAppId</c> build property.
 /// </summary>
 public sealed class DiscordService : IDisposable
 {
+    /// <summary>
+    /// Fluorite Launcher's Discord application ID for Rich Presence (public, no secret). DO NOT use this ID in your
+    /// own launcher, fork or tool: register your own Discord application with a <c>logo</c> art asset.
+    /// </summary>
+    public const string FluoriteApplicationId = "1583632668216528918";
+
     private readonly GameRunner _runner;
     private readonly SettingsService _settings;
     private readonly Fluorite.Modding.Loaders.LoaderService _loaders;
@@ -44,7 +50,7 @@ public sealed class DiscordService : IDisposable
         var id = Environment.GetEnvironmentVariable("FLUORITE_DISCORD_APP_ID") is { Length: > 0 } env
             ? env
             : typeof(DiscordService).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == "FluoriteDiscordAppId")?.Value;
-        return Core.Settings.DeveloperSettings.NormalizeDiscordAppId(id);
+        return Core.Settings.DeveloperSettings.NormalizeDiscordAppId(id) ?? FluoriteApplicationId;
     }
 
     /// <summary>Shows the most recently started running game, or clears the activity.</summary>
