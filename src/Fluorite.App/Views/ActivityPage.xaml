@@ -78,7 +78,7 @@
         </ScrollViewer>
 
         <StackPanel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="12" x:Name="EmptyState">
-            <FontIcon Glyph="&#xE896;" FontSize="48" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+            <FontIcon Glyph="&#xE9D9;" FontSize="48" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
             <TextBlock x:Uid="Activity_Empty" HorizontalAlignment="Center" />
         </StackPanel>
     </Grid>

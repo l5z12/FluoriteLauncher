@@ -23,7 +23,7 @@ internal static class PaletteCommands
     private static readonly (string Tag, string Glyph)[] s_pages =
     [
         ("Home", ""), ("Library", ""), ("Browse", ""),
-        ("Activity", ""), ("Accounts", ""), ("Settings", ""),
+        ("Activity", "\uE9D9"), ("Accounts", ""), ("Settings", ""),
     ];
 
     private static readonly (ContentKind Kind, string Key)[] s_browse =
