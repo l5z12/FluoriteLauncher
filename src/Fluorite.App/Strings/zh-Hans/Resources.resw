@@ -1942,7 +1942,6 @@
   <data name="Dev_ClearButton.Content" xml:space="preserve"><value>清除</value></data>
   <data name="Dev_DiscordAppId.Header" xml:space="preserve"><value>Discord 应用 ID</value></data>
   <data name="Dev_DiscordAppId.Description" xml:space="preserve"><value>覆盖 Rich Presence 使用的 FLUORITE_DISCORD_APP_ID 与构建时 ID（需重启生效）</value></data>
-  <data name="Dev_DiscordAppIdBox.PlaceholderText" xml:space="preserve"><value>内置 / 环境变量（纯数字 ID）</value></data>
   <data name="Dev_MclogsEndpoint.Header" xml:space="preserve"><value>mclo.gs 上传端点</value></data>
   <data name="Dev_MclogsEndpoint.Description" xml:space="preserve"><value>上传会话日志时使用的自定义 API 地址（立即生效）</value></data>
   <data name="Dev_BmclapiMirror.Header" xml:space="preserve"><value>BMCLAPI 镜像基础 URL</value></data>

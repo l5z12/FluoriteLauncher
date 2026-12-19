@@ -508,7 +508,7 @@ public sealed class DeveloperService
         sb.AppendLine(inv, $"CurseForge API Key: {(d.EffectiveOverride(d.CurseForgeApiKeyOverride, StartupFlags.Current.Developer) is not null ? "Custom override" : content.Has(Fluorite.Modding.Platforms.ContentPlatform.CurseForge) ? "Env / Build" : "Not configured")}");
         sb.AppendLine(inv, $"Microsoft Client ID: {_microsoftAuth.ClientId}{(_microsoftAuth.ClientId == MicrosoftAuthOptions.FluoriteClientId ? " (built-in)" : " (custom)")}");
         sb.AppendLine(inv, $"Microsoft Authority: {_microsoftAuth.Authority}");
-        sb.AppendLine(inv, $"Discord RPC: {(discord.IsAvailable ? $"AppId {discord.ActiveApplicationId}" : "Unavailable")} (Enabled: {_settings.Current.ShowDiscordPresence})");
+        sb.AppendLine(inv, $"Discord RPC: {(discord.IsAvailable ? $"AppId {discord.ActiveApplicationId}{(discord.ActiveApplicationId == DiscordService.FluoriteApplicationId ? " (built-in)" : " (custom)")}" : "Unavailable")} (Enabled: {_settings.Current.ShowDiscordPresence})");
         sb.AppendLine(inv, $"mclo.gs Endpoint: {_mclogs.Endpoint}");
         sb.AppendLine(inv, $"HTTP Proxy: {_startupProxyRedacted ?? "(system)"}");
         sb.AppendLine(inv, $"HTTP User-Agent: {_startupUserAgent ?? "(default)"}");

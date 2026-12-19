@@ -172,6 +172,7 @@ public sealed partial class DeveloperOptionsViewModel : ObservableObject
 
     public static string DefaultMicrosoftClientId => MicrosoftAuthOptions.FluoriteClientId;
     public static string DefaultMicrosoftAuthority => "https://login.microsoftonline.com/consumers/oauth2/v2.0";
+    public static string DefaultDiscordAppId => DiscordService.FluoriteApplicationId;
     public static string DefaultMclogsEndpoint => MclogsClient.DefaultEndpointUrl;
     public static string DefaultBmclapiMirror => MirrorTable.DefaultBmclapiBase;
     public static string DefaultMcimMirror => MirrorTable.DefaultMcimBase;
