@@ -76,8 +76,6 @@ jobs:
             rid: win-x64
           - platform: ARM64
             rid: win-arm64
-    env:
-      FLUORITE_CURSEFORGE_API_KEY: ${{ secrets.FLUORITE_CURSEFORGE_API_KEY }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -93,16 +91,7 @@ jobs:
           key: nuget-${{ runner.os }}-package-${{ matrix.rid }}-${{ hashFiles('global.json', 'Directory.Packages.props', 'Directory.Build.props', '**/*.csproj') }}
           restore-keys: nuget-${{ runner.os }}-package-${{ matrix.rid }}-
 
-      # Secrets can't be tested in `if:`, so check through env. Fork PRs never get secrets and always warn.
-      - name: Check CurseForge API key
-        shell: pwsh
-        run: |
-          if (-not $env:FLUORITE_CURSEFORGE_API_KEY) {
-            Write-Output "::warning title=No CurseForge API key::The FLUORITE_CURSEFORGE_API_KEY secret is not set, so this ${{ matrix.platform }} MSIX has CurseForge turned off (Modrinth only). Don't release it."
-          }
-
       # Release builds use Native AOT, which needs a runtime identifier; its MSVC link step calls vswhere.exe.
-      # The key goes through env so PowerShell never expands the `$` characters inside it.
       - name: Build MSIX (${{ matrix.platform }})
         shell: pwsh
         run: |
@@ -110,8 +99,7 @@ jobs:
           dotnet publish src/Fluorite.App/Fluorite.App.csproj -c Release `
             -p:Platform=${{ matrix.platform }} -r ${{ matrix.rid }} `
             -p:GenerateAppxPackageOnBuild=true -p:AppxPackageSigningEnabled=false `
-            "-p:AppxPackageDir=$PWD/artifacts/msix/" `
-            "-p:FluoriteCurseForgeApiKey=$env:FLUORITE_CURSEFORGE_API_KEY"
+            "-p:AppxPackageDir=$PWD/artifacts/msix/"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

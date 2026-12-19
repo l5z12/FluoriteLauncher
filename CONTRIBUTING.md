@@ -97,8 +97,9 @@ When Fluorite is released, set `storeUrl` in `website/src/site.ts`. Home then li
 
 | Setting | How |
 |---|---|
-| CurseForge API key | Never commit a key. Release builds get Fluorite's own key from the CI secret `FLUORITE_CURSEFORGE_API_KEY`. For local testing, set `FluoriteCurseForgeApiKey` in a git-ignored `Directory.Build.local.props` at the repo root, or set the `FLUORITE_CURSEFORGE_API_KEY` env var. Builds made with a borrowed key are for your machine only. Without a key, CurseForge is turned off and Fluorite uses Modrinth alone. |
+| CurseForge API key | Never commit a key. Official builds ship without a built-in key (users can supply their own in Developer Options). For local testing, set `FluoriteCurseForgeApiKey` in a git-ignored `Directory.Build.local.props` at the repo root, or set the `FLUORITE_CURSEFORGE_API_KEY` env var. Without a key, CurseForge is turned off and Fluorite uses Modrinth alone. |
 | Discord Rich Presence | `-p:FluoriteDiscordAppId=<id>` or the `FLUORITE_DISCORD_APP_ID` env var. Without it, the setting is hidden. The Discord app needs an art asset named `logo`. |
+| Microsoft Store release | Set `MS_STORE_PACKAGE_NAME`, `MS_STORE_PUBLISHER`, `MS_STORE_PUBLISHER_DISPLAY_NAME` (and optionally `MS_STORE_DISPLAY_NAME`) as variables in the `release` environment or repository to have the `release` workflow produce a Partner Center `.msixupload` artifact (`store-msixupload`). |
 | Offline accounts in Debug | `FLUORITE_DEV_ALLOW_OFFLINE=1`. Release builds always need an owned Microsoft account first. |
 | Data root | Default `%LOCALAPPDATA%\FluoriteLauncher`. Change it in Settings or with `FLUORITE_ROOT`. |
 | Microsoft client ID | Built in: `4fe34dcd-b6fe-4757-ad7c-76593988eda7` (`MicrosoftAuthOptions.FluoriteClientId`), for Fluorite Launcher only (see above). The Azure app is approved for the Minecraft API and has the redirect URIs `http://localhost` (browser sign-in) and `ms-appx-web://microsoft.aad.brokerplugin/4fe34dcd-b6fe-4757-ad7c-76593988eda7` (WAM; without it, sign-in falls back to the browser). |

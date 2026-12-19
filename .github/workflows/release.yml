@@ -28,7 +28,6 @@ jobs:
           - platform: ARM64
             rid: win-arm64
     env:
-      FLUORITE_CURSEFORGE_API_KEY: ${{ secrets.FLUORITE_CURSEFORGE_API_KEY }}
       FLUORITE_DISCORD_APP_ID: ${{ vars.FLUORITE_DISCORD_APP_ID }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -42,13 +41,6 @@ jobs:
           path: ~/.nuget/packages
           key: nuget-${{ runner.os }}-release-${{ matrix.rid }}-${{ hashFiles('global.json', 'Directory.Packages.props', 'Directory.Build.props', '**/*.csproj') }}
           restore-keys: nuget-${{ runner.os }}-release-${{ matrix.rid }}-
-
-      - name: Check CurseForge API key
-        shell: pwsh
-        run: |
-          if (-not $env:FLUORITE_CURSEFORGE_API_KEY) {
-            Write-Output "::warning title=No CurseForge API key::The FLUORITE_CURSEFORGE_API_KEY secret is not set, so this ${{ matrix.platform }} release build has CurseForge turned off (Modrinth only)."
-          }
 
       # Signed MSIX packages are distributed via the Microsoft Store; GitHub Releases carry
       # the unpackaged Native AOT builds, debug symbols, and SHA-256 sums.
@@ -64,7 +56,6 @@ jobs:
           dotnet publish src/Fluorite.App/Fluorite.App.csproj -c Release `
             -p:Platform=${{ matrix.platform }} -r ${{ matrix.rid }} `
             -p:Unpackaged=true `
-            "-p:FluoriteCurseForgeApiKey=$env:FLUORITE_CURSEFORGE_API_KEY" `
             "-p:FluoriteDiscordAppId=$env:FLUORITE_DISCORD_APP_ID" `
             -o $publishDir
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -129,3 +120,183 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
         run: knope release --verbose
+
+  build-store-msix:
+    name: Build Partner Center MSIX (${{ matrix.platform }})
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      contains(github.event.head_commit.message, 'chore: prepare release')
+    runs-on: windows-latest
+    environment: release
+    outputs:
+      ready: ${{ steps.store-config.outputs.ready }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: x64
+            rid: win-x64
+          - platform: ARM64
+            rid: win-arm64
+    env:
+      FLUORITE_DISCORD_APP_ID: ${{ vars.FLUORITE_DISCORD_APP_ID }}
+      MS_STORE_PACKAGE_NAME: ${{ vars.MS_STORE_PACKAGE_NAME || secrets.MS_STORE_PACKAGE_NAME }}
+      MS_STORE_PUBLISHER: ${{ vars.MS_STORE_PUBLISHER || secrets.MS_STORE_PUBLISHER }}
+      MS_STORE_PUBLISHER_DISPLAY_NAME: ${{ vars.MS_STORE_PUBLISHER_DISPLAY_NAME || secrets.MS_STORE_PUBLISHER_DISPLAY_NAME }}
+      MS_STORE_DISPLAY_NAME: ${{ vars.MS_STORE_DISPLAY_NAME || secrets.MS_STORE_DISPLAY_NAME }}
+    steps:
+      - name: Check Partner Center identity
+        id: store-config
+        shell: pwsh
+        run: |
+          $missing = @()
+          if (-not $env:MS_STORE_PACKAGE_NAME) { $missing += 'MS_STORE_PACKAGE_NAME' }
+          if (-not $env:MS_STORE_PUBLISHER) { $missing += 'MS_STORE_PUBLISHER' }
+          if (-not $env:MS_STORE_PUBLISHER_DISPLAY_NAME) { $missing += 'MS_STORE_PUBLISHER_DISPLAY_NAME' }
+          if ($missing.Count -gt 0) {
+            Write-Output "::warning title=Partner Center identity not configured::Missing $($missing -join ', '). Configure these in the release environment (or repository variables) to build the Partner Center .msixupload package."
+            Add-Content -Path $env:GITHUB_OUTPUT -Value "ready=false"
+          } else {
+            Add-Content -Path $env:GITHUB_OUTPUT -Value "ready=true"
+          }
+
+      - if: steps.store-config.outputs.ready == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - if: steps.store-config.outputs.ready == 'true'
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - if: steps.store-config.outputs.ready == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-package-${{ matrix.rid }}-${{ hashFiles('global.json', 'Directory.Packages.props', 'Directory.Build.props', '**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-package-${{ matrix.rid }}-
+
+      - name: Apply Partner Center identity to Package.appxmanifest
+        if: steps.store-config.outputs.ready == 'true'
+        shell: pwsh
+        run: |
+          $manifestPath = (Resolve-Path "src/Fluorite.App/Package.appxmanifest").Path
+          [xml]$xml = Get-Content -Raw -Encoding UTF8 $manifestPath
+          $ns = New-Object System.Xml.XmlNamespaceManager($xml.NameTable)
+          $ns.AddNamespace("m", "http://schemas.microsoft.com/appx/manifest/foundation/windows10")
+
+          $identity = $xml.SelectSingleNode("/m:Package/m:Identity", $ns)
+          $identity.SetAttribute("Name", $env:MS_STORE_PACKAGE_NAME)
+          $identity.SetAttribute("Publisher", $env:MS_STORE_PUBLISHER)
+
+          $props = $xml.SelectSingleNode("/m:Package/m:Properties", $ns)
+          $props.SelectSingleNode("m:PublisherDisplayName", $ns).InnerText = $env:MS_STORE_PUBLISHER_DISPLAY_NAME
+          if ($env:MS_STORE_DISPLAY_NAME) {
+            $props.SelectSingleNode("m:DisplayName", $ns).InnerText = $env:MS_STORE_DISPLAY_NAME
+          }
+
+          $settings = New-Object System.Xml.XmlWriterSettings
+          $settings.Encoding = New-Object System.Text.UTF8Encoding($false)
+          $settings.Indent = $true
+          $writer = [System.Xml.XmlWriter]::Create($manifestPath, $settings)
+          try { $xml.Save($writer) } finally { $writer.Dispose() }
+
+      - name: Build Store MSIX and symbols (${{ matrix.platform }})
+        if: steps.store-config.outputs.ready == 'true'
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $env:PATH = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer;$env:PATH"
+          $msixDir = "$PWD/artifacts/msix-raw/"
+          $outDir = "$PWD/artifacts/store-out"
+          $symStage = "$PWD/artifacts/sym-stage"
+          New-Item -ItemType Directory -Force $outDir, $symStage | Out-Null
+
+          dotnet publish src/Fluorite.App/Fluorite.App.csproj -c Release `
+            -p:Platform=${{ matrix.platform }} -r ${{ matrix.rid }} `
+            -p:GenerateAppxPackageOnBuild=true -p:AppxPackageSigningEnabled=false `
+            "-p:AppxPackageDir=$msixDir" `
+            "-p:FluoriteDiscordAppId=$env:FLUORITE_DISCORD_APP_ID"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $msix = Get-ChildItem $msixDir -Recurse -Filter "*.msix" | Select-Object -First 1
+          if (-not $msix) { throw "No .msix file produced in $msixDir" }
+          Copy-Item $msix.FullName -Destination $outDir
+
+          $pdb = Get-ChildItem "src/Fluorite.App/bin/${{ matrix.platform }}/Release" -Recurse -Filter "FluoriteLauncher.pdb" |
+            Where-Object { $_.Directory.Name -eq 'publish' } |
+            Select-Object -First 1
+          if (-not $pdb) { throw "No Native AOT publish FluoriteLauncher.pdb found for ${{ matrix.platform }}" }
+          Copy-Item $pdb.FullName -Destination $symStage
+
+          $appxsym = Join-Path $outDir "$($msix.BaseName).appxsym"
+          [IO.Compression.ZipFile]::CreateFromDirectory($symStage, $appxsym, [IO.Compression.CompressionLevel]::Optimal, $false)
+
+      - if: steps.store-config.outputs.ready == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: store-msix-${{ matrix.platform }}
+          path: artifacts/store-out/*
+          if-no-files-found: error
+          retention-days: 1
+
+  bundle-store-msix:
+    name: Bundle Partner Center .msixupload
+    needs: [build-store-msix]
+    if: needs.build-store-msix.outputs.ready == 'true'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: store-msix-*
+          merge-multiple: true
+          path: artifacts/store-in
+
+      - name: Create multi-arch .msixbundle and .msixupload
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $inDir = (Resolve-Path "artifacts/store-in").Path
+          $msixStage = "$PWD/artifacts/msix-stage"
+          $uploadStage = "$PWD/artifacts/upload-stage"
+          $outDir = "$PWD/artifacts/store-upload"
+          New-Item -ItemType Directory -Force $msixStage, $uploadStage, $outDir | Out-Null
+
+          $msixFiles = @(Get-ChildItem $inDir -Filter "*.msix")
+          $symFiles = @(Get-ChildItem $inDir -Filter "*.appxsym")
+          if ($msixFiles.Count -ne 2) { throw "Expected 2 .msix files (x64 and ARM64), found $($msixFiles.Count)" }
+          if ($symFiles.Count -ne 2) { throw "Expected 2 .appxsym files (x64 and ARM64), found $($symFiles.Count)" }
+
+          # Read the 4-part package version directly from AppxManifest.xml inside the built .msix.
+          $zip = [IO.Compression.ZipFile]::OpenRead($msixFiles[0].FullName)
+          try {
+            $reader = New-Object IO.StreamReader($zip.GetEntry("AppxManifest.xml").Open())
+            try { [xml]$manifest = $reader.ReadToEnd() } finally { $reader.Dispose() }
+          } finally {
+            $zip.Dispose()
+          }
+          $ns = New-Object System.Xml.XmlNamespaceManager($manifest.NameTable)
+          $ns.AddNamespace("m", "http://schemas.microsoft.com/appx/manifest/foundation/windows10")
+          $version = $manifest.SelectSingleNode("/m:Package/m:Identity", $ns).GetAttribute("Version")
+          if (-not $version) { throw "Could not read Version from AppxManifest.xml" }
+
+          Copy-Item $msixFiles.FullName -Destination $msixStage
+          Copy-Item $symFiles.FullName -Destination $uploadStage
+
+          $makeAppx = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\makeappx.exe" -ErrorAction SilentlyContinue |
+            Sort-Object { [version](Split-Path (Split-Path $_.DirectoryName -Parent) -Leaf) } -Descending |
+            Select-Object -First 1 -ExpandProperty FullName
+          if (-not $makeAppx) { throw "makeappx.exe not found in Windows Kits" }
+
+          $bundlePath = Join-Path $uploadStage "FluoriteLauncher_${version}_x64_ARM64.msixbundle"
+          & $makeAppx bundle /v /bv $version /d $msixStage /p $bundlePath /o
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $uploadPath = Join-Path $outDir "FluoriteLauncher_${version}_x64_ARM64_bundle.msixupload"
+          [IO.Compression.ZipFile]::CreateFromDirectory($uploadStage, $uploadPath, [IO.Compression.CompressionLevel]::NoCompression, $false)
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: store-msixupload
+          path: artifacts/store-upload/*.msixupload
+          if-no-files-found: error
+          retention-days: 90
