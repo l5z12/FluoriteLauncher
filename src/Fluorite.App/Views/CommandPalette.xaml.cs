@@ -45,11 +45,29 @@ public sealed partial class CommandPalette : UserControl
 
         // The list is rebuilt per opening (instances, accounts and running games change); typing works meanwhile.
         var session = ++_session;
+        WarmPatchNotesCatalog(session);
         var all = await PaletteCommands.BuildAsync(window);
         if (session != _session)
             return;
         _all = all;
         Filter();
+    }
+
+    private async void WarmPatchNotesCatalog(int session)
+    {
+        var patchNotes = App.Get<PatchNotesService>();
+        if (patchNotes.CachedCatalog is { Count: > 0 })
+            return;
+        try
+        {
+            await patchNotes.GetCatalogAsync();
+            if (session == _session && IsOpen && !string.IsNullOrWhiteSpace(SearchBox.Text))
+                Filter();
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // Non-critical: bare version IDs still work via LooksLikeVersionId.
+        }
     }
 
     public void Close(bool restoreFocus = true)

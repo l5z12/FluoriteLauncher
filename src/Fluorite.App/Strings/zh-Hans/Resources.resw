@@ -2045,4 +2045,51 @@
   <data name="ConfigTemplate_AppliedMessageMany" xml:space="preserve"><value>已应用 {0} 项设置更改。</value></data>
   <data name="ConfigTemplate_RestartPrompt" xml:space="preserve"><value>部分更改将在重启 Fluorite 后生效，是否立即重启？</value></data>
   <data name="ConfigTemplate_RestartLater" xml:space="preserve"><value>稍后</value></data>
+  <!-- 更新日志 -->
+  <data name="Home_AllPatchNotes.Content" xml:space="preserve"><value>全部更新日志</value></data>
+  <data name="Instance_PatchNotesButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>查看更新日志</value></data>
+  <data name="Instance_PatchNotesButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>查看更新日志</value></data>
+  <data name="Version_PatchNotesButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>查看所选版本的更新日志</value></data>
+  <data name="Version_PatchNotesButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>查看此版本的更新日志</value></data>
+  <data name="Palette_PatchNotes" xml:space="preserve"><value>更新日志</value></data>
+  <data name="Palette_PatchNotesForVersion" xml:space="preserve"><value>查看 Minecraft {0} 的更新日志</value></data>
+  <data name="PatchNotes_Title.Text" xml:space="preserve"><value>更新日志</value></data>
+  <data name="PatchNotes_RefreshButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>刷新更新日志</value></data>
+  <data name="PatchNotes_RefreshButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>刷新（F5）</value></data>
+  <data name="PatchNotes_Search.PlaceholderText" xml:space="preserve"><value>搜索任意版本号或关键词</value></data>
+  <data name="PatchNotes_Search.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>搜索版本和更新日志</value></data>
+  <data name="PatchNotes_ChannelA11y.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>发布渠道</value></data>
+  <data name="PatchNotes_ChannelAll.Content" xml:space="preserve"><value>全部</value></data>
+  <data name="PatchNotes_ChannelReleases.Content" xml:space="preserve"><value>正式版</value></data>
+  <data name="PatchNotes_ChannelSnapshots.Content" xml:space="preserve"><value>快照</value></data>
+  <data name="PatchNotes_ChannelOld.Content" xml:space="preserve"><value>远古版本</value></data>
+  <data name="PatchNotes_ChannelBeta" xml:space="preserve"><value>Beta</value></data>
+  <data name="PatchNotes_ChannelAlpha" xml:space="preserve"><value>Alpha</value></data>
+  <data name="PatchNotes_OfficialOnly.Content" xml:space="preserve"><value>仅显示官方日志</value></data>
+  <data name="PatchNotes_VersionCountOne" xml:space="preserve"><value>1 个版本</value></data>
+  <data name="PatchNotes_VersionCount" xml:space="preserve"><value>{0} 个版本</value></data>
+  <data name="PatchNotes_VersionList.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Minecraft 版本</value></data>
+  <data name="PatchNotes_NoMatches.Text" xml:space="preserve"><value>没有匹配搜索或筛选条件的版本。</value></data>
+  <data name="PatchNotes_ClearFilters.Content" xml:space="preserve"><value>清除筛选</value></data>
+  <data name="PatchNotes_NewInstanceButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>使用此版本新建实例</value></data>
+  <data name="PatchNotes_OpenArticleItem.Text" xml:space="preserve"><value>在 minecraft.net 上打开</value></data>
+  <data name="PatchNotes_OpenFeedback.Text" xml:space="preserve"><value>在 feedback.minecraft.net 上打开</value></data>
+  <data name="PatchNotes_MoreButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>更多操作</value></data>
+  <data name="PatchNotes_MoreButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>更多操作</value></data>
+  <data name="PatchNotes_SourceAuto.Text" xml:space="preserve"><value>自动</value></data>
+  <data name="PatchNotes_SourceLauncher.Text" xml:space="preserve"><value>Mojang 启动器</value></data>
+  <data name="PatchNotes_SourceFeedback.Text" xml:space="preserve"><value>feedback.minecraft.net</value></data>
+  <data name="PatchNotes_SourceWikiItem.Text" xml:space="preserve"><value>Minecraft Wiki</value></data>
+  <data name="PatchNotes_SourceTooltip" xml:space="preserve"><value>来源：{0}</value></data>
+  <data name="PatchNotes_SourceTooltipAuto" xml:space="preserve"><value>来源：{0}（自动）</value></data>
+  <data name="PatchNotes_SourceUnavailableBody" xml:space="preserve"><value>{1} 上没有 Minecraft {0} 的更新日志。请切换其他来源或在浏览器中打开。</value></data>
+  <data name="PatchNotes_SwitchToAuto.Content" xml:space="preserve"><value>切换为自动</value></data>
+  <data name="PatchNotes_TryWiki.Content" xml:space="preserve"><value>尝试 Minecraft Wiki</value></data>
+  <data name="PatchNotes_NoOfficialTitle.Text" xml:space="preserve"><value>暂无可用的更新日志</value></data>
+  <data name="PatchNotes_NoOfficialBody" xml:space="preserve"><value>暂时无法从 Mojang 或 Minecraft Wiki 获取 Minecraft {0} 的更新日志。你可以在浏览器中打开相关页面或重试。</value></data>
+  <data name="PatchNotes_OpenWikiAction.Text" xml:space="preserve"><value>打开 Minecraft Wiki</value></data>
+  <data name="PatchNotes_OpenArticleAction.Text" xml:space="preserve"><value>在 minecraft.net 上打开</value></data>
+  <data name="PatchNotes_LoadFailedTitle.Text" xml:space="preserve"><value>无法加载更新日志</value></data>
+  <data name="PatchNotes_LoadFailed" xml:space="preserve"><value>暂时无法加载该版本的更新日志，请检查网络连接后重试。</value></data>
+  <data name="PatchNotes_EmptyState.Text" xml:space="preserve"><value>请从左侧列表中选择一个 Minecraft 版本以查看其更新日志。</value></data>
 </root>

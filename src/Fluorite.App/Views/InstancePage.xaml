@@ -48,7 +48,14 @@
                         </StackPanel>
                     </Button>
                 </StackPanel>
-                <TextBlock Text="{x:Bind ViewModel.Item.VersionText, Mode=OneWay}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Text="{x:Bind ViewModel.Item.VersionText, Mode=OneWay}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                    <Button Click="ViewInstancePatchNotes_Click" Style="{StaticResource SubtleButtonStyle}" Padding="6,2" MinHeight="0" MinWidth="0"
+                            VerticalAlignment="Center" x:Uid="Instance_PatchNotesButton"
+                            Visibility="{x:Bind local:Bind.VisibleIfText(ViewModel.InstanceMinecraftVersion), Mode=OneWay, FallbackValue=Collapsed}">
+                        <FontIcon Glyph="&#xE8A5;" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </Button>
+                </StackPanel>
             </StackPanel>
             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                 <!-- Play, with an attached ▾ for "Launch as" (WinUI has no accent split button). -->
@@ -179,10 +186,19 @@
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <ComboBox x:Uid="Version_Minecraft" HorizontalAlignment="Stretch"
                               ItemsSource="{x:Bind ViewModel.MinecraftVersions}" SelectedItem="{x:Bind ViewModel.SelectedMinecraftVersion, Mode=TwoWay}" />
-                    <CheckBox Grid.Column="1" x:Uid="NewInstance_Snapshots" VerticalAlignment="Bottom" IsChecked="{x:Bind ViewModel.ShowSnapshots, Mode=TwoWay}" />
+                    <Button Grid.Column="1" Click="ViewSelectedVersionPatchNotes_Click" VerticalAlignment="Bottom"
+                            IsEnabled="{x:Bind local:Bind.IsNotNull(ViewModel.SelectedMinecraftVersion), Mode=OneWay, FallbackValue=False}"
+                            x:Uid="Version_PatchNotesButton">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE8A5;" FontSize="14" />
+                            <TextBlock x:Uid="Home_VersionPatchNotes" />
+                        </StackPanel>
+                    </Button>
+                    <CheckBox Grid.Column="2" x:Uid="NewInstance_Snapshots" VerticalAlignment="Bottom" IsChecked="{x:Bind ViewModel.ShowSnapshots, Mode=TwoWay}" />
                 </Grid>
                 <local:LoaderPicker ViewModel="{x:Bind ViewModel.LoaderPicker}" />
                 <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorTertiaryBrush}"

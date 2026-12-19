@@ -37,7 +37,10 @@ public static class HtmlContent
               code { background: {{code}}; padding: 1px 4px; border-radius: 4px; font-family: 'Cascadia Mono', Consolas, monospace; }
               pre { background: {{code}}; padding: 8px 12px; border-radius: 6px; overflow-x: auto; }
               pre code { padding: 0; }
-              img, video { max-width: 100%; height: auto; border-radius: 6px; }
+              img, video { max-width: 100%; height: auto; border-radius: 6px; vertical-align: middle; }
+              img.mw-file-element { border-radius: 0; }
+              .pixel-image img { image-rendering: pixelated; }
+              .wiki-source { margin-top: 24px; padding-top: 12px; border-top: 1px solid {{border}}; font-size: 12px; color: {{muted}}; }
               table { border-collapse: collapse; }
               td, th { border: 1px solid {{border}}; padding: 4px 8px; }
               blockquote { border-left: 3px solid {{border}}; margin: 8px 0; padding-left: 12px; }
@@ -52,11 +55,13 @@ public static class HtmlContent
     /// WebView2 runtime is missing or the view was closed meanwhile (its dialog or page went away while the text
     /// loaded). Callers run in async void handlers, where an escaping exception ends the app.
     /// </summary>
-    public static async Task<bool> ShowAsync(WebView2 view, string bodyHtml)
+    public static async Task<bool> ShowAsync(WebView2 view, string bodyHtml, Func<bool>? isCurrent = null)
     {
         try
         {
             await view.EnsureCoreWebView2Async();
+            if (isCurrent is not null && !isCurrent())
+                return false;
             if (view.CoreWebView2 is not { } core)
                 return false;
             if (view.Tag is not "configured")
@@ -84,7 +89,9 @@ public static class HtmlContent
         if (args.Uri.StartsWith("data:", StringComparison.Ordinal) || args.Uri.StartsWith("about:", StringComparison.Ordinal))
             return;
         args.Cancel = true;
-        OpenExternal(args.Uri);
+        // Ignore automatic redirects (e.g. <meta http-equiv="refresh">) from third-party HTML.
+        if (args.IsUserInitiated)
+            OpenExternal(args.Uri);
     }
 
     private static void OnNewWindowRequested(CoreWebView2 sender, CoreWebView2NewWindowRequestedEventArgs args)

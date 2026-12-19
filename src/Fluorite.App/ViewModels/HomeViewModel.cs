@@ -37,7 +37,7 @@ public sealed class NewsCard
 }
 
 public sealed partial class HomeViewModel(
-    InstanceRegistry layout, VersionRepository versions, AccountService accounts, GameRunner runner, MojangNewsClient news, SettingsService settings,
+    InstanceRegistry layout, VersionRepository versions, AccountService accounts, GameRunner runner, MojangNewsClient news, PatchNotesService patchNotes, SettingsService settings,
     ILogger<HomeViewModel> logger) : ObservableObject
 {
     private bool _sessionsHooked;
@@ -339,6 +339,7 @@ public sealed partial class HomeViewModel(
         }).ToList();
 
         _allPatchNotes = [.. notes];
+        patchNotes.SeedPatchNotes(_allPatchNotes);
         PatchNotes.Clear();
         foreach (var card in noteCards)
             PatchNotes.Add(card);

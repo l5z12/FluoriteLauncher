@@ -291,6 +291,7 @@ public sealed partial class InstancePage : Page
         if (await App.Get<ModpackInstallService>().UpdateAsync(instance))
         {
             ViewModel.RefreshPackInfo();
+            ViewModel.InstanceMinecraftVersion = instance.Manifest.MinecraftVersion;
             ViewModel.Item?.Refresh();
             foreach (var panel in ContentPanels)
                 _ = panel.ViewModel?.RefreshAsync();
@@ -389,6 +390,18 @@ public sealed partial class InstancePage : Page
 
     private async void ExportConfigTemplate_Click(object sender, RoutedEventArgs e) =>
         await App.Get<ConfigTemplateService>().ExportAsync(ViewModel.Instance);
+
+    private void ViewInstancePatchNotes_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.InstanceMinecraftVersion is { Length: > 0 } version)
+            App.Window?.NavigateToPatchNotes(version);
+    }
+
+    private void ViewSelectedVersionPatchNotes_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.SelectedMinecraftVersion is { Length: > 0 } version)
+            App.Window?.NavigateToPatchNotes(version);
+    }
 
     private async void PreviewLaunch_Click(object sender, RoutedEventArgs e)
     {

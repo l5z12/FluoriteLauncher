@@ -45,6 +45,7 @@ public sealed partial class InstanceViewModel(
     public ObservableCollection<string> MinecraftVersions { get; } = [];
 
     [ObservableProperty] public partial string? SelectedMinecraftVersion { get; set; }
+    [ObservableProperty] public partial string? InstanceMinecraftVersion { get; set; }
     [ObservableProperty] public partial bool ShowSnapshots { get; set; }
     [ObservableProperty] public partial string? VersionStatus { get; set; }
     [ObservableProperty] public partial string? InstalledProfile { get; set; }
@@ -98,6 +99,7 @@ public sealed partial class InstanceViewModel(
         await App.Get<SnapshotService>().TakeBeforeUpdateAsync(Instance, Loc.Get("Snapshot_BeforeVersion"));
         LoaderPicker.ApplyTo(Instance.Manifest, SelectedMinecraftVersion);
         await layout.SaveAsync(Instance);
+        InstanceMinecraftVersion = Instance.Manifest.MinecraftVersion;
         Item?.Refresh();
         InstalledProfile = null;
         VersionStatus = Loc.Get("Version_Applied");
@@ -109,6 +111,7 @@ public sealed partial class InstanceViewModel(
         if (Instance is null)
             return;
         LoaderPicker.Load(Instance.Manifest);
+        InstanceMinecraftVersion = Instance.Manifest.MinecraftVersion;
         InstalledProfile = ComponentResolver.PrimaryLoader(Instance.Manifest)?.ProfileId;
         VersionStatus = null;
         await LoadMinecraftVersionsAsync();
@@ -284,6 +287,7 @@ public sealed partial class InstanceViewModel(
     {
         Item = item;
         Instance = item.Instance;
+        InstanceMinecraftVersion = Instance.Manifest.MinecraftVersion;
         // Removals an earlier run left waiting for Undo (it closed or crashed first) become final.
         var gameDirectory = Instance.GameDirectory;
         _ = Task.Run(() => Services.RemovalStash.CommitLeftovers(gameDirectory));
@@ -317,6 +321,7 @@ public sealed partial class InstanceViewModel(
         AccountIndex = index < 0 ? 0 : index;
 
         LoaderPicker.Load(Instance.Manifest);
+        InstanceMinecraftVersion = Instance.Manifest.MinecraftVersion;
         InstalledProfile = ComponentResolver.PrimaryLoader(Instance.Manifest)?.ProfileId;
         await LoadMinecraftVersionsAsync();
     }

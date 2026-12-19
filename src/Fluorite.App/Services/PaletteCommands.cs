@@ -1,6 +1,7 @@
 using Fluorite.App.ViewModels;
 using Fluorite.Auth.Accounts;
 using Fluorite.Core.Instances;
+using Fluorite.Core.News;
 using Fluorite.Modding.Content;
 
 namespace Fluorite.App.Services;
@@ -170,6 +171,11 @@ internal static class PaletteCommands
             list.Add(new PaletteCommand(glyph, Loc.Get($"Nav{tag}/Content"), Loc.Get("Palette_Page"),
                 () => Go(window, tag, null)) { Suggested = true });
         }
+        list.Add(new PaletteCommand("", Loc.Get("Palette_PatchNotes"), Loc.Get("Palette_Page"), () =>
+        {
+            window.NavigateToPatchNotes();
+            return Task.CompletedTask;
+        }) { Keywords = "patch notes changelog versions release snapshots updates" });
         foreach (var (kind, key) in s_browse)
             list.Add(new PaletteCommand("", Loc.Get(key), Loc.Get("NavBrowse/Content"), () => Go(window, "Browse", new BrowseContext(null, kind))));
 
@@ -186,9 +192,54 @@ internal static class PaletteCommands
         return list;
     }
 
-    /// <summary>Entries that use what was typed: search mods or modpacks for it.</summary>
+    /// <summary>Entries that use what was typed: patch notes for a version, or searching mods and modpacks.</summary>
     public static IEnumerable<PaletteCommand> ForQuery(MainWindow window, string query)
     {
+        var trimmed = query.Trim();
+        var catalog = App.Get<PatchNotesService>().CachedCatalog is { Count: > 0 } loaded ? loaded : null;
+        var patchNotesLabel = Loc.Get("PatchNotes_Title/Text");
+
+        if (PatchNoteCatalog.TryParseQuery(trimmed, out var target))
+        {
+            var yielded = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (catalog is not null)
+            {
+                foreach (var match in PatchNoteCatalog.Filter(catalog, PatchNoteChannel.All, officialOnly: false, target).Take(8))
+                {
+                    if (!yielded.Add(match.VersionId))
+                        continue;
+                    var versionId = match.VersionId;
+                    yield return new PaletteCommand("", Loc.Format("Palette_PatchNotesForVersion", versionId), patchNotesLabel, () =>
+                    {
+                        window.NavigateToPatchNotes(versionId);
+                        return Task.CompletedTask;
+                    });
+                }
+            }
+
+            if (yielded.Count == 0 && (catalog is null || MojangNewsClient.LooksLikeVersionId(target)))
+            {
+                yield return new PaletteCommand("", Loc.Format("Palette_PatchNotesForVersion", target), patchNotesLabel, () =>
+                {
+                    window.NavigateToPatchNotes(target);
+                    return Task.CompletedTask;
+                });
+            }
+        }
+        else
+        {
+            var cachedVersion = catalog is not null ? PatchNoteCatalog.Find(catalog, trimmed)?.VersionId : null;
+            var version = cachedVersion ?? (MojangNewsClient.LooksLikeVersionId(trimmed) ? trimmed : null);
+            if (version is not null)
+            {
+                yield return new PaletteCommand("", Loc.Format("Palette_PatchNotesForVersion", version), patchNotesLabel, () =>
+                {
+                    window.NavigateToPatchNotes(version);
+                    return Task.CompletedTask;
+                });
+            }
+        }
+
         yield return new PaletteCommand("", Loc.Format("Palette_SearchMods", query), Loc.Get("NavBrowse/Content"),
             () => Go(window, "Browse", new BrowseContext(null, ContentKind.Mod, query)));
         yield return new PaletteCommand("", Loc.Format("Palette_SearchModpacks", query), Loc.Get("NavBrowse/Content"),

@@ -2,24 +2,277 @@
 <Page
     x:Class="Fluorite.App.Views.PatchNotesPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Fluorite.App.Views"
+    xmlns:vm="using:Fluorite.App.ViewModels"
+    xmlns:toolkit="using:CommunityToolkit.WinUI.Controls">
 
-    <Grid Padding="36,24,36,24" RowSpacing="16">
+    <Grid Padding="36,24,36,24" RowSpacing="12">
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <StackPanel>
-            <TextBlock x:Name="TitleText" Style="{StaticResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" TextWrapping="Wrap" />
-            <TextBlock x:Name="DateText" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-        </StackPanel>
+        <!-- Title + search (wraps cleanly on narrow windows) -->
+        <local:ToolbarPanel Spacing="12">
+            <TextBlock x:Uid="PatchNotes_Title" Style="{StaticResource PageTitleStyle}" VerticalAlignment="Center" />
+            <Button local:ToolbarPanel.Far="True" Command="{x:Bind ViewModel.RefreshCommand}" x:Uid="PatchNotes_RefreshButton" VerticalAlignment="Center"
+                    local:ToolbarPanel.Shrink="True">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <FontIcon Glyph="&#xE72C;" FontSize="14" />
+                    <TextBlock x:Uid="Library_Refresh" />
+                </StackPanel>
+            </Button>
+            <AutoSuggestBox x:Name="SearchBox" local:ToolbarPanel.Far="True" MinWidth="220" Width="280" x:Uid="PatchNotes_Search" QueryIcon="Find"
+                            Text="{x:Bind ViewModel.SearchText, Mode=TwoWay}" QuerySubmitted="SearchBox_QuerySubmitted"
+                            VerticalAlignment="Center" />
+        </local:ToolbarPanel>
 
-        <Border Grid.Row="1" Style="{StaticResource CardBorderStyle}" Padding="0">
-            <Grid>
-                <WebView2 x:Name="Viewer" DefaultBackgroundColor="Transparent" />
-                <ProgressRing x:Name="LoadingRing" IsActive="True" Width="32" Height="32" />
-            </Grid>
-        </Border>
+        <!-- Channel filter + official notes toggle + count -->
+        <local:ToolbarPanel Grid.Row="1">
+            <toolkit:Segmented SelectedIndex="{x:Bind ViewModel.ChannelIndex, Mode=TwoWay}" x:Uid="PatchNotes_ChannelA11y">
+                <toolkit:SegmentedItem x:Uid="PatchNotes_ChannelAll" />
+                <toolkit:SegmentedItem x:Uid="PatchNotes_ChannelReleases" />
+                <toolkit:SegmentedItem x:Uid="PatchNotes_ChannelSnapshots" />
+                <toolkit:SegmentedItem x:Uid="PatchNotes_ChannelOld" />
+            </toolkit:Segmented>
+            <CheckBox x:Uid="PatchNotes_OfficialOnly" IsChecked="{x:Bind ViewModel.OfficialNotesOnly, Mode=TwoWay}" VerticalAlignment="Center" Margin="4,0,0,0" />
+            <ProgressRing IsActive="{x:Bind ViewModel.IsLoadingCatalog, Mode=OneWay}"
+                          Visibility="{x:Bind local:Bind.Visible(ViewModel.IsLoadingCatalog), Mode=OneWay}"
+                          Width="20" Height="20" />
+            <TextBlock local:ToolbarPanel.Far="True" Text="{x:Bind ViewModel.CountSummary, Mode=OneWay}"
+                       Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                       VerticalAlignment="Center" />
+        </local:ToolbarPanel>
+
+        <!-- Version list + patch-notes reader -->
+        <Grid Grid.Row="2" ColumnSpacing="16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="0.32*" MinWidth="200" MaxWidth="290" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Left: searchable version list -->
+            <Border Style="{StaticResource CardBorderStyle}" Padding="0">
+                <Grid>
+                    <ListView x:Name="VersionList" ItemsSource="{x:Bind ViewModel.FilteredVersions}"
+                              SelectionMode="Single" SelectionChanged="VersionList_SelectionChanged"
+                              Padding="0,4" x:Uid="PatchNotes_VersionList">
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="vm:PatchNoteVersionItem">
+                                <Grid Padding="2,8" RowSpacing="3" AutomationProperties.Name="{x:Bind AutomationName}">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <Grid ColumnSpacing="8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{x:Bind VersionId}" Style="{StaticResource BodyStrongTextBlockStyle}"
+                                                   TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" VerticalAlignment="Center" />
+                                        <Border Grid.Column="1" CornerRadius="4" Padding="6,1" VerticalAlignment="Center"
+                                                Background="{ThemeResource SubtleFillColorSecondaryBrush}">
+                                            <TextBlock Text="{x:Bind ChannelBadge}" Style="{StaticResource CaptionTextBlockStyle}"
+                                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        </Border>
+                                    </Grid>
+                                    <TextBlock Grid.Row="1" Text="{x:Bind DateText}" Style="{StaticResource CaptionTextBlockStyle}"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                               TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+
+                    <!-- No matches in list -->
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10" Padding="24"
+                                Visibility="{x:Bind local:Bind.Visible(ViewModel.IsEmptySearch), Mode=OneWay}">
+                        <FontIcon Glyph="&#xE721;" FontSize="32" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                        <TextBlock x:Uid="PatchNotes_NoMatches" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   TextAlignment="Center" TextWrapping="Wrap" />
+                        <Button x:Uid="PatchNotes_ClearFilters" Command="{x:Bind ViewModel.ClearFiltersCommand}" HorizontalAlignment="Center" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Right: selected version header + content -->
+            <Border Grid.Column="1" Style="{StaticResource CardBorderStyle}" Padding="0">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <!-- Reader header -->
+                    <Border Padding="20,16,20,14" BorderThickness="0,0,0,1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            Visibility="{x:Bind local:Bind.Visible(ViewModel.HasDisplayedVersion), Mode=OneWay}">
+                        <Grid RowSpacing="8">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{x:Bind ViewModel.DisplayedTitle, Mode=OneWay}" Style="{StaticResource SubtitleTextBlockStyle}"
+                                           AutomationProperties.HeadingLevel="Level2" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                    <Button Click="NewInstance_Click" x:Uid="PatchNotes_NewInstanceButton">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <FontIcon Glyph="&#xE710;" FontSize="14" />
+                                            <TextBlock x:Uid="Home_VersionNewInstance" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Click="OpenCurrentSource_Click" IsEnabled="{x:Bind ViewModel.HasCurrentSourceLink, Mode=OneWay}"
+                                            AutomationProperties.Name="{x:Bind ViewModel.OpenCurrentSourceTooltip, Mode=OneWay}"
+                                            ToolTipService.ToolTip="{x:Bind ViewModel.OpenCurrentSourceTooltip, Mode=OneWay}">
+                                        <FontIcon Glyph="&#xE8A7;" FontSize="14" />
+                                    </Button>
+                                    <Button x:Name="MoreButton" x:Uid="PatchNotes_MoreButton">
+                                        <FontIcon Glyph="&#xE712;" FontSize="14" />
+                                        <Button.Flyout>
+                                            <MenuFlyout Placement="BottomEdgeAlignedRight" Opening="MoreMenu_Opening">
+                                                <MenuFlyoutItem x:Uid="PatchNotes_OpenArticleItem" Click="OpenArticle_Click" IsEnabled="{x:Bind ViewModel.HasArticleLink, Mode=OneWay}">
+                                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8A7;" /></MenuFlyoutItem.Icon>
+                                                </MenuFlyoutItem>
+                                                <MenuFlyoutItem x:Uid="PatchNotes_OpenFeedback" Click="OpenFeedback_Click"
+                                                                Visibility="{x:Bind local:Bind.Visible(ViewModel.HasFeedbackLink), Mode=OneWay}">
+                                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE774;" /></MenuFlyoutItem.Icon>
+                                                </MenuFlyoutItem>
+                                                <MenuFlyoutItem x:Uid="Home_PatchNoteOpenWiki" Click="OpenWiki_Click" IsEnabled="{x:Bind ViewModel.HasWikiLink, Mode=OneWay}">
+                                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE82D;" /></MenuFlyoutItem.Icon>
+                                                </MenuFlyoutItem>
+                                                <MenuFlyoutSeparator />
+                                                <MenuFlyoutItem x:Uid="Home_VersionCopy" Click="CopyVersion_Click">
+                                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8C8;" /></MenuFlyoutItem.Icon>
+                                                </MenuFlyoutItem>
+                                                <MenuFlyoutItem x:Uid="Home_NewsCopyLink" Click="CopyCurrentSourceLink_Click" IsEnabled="{x:Bind ViewModel.HasCurrentSourceLink, Mode=OneWay}">
+                                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE71B;" /></MenuFlyoutItem.Icon>
+                                                </MenuFlyoutItem>
+                                            </MenuFlyout>
+                                        </Button.Flyout>
+                                    </Button>
+                                </StackPanel>
+                            </Grid>
+                            <Grid Grid.Row="1" ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                    <TextBlock Text="{x:Bind ViewModel.DisplayedVersionId, Mode=OneWay}"
+                                               Style="{StaticResource CaptionTextBlockStyle}" FontFamily="Cascadia Mono, Consolas"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center"
+                                               IsTextSelectionEnabled="True" />
+                                    <Border CornerRadius="4" Padding="6,1" VerticalAlignment="Center"
+                                            Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                                            Visibility="{x:Bind local:Bind.VisibleIfText(ViewModel.DisplayedChannelBadge), Mode=OneWay, FallbackValue=Collapsed}">
+                                        <TextBlock Text="{x:Bind ViewModel.DisplayedChannelBadge, Mode=OneWay}"
+                                                   Style="{StaticResource CaptionTextBlockStyle}"
+                                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    </Border>
+                                    <TextBlock Text="{x:Bind ViewModel.DisplayedDate, Mode=OneWay}"
+                                               Style="{StaticResource CaptionTextBlockStyle}"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center"
+                                               Visibility="{x:Bind local:Bind.VisibleIfText(ViewModel.DisplayedDate), Mode=OneWay, FallbackValue=Collapsed}" />
+                                </StackPanel>
+                                <DropDownButton Grid.Column="1" x:Name="SourceButton" Padding="10,4" VerticalAlignment="Center"
+                                                AutomationProperties.Name="{x:Bind ViewModel.ActiveSourceTooltip, Mode=OneWay}"
+                                                ToolTipService.ToolTip="{x:Bind ViewModel.ActiveSourceTooltip, Mode=OneWay}">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <FontIcon Glyph="{x:Bind ViewModel.ActiveSourceGlyph, Mode=OneWay}" FontSize="12" />
+                                        <TextBlock Text="{x:Bind ViewModel.ActiveSourceLabel, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" />
+                                    </StackPanel>
+                                    <DropDownButton.Flyout>
+                                        <MenuFlyout Placement="BottomEdgeAlignedRight" Opening="SourceMenu_Opening">
+                                            <RadioMenuFlyoutItem x:Name="SourceAutoItem" x:Uid="PatchNotes_SourceAuto" GroupName="PatchNotesSource" Tag="Auto" Click="Source_Click" />
+                                            <MenuFlyoutSeparator />
+                                            <RadioMenuFlyoutItem x:Name="SourceLauncherItem" x:Uid="PatchNotes_SourceLauncher" GroupName="PatchNotesSource" Tag="MojangLauncher" Click="Source_Click" />
+                                            <RadioMenuFlyoutItem x:Name="SourceFeedbackItem" x:Uid="PatchNotes_SourceFeedback" GroupName="PatchNotesSource" Tag="MojangFeedback" Click="Source_Click" />
+                                            <RadioMenuFlyoutItem x:Name="SourceWikiItem" x:Uid="PatchNotes_SourceWikiItem" GroupName="PatchNotesSource" Tag="MinecraftWiki" Click="Source_Click" />
+                                        </MenuFlyout>
+                                    </DropDownButton.Flyout>
+                                </DropDownButton>
+                            </Grid>
+                        </Grid>
+                    </Border>
+
+                    <!-- Reader body -->
+                    <Grid Grid.Row="1">
+                        <WebView2 x:Name="Viewer" DefaultBackgroundColor="Transparent"
+                                  Visibility="{x:Bind local:Bind.Visible(ViewModel.ShowWebView), Mode=OneWay}" />
+
+                        <ProgressRing IsActive="{x:Bind ViewModel.IsLoadingContent, Mode=OneWay}"
+                                      Visibility="{x:Bind local:Bind.Visible(ViewModel.IsLoadingContent), Mode=OneWay}"
+                                      Width="32" Height="32" />
+
+                        <!-- Version without official launcher patch notes (e.g. pre-1.13 or not yet published) -->
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="12" MaxWidth="460" Padding="24"
+                                    Visibility="{x:Bind local:Bind.Visible(ViewModel.ShowNoOfficialNotes), Mode=OneWay}">
+                            <FontIcon Glyph="&#xE82D;" FontSize="40" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                            <TextBlock x:Uid="PatchNotes_NoOfficialTitle" Style="{StaticResource SubtitleTextBlockStyle}"
+                                       HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
+                            <TextBlock Text="{x:Bind ViewModel.NoOfficialNotesMessage, Mode=OneWay}"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                       HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
+                            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" Margin="0,4,0,0">
+                                <Button Style="{StaticResource AccentButtonStyle}" x:Uid="PatchNotes_SwitchToAuto" Command="{x:Bind ViewModel.SwitchToAutoCommand}"
+                                        Visibility="{x:Bind local:Bind.Visible(ViewModel.IsCustomSourceSelected), Mode=OneWay}" />
+                                <Button x:Uid="PatchNotes_TryWiki" Command="{x:Bind ViewModel.SwitchToWikiCommand}"
+                                        Visibility="{x:Bind local:Bind.Visible(ViewModel.ShowTryWikiAction), Mode=OneWay}" />
+                                <Button Style="{StaticResource AccentButtonStyle}" Click="OpenWiki_Click"
+                                        Visibility="{x:Bind local:Bind.Visible(ViewModel.ShowOpenWikiFallback), Mode=OneWay}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <FontIcon Glyph="&#xE82D;" FontSize="14" />
+                                        <TextBlock x:Uid="PatchNotes_OpenWikiAction" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Click="OpenArticle_Click"
+                                        Visibility="{x:Bind local:Bind.Visible(ViewModel.ShowOpenArticleFallback), Mode=OneWay}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <FontIcon Glyph="&#xE8A7;" FontSize="14" />
+                                        <TextBlock x:Uid="PatchNotes_OpenArticleAction" />
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Uid="Browse_TryAgain" Command="{x:Bind ViewModel.RetryContentCommand}" />
+                            </StackPanel>
+                        </StackPanel>
+
+                        <!-- Failed to load official patch notes -->
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="12" MaxWidth="460" Padding="24"
+                                    Visibility="{x:Bind local:Bind.Visible(ViewModel.ShowContentError), Mode=OneWay}">
+                            <FontIcon Glyph="&#xE783;" FontSize="40" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                            <TextBlock x:Uid="PatchNotes_LoadFailedTitle" Style="{StaticResource SubtitleTextBlockStyle}"
+                                       HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
+                            <TextBlock Text="{x:Bind ViewModel.ContentError, Mode=OneWay}"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                       HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
+                            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" Margin="0,4,0,0">
+                                <Button Style="{StaticResource AccentButtonStyle}" x:Uid="Browse_TryAgain" Command="{x:Bind ViewModel.RetryContentCommand}" />
+                                <Button Click="OpenWiki_Click" Visibility="{x:Bind local:Bind.Visible(ViewModel.HasWikiLink), Mode=OneWay}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <FontIcon Glyph="&#xE82D;" FontSize="14" />
+                                        <TextBlock x:Uid="PatchNotes_OpenWikiAction" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </StackPanel>
+
+                        <!-- Nothing loaded / selected -->
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10" MaxWidth="420" Padding="24"
+                                    Visibility="{x:Bind local:Bind.Visible(ViewModel.ShowNoSelection), Mode=OneWay}">
+                            <FontIcon Glyph="&#xE8A5;" FontSize="40" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                            <TextBlock x:Uid="PatchNotes_EmptyState" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                       HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Grid>
+                </Grid>
+            </Border>
+        </Grid>
     </Grid>
 </Page>
