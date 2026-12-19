@@ -51,6 +51,7 @@
     <Content Include="Assets\**\*.svg" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\AppIcon.ico" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\ConfigTemplateIcon.ico" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\ModpackIcon.ico" CopyToOutputDirectory="PreserveNewest" />
     <Manifest Include="$(ApplicationManifest)" />
   </ItemGroup>
 
