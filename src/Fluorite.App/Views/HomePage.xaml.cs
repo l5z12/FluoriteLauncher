@@ -1,7 +1,6 @@
 using Fluorite.App.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Navigation;
 
 namespace Fluorite.App.Views;
@@ -56,8 +55,11 @@ public sealed partial class HomePage : Page
     private void PatchNote_Click(object sender, RoutedEventArgs e)
     {
         if (Bind.ItemOf<NewsCard>(sender) is { PatchNote: { } note })
-            Frame.Navigate(typeof(PatchNotesPage), note, new SlideNavigationTransitionInfo { Effect = SlideNavigationTransitionEffect.FromRight });
+            App.Window?.NavigateToPatchNotes(note);
     }
+
+    private void AllPatchNotes_Click(object sender, RoutedEventArgs e) =>
+        App.Window?.NavigateToPatchNotes();
 
     /// <summary>The version a latest-version card (or an item of its menu) stands for: by its tag.</summary>
     private string? VersionOf(object sender) =>
@@ -97,19 +99,19 @@ public sealed partial class HomePage : Page
 
     private void VersionMenu_Opening(object sender, object e)
     {
-        // Patch notes only when they're among those loaded: Mojang posts them a little after the version.
-        ReleasePatchNotesItem.IsEnabled = ViewModel.PatchNoteFor(ViewModel.LatestRelease) is not null;
-        SnapshotPatchNotesItem.IsEnabled = ViewModel.PatchNoteFor(ViewModel.LatestSnapshot) is not null;
+        ReleasePatchNotesItem.IsEnabled = ViewModel.HasLatestRelease;
+        SnapshotPatchNotesItem.IsEnabled = ViewModel.HasLatestSnapshot;
     }
 
     private void VersionPatchNotes_Click(object sender, RoutedEventArgs e) => OpenPatchNotes(VersionOf(sender));
 
-    /// <returns>False when the feed has no patch notes for <paramref name="version"/> (yet).</returns>
+    /// <returns>False when no version is loaded yet.</returns>
     private bool OpenPatchNotes(string? version)
     {
-        if (ViewModel.PatchNoteFor(version) is not { } note)
+        if (string.IsNullOrWhiteSpace(version))
             return false;
-        Frame.Navigate(typeof(PatchNotesPage), note, new SlideNavigationTransitionInfo { Effect = SlideNavigationTransitionEffect.FromRight });
+        object target = ViewModel.PatchNoteFor(version) is { } note ? note : version;
+        App.Window?.NavigateToPatchNotes(target);
         return true;
     }
 

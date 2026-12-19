@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using Fluorite.Core.Instances;
 using Fluorite.Core.News;
+using Fluorite.Core.Versions;
 
 namespace Fluorite.Core.Tests;
 
@@ -250,6 +251,289 @@ public class MojangNewsClientTests
         Assert.Equal("https://minecraft.wiki/w/Java_Edition_1.14_Pre-Release_5", MojangNewsClient.WikiUri(new PatchNoteEntry { Version = "1.14 Pre-Release 5" })?.AbsoluteUri);
         Assert.Equal("https://zh.minecraft.wiki/w/Java%E7%89%8826.4-pre-1", MojangNewsClient.WikiUri(new PatchNoteEntry { Version = "26.4-pre-1" }, chinese: true)?.AbsoluteUri);
         Assert.Null(MojangNewsClient.WikiUri(new PatchNoteEntry()));
+    }
+
+    [Theory]
+    [InlineData("b1.7.3", false, "https://minecraft.wiki/w/Java_Edition_Beta_1.7.3")]
+    [InlineData("b1.7.3", true, "https://zh.minecraft.wiki/w/Java%E7%89%88Beta_1.7.3")]
+    [InlineData("a1.2.6", false, "https://minecraft.wiki/w/Java_Edition_Alpha_v1.2.6")]
+    [InlineData("inf-20100618", false, "https://minecraft.wiki/w/Java_Edition_Infdev_20100618")]
+    [InlineData("c0.30_01c", false, "https://minecraft.wiki/w/Java_Edition_Classic_0.30_01c")]
+    [InlineData("rd-132211", false, "https://minecraft.wiki/w/Java_Edition_pre-Classic_rd-132211")]
+    [InlineData("1.12.2", false, "https://minecraft.wiki/w/Java_Edition_1.12.2")]
+    public void HistoricalVersions_MapToMinecraftWikiPages(string version, bool chinese, string expected) =>
+        Assert.Equal(expected, MojangNewsClient.WikiUri(version, chinese)?.AbsoluteUri);
+
+    [Theory]
+    [InlineData("1.21.4", true)]
+    [InlineData("26.3", true)]
+    [InlineData("26.4-snapshot-10", true)]
+    [InlineData("1.21.4-pre3", true)]
+    [InlineData("24w33a", true)]
+    [InlineData("b1.7.3", true)]
+    [InlineData("a1.2.6", true)]
+    [InlineData("inf-20100618", true)]
+    [InlineData("c0.30_01c", true)]
+    [InlineData("rd-132211", true)]
+    [InlineData("sodium", false)]
+    [InlineData("fabric", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void LooksLikeVersionId_RecognizesMinecraftVersions(string? text, bool expected) =>
+        Assert.Equal(expected, MojangNewsClient.LooksLikeVersionId(text));
+}
+
+public class PatchNoteCatalogTests
+{
+    private static readonly VersionManifestEntry[] ManifestVersions =
+    [
+        new() { Id = "26.4-snapshot-10", Type = VersionTypes.Snapshot, ReleaseTime = "2026-11-20T12:00:00Z" },
+        new() { Id = "1.21.4", Type = VersionTypes.Release, ReleaseTime = "2024-12-03T12:00:00Z" },
+        new() { Id = "1.21", Type = VersionTypes.Release, ReleaseTime = "2024-06-13T12:00:00Z" },
+        new() { Id = "1.12.2", Type = VersionTypes.Release, ReleaseTime = "2017-09-18T12:00:00Z" },
+        new() { Id = "b1.7.3", Type = VersionTypes.OldBeta, ReleaseTime = "2011-07-08T12:00:00Z" },
+        new() { Id = "a1.2.6", Type = VersionTypes.OldAlpha, ReleaseTime = "2010-12-03T12:00:00Z" },
+    ];
+
+    private static readonly PatchNoteEntry[] OfficialNotes =
+    [
+        new()
+        {
+            Id = "1-21-4",
+            Version = "1.21.4",
+            Type = "release",
+            Title = "Minecraft: Java Edition 1.21.4",
+            ContentPath = "javaPatchNotes/1-21-4.json",
+            Date = new DateTimeOffset(2024, 12, 3, 14, 0, 0, TimeSpan.Zero),
+            ShortText = "The Garden Awakens",
+        },
+        new()
+        {
+            Id = "1-21",
+            Version = "1.21",
+            Type = "release",
+            Title = "Minecraft: Java Edition 1.21",
+            ContentPath = "javaPatchNotes/1-21.json",
+            Date = new DateTimeOffset(2024, 6, 13, 14, 0, 0, TimeSpan.Zero),
+            ShortText = "Tricky Trials",
+        },
+        new()
+        {
+            Id = "extra-note",
+            Version = "26.4-snapshot-9",
+            Type = "snapshot",
+            Title = "Minecraft 26.4 Snapshot 9",
+            ContentPath = "javaPatchNotes/26-4-snapshot-9.json",
+            Date = new DateTimeOffset(2026, 11, 15, 14, 0, 0, TimeSpan.Zero),
+            ShortText = "Offline extra",
+        },
+    ];
+
+    [Fact]
+    public void Build_MergesManifestAndOfficialNotesNewestFirst()
+    {
+        var catalog = PatchNoteCatalog.Build(ManifestVersions, OfficialNotes);
+
+        Assert.Equal(7, catalog.Count);
+        Assert.Equal(
+            ["26.4-snapshot-10", "26.4-snapshot-9", "1.21.4", "1.21", "1.12.2", "b1.7.3", "a1.2.6"],
+            catalog.Select(v => v.VersionId).ToArray());
+
+        var garden = PatchNoteCatalog.Find(catalog, "1.21.4")!;
+        Assert.True(garden.HasOfficialNotes);
+        Assert.Equal("Minecraft: Java Edition 1.21.4", garden.Title);
+        Assert.Equal("The Garden Awakens", garden.ShortText);
+
+        var oldRelease = PatchNoteCatalog.Find(catalog, "1.12.2")!;
+        Assert.False(oldRelease.HasOfficialNotes);
+        Assert.Equal("Minecraft 1.12.2", oldRelease.Title);
+
+        // Lookup also works by Mojang entry id and case-insensitively.
+        Assert.Equal("26.4-snapshot-9", PatchNoteCatalog.Find(catalog, "extra-note")?.VersionId);
+        Assert.Equal("b1.7.3", PatchNoteCatalog.Find(catalog, "B1.7.3")?.VersionId);
+    }
+
+    [Fact]
+    public void Filter_AppliesChannelOfficialOnlyAndPromotesExactVersionMatch()
+    {
+        var catalog = PatchNoteCatalog.Build(ManifestVersions, OfficialNotes);
+
+        Assert.Equal(["1.21.4", "1.21", "1.12.2"],
+            PatchNoteCatalog.Filter(catalog, PatchNoteChannel.Release, officialOnly: false, query: null).Select(v => v.VersionId).ToArray());
+        Assert.Equal(["1.21.4", "1.21"],
+            PatchNoteCatalog.Filter(catalog, PatchNoteChannel.Release, officialOnly: true, query: null).Select(v => v.VersionId).ToArray());
+        Assert.Equal(["26.4-snapshot-10", "26.4-snapshot-9"],
+            PatchNoteCatalog.Filter(catalog, PatchNoteChannel.Snapshot, officialOnly: false, query: null).Select(v => v.VersionId).ToArray());
+        Assert.Equal(["b1.7.3", "a1.2.6"],
+            PatchNoteCatalog.Filter(catalog, PatchNoteChannel.Old, officialOnly: false, query: null).Select(v => v.VersionId).ToArray());
+
+        // Exact version match floats above newer versions sharing the same prefix.
+        Assert.Equal(["1.21", "1.21.4"],
+            PatchNoteCatalog.Filter(catalog, PatchNoteChannel.All, officialOnly: false, query: "1.21").Select(v => v.VersionId).ToArray());
+
+        // Multi-token search matches across title and short text.
+        Assert.Equal(["1.21"],
+            PatchNoteCatalog.Filter(catalog, PatchNoteChannel.All, officialOnly: false, query: "tricky trials").Select(v => v.VersionId).ToArray());
+    }
+
+    [Fact]
+    public void ForUnknownVersion_InfersChannelFromVersionId()
+    {
+        Assert.Equal(VersionTypes.Release, PatchNoteCatalog.ForUnknownVersion("1.12.2").Type);
+        Assert.Equal(VersionTypes.Snapshot, PatchNoteCatalog.ForUnknownVersion("24w33a").Type);
+        Assert.Equal(VersionTypes.OldBeta, PatchNoteCatalog.ForUnknownVersion("b1.7.3").Type);
+        Assert.Equal(VersionTypes.OldAlpha, PatchNoteCatalog.ForUnknownVersion("a1.2.6").Type);
+        Assert.Equal(VersionTypes.OldAlpha, PatchNoteCatalog.ForUnknownVersion("rd-132211").Type);
+    }
+
+    [Theory]
+    [InlineData("patch notes 1.21.11", "1.21.11")]
+    [InlineData("Patch Note 1.21.4", "1.21.4")]
+    [InlineData("patchnotes 24w33a", "24w33a")]
+    [InlineData("patch notes: 26.4-snapshot-10", "26.4-snapshot-10")]
+    [InlineData("patch notes for minecraft 1.12.2", "1.12.2")]
+    [InlineData("changelog 1.20.1", "1.20.1")]
+    [InlineData("release notes b1.7.3", "b1.7.3")]
+    [InlineData("1.21.11 patch notes", "1.21.11")]
+    [InlineData("1.21.11 changelog", "1.21.11")]
+    [InlineData("更新日志 1.21.11", "1.21.11")]
+    [InlineData("更新日志1.21.11", "1.21.11")]
+    [InlineData("1.21.11 更新日志", "1.21.11")]
+    [InlineData("patch notes tricky trials", "tricky trials")]
+    public void TryParseQuery_ExtractsTargetFromExplicitPatchNotesQueries(string query, string expected)
+    {
+        Assert.True(PatchNoteCatalog.TryParseQuery(query, out var target));
+        Assert.Equal(expected, target);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("patch notes")]
+    [InlineData("更新日志")]
+    [InlineData("1.21.11")]
+    [InlineData("sodium")]
+    public void TryParseQuery_ReturnsFalseWithoutBothKeywordAndTarget(string query) =>
+        Assert.False(PatchNoteCatalog.TryParseQuery(query, out _));
+
+    [Fact]
+    public void WikiPatchNotes_CleanHtml_StripsChromeRewritesUrlsAndStopsAtTrailingSections()
+    {
+        var raw = """
+        <div class="mw-parser-output">
+          <style>.infobox{color:red}</style>
+          <div class="infobox notaninfobox"><div>Nested infobox</div></div>
+          <p><b>19w02a</b> adds <a href="/w/Campfire">Campfires</a><sup id="cite_ref-1" class="reference"><a href="#cite_note-1">[1]</a></sup>.</p>
+          <div class="mw-heading mw-heading2"><h2 id="Additions">Additions</h2></div>
+          <ul><li><img src="/images/campfire.png" srcset="/images/campfire2x.png 2x" /> Campfire</li></ul>
+          <div class="mw-heading mw-heading2"><h2 id="Videos">Videos</h2></div>
+          <p>Should be trimmed</p>
+          <div class="navbox">Nav</div>
+        </div>
+        """;
+
+        var cleaned = WikiPatchNotes.CleanHtml(raw, new Uri("https://minecraft.wiki/w/Java_Edition_19w02a"));
+
+        Assert.DoesNotContain("Nested infobox", cleaned);
+        Assert.DoesNotContain(".infobox", cleaned);
+        Assert.DoesNotContain("cite_note-1", cleaned);
+        Assert.DoesNotContain("Should be trimmed", cleaned);
+        Assert.DoesNotContain("srcset=", cleaned);
+        Assert.Contains("href=\"https://minecraft.wiki/w/Campfire\"", cleaned);
+        Assert.Contains("src=\"https://minecraft.wiki/images/campfire.png\"", cleaned);
+        Assert.Contains("Additions", cleaned);
+        Assert.Contains("https://minecraft.wiki/w/Java_Edition_19w02a", cleaned);
+    }
+
+    [Fact]
+    public async Task GetWikiPatchNoteAsync_FetchesCachesAndFallsBackFromChineseToEnglish()
+    {
+        using var dir = new TempDir();
+        var online = true;
+        var requests = new List<string>();
+        using var http = new HttpClient(new StubHandler(req =>
+        {
+            if (!online)
+                throw new HttpRequestException("offline");
+            requests.Add(req.RequestUri!.AbsoluteUri);
+            if (req.RequestUri.Host == "zh.minecraft.wiki")
+                return StubHandler.Json("""{ "error": { "code": "missingtitle" } }""");
+            if (req.RequestUri.Host == "minecraft.wiki" && req.RequestUri.Query.Contains("Java_Edition_19w02a", StringComparison.Ordinal))
+            {
+                return StubHandler.Json("""
+                { "parse": { "title": "Java Edition 19w02a", "text": "<p>Added Campfire.</p><div class=\"mw-heading mw-heading2\"><h2 id=\"Additions\">Additions</h2></div><ul><li>Campfire</li></ul>" } }
+                """);
+            }
+            return StubHandler.Json("""{ "error": { "code": "missingtitle" } }""");
+        }));
+
+        var client = new MojangNewsClient(http, dir.Path);
+        var ct = TestContext.Current.CancellationToken;
+
+        // Chinese missing -> falls back to English and caches on disk.
+        var note = await client.GetWikiPatchNoteAsync("19w02a", chinese: true, ct: ct);
+        Assert.NotNull(note);
+        Assert.Contains("Added Campfire.", note.Body);
+        Assert.Equal("https://minecraft.wiki/w/Java_Edition_19w02a", note.SourceUrl);
+        Assert.Equal(2, requests.Count);
+
+        // Second call offline hits disk cache without network.
+        online = false;
+        var cached = await client.GetWikiPatchNoteAsync("19w02a", chinese: true, ct: ct);
+        Assert.NotNull(cached);
+        Assert.Equal(note.Body, cached.Body);
+        Assert.Equal(2, requests.Count);
+
+        // Missing page returns null cleanly.
+        online = true;
+        Assert.Null(await client.GetWikiPatchNoteAsync("nonexistent-999", chinese: false, ct: ct));
+    }
+
+    [Theory]
+    [InlineData("Minecraft: Java Edition - Snapshot 19W02A", "19w02a", true)]
+    [InlineData("Minecraft: Java Edition - Snapshot 19W04B", "19w02a", false)]
+    [InlineData("Minecraft: Java Edition - 1.14.4", "1.14.4", true)]
+    [InlineData("Minecraft: Java Edition - 1.14.4 PRE-RELEASE 1", "1.14.4", false)]
+    [InlineData("Minecraft: Java Edition - 1.14.4 PRE-RELEASE 1", "1.14.4-pre1", true)]
+    [InlineData("Minecraft: Java Edition - 1.14 PRE-RELEASE 5", "1.14 Pre-Release 5", true)]
+    [InlineData("Minecraft: Java Edition - 1.14 PRE2", "1.14 Pre-Release 2", true)]
+    [InlineData("Minecraft - 1.13.2 (iOS Only)", "1.13.2", false)]
+    [InlineData("Minecraft Beta - 1.12.0.2 (Xbox One/Windows 10/Android)", "1.12.2", false)]
+    public void FeedbackPatchNotes_TitleMatchesVersion_MatchesExactJavaVersionsOnly(string title, string version, bool expected) =>
+        Assert.Equal(expected, FeedbackPatchNotes.TitleMatchesVersion(title, version));
+
+    [Fact]
+    public async Task GetFeedbackPatchNoteAsync_MatchesJavaChangelogAndCachesOffline()
+    {
+        using var dir = new TempDir();
+        var online = true;
+        using var http = new HttpClient(new StubHandler(req =>
+        {
+            if (!online)
+                throw new HttpRequestException("offline");
+            Assert.Equal("feedback.minecraft.net", req.RequestUri!.Host);
+            return StubHandler.Json("""
+            { "results": [
+              { "id": 1, "title": "Minecraft - 1.14.4 (Bedrock)", "body": "<p>Wrong</p>", "html_url": "https://feedback.minecraft.net/hc/en-us/articles/1" },
+              { "id": 360021795911, "title": "Minecraft: Java Edition - Snapshot 19W02A", "body": "<h1>CHANGES IN 19W02A</h1><ul><li>Added Campfire</li></ul>", "html_url": "https://feedback.minecraft.net/hc/en-us/articles/360021795911" }
+            ] }
+            """);
+        }));
+
+        var client = new MojangNewsClient(http, dir.Path);
+        var ct = TestContext.Current.CancellationToken;
+
+        var note = await client.GetFeedbackPatchNoteAsync("19w02a", ct: ct);
+        Assert.NotNull(note);
+        Assert.Contains("Added Campfire", note.Body);
+        Assert.Contains("feedback.minecraft.net", note.Body);
+        Assert.Equal("https://feedback.minecraft.net/hc/en-us/articles/360021795911", note.SourceUrl);
+
+        // Second call offline hits disk cache.
+        online = false;
+        var cached = await client.GetFeedbackPatchNoteAsync("19w02a", ct: ct);
+        Assert.NotNull(cached);
+        Assert.Equal(note.Body, cached.Body);
     }
 }
 

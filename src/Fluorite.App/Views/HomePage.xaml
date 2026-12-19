@@ -165,7 +165,10 @@
             </Grid>
 
             <!-- Patch notes -->
-            <TextBlock x:Uid="Home_PatchNotes" AutomationProperties.HeadingLevel="Level2" Style="{StaticResource SubtitleTextBlockStyle}" Visibility="{x:Bind local:Bind.Visible(ViewModel.ShowNewsHeaders), Mode=OneWay}" />
+            <Grid Visibility="{x:Bind local:Bind.Visible(ViewModel.ShowNewsHeaders), Mode=OneWay}">
+                <TextBlock x:Uid="Home_PatchNotes" AutomationProperties.HeadingLevel="Level2" Style="{StaticResource SubtitleTextBlockStyle}" VerticalAlignment="Center" />
+                <HyperlinkButton x:Uid="Home_AllPatchNotes" Click="AllPatchNotes_Click" HorizontalAlignment="Right" VerticalAlignment="Center" />
+            </Grid>
             <ProgressRing x:Uid="Home_LoadingNews" IsActive="{x:Bind ViewModel.ShowNewsLoading, Mode=OneWay}" Visibility="{x:Bind local:Bind.Visible(ViewModel.ShowNewsLoading), Mode=OneWay}"
                           Width="24" Height="24" HorizontalAlignment="Left" />
             <ItemsRepeater x:Name="PatchNotesRepeater" ItemsSource="{x:Bind ViewModel.PatchNotes}" TabFocusNavigation="Once" XYFocusKeyboardNavigation="Enabled">

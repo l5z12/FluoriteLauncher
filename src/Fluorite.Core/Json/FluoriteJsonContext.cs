@@ -40,6 +40,8 @@ namespace Fluorite.Core.Json;
 [JsonSerializable(typeof(JsonNode))]
 [JsonSerializable(typeof(News.PatchNotesFeed))]
 [JsonSerializable(typeof(News.PatchNoteContent))]
+[JsonSerializable(typeof(News.FeedbackArticleSearch))]
+[JsonSerializable(typeof(News.WikiParseResponse))]
 [JsonSerializable(typeof(News.NewsFeed))]
 [JsonSerializable(typeof(News.ArticleSearch))]
 [JsonSerializable(typeof(News.ServiceDiscovery))]

@@ -162,12 +162,14 @@ public static class AppHost
         s.AddSingleton(sp => new Fluorite.Core.Servers.ServerPinger(sp.GetRequiredService<Fluorite.Core.Servers.ISrvResolver>()));
         s.AddSingleton(sp => new MojangNewsClient(sp.GetRequiredService<HttpClient>(), Path.Combine(AppPaths.DataRoot, "cache", "news"),
             sp.GetService<ILogger<MojangNewsClient>>()));
+        s.AddSingleton<PatchNotesService>();
 
         s.AddSingleton<HomeViewModel>();
         s.AddSingleton<LibraryViewModel>();
         s.AddSingleton<AccountsViewModel>();
         s.AddSingleton<SettingsViewModel>();
         s.AddSingleton<DeveloperOptionsViewModel>();
+        s.AddTransient<PatchNotesViewModel>();
         s.AddTransient<InstanceViewModel>();
         s.AddTransient<LoaderPickerViewModel>();
         s.AddTransient<BrowseViewModel>();

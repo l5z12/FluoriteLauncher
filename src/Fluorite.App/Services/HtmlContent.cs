@@ -37,7 +37,10 @@ public static class HtmlContent
               code { background: {{code}}; padding: 1px 4px; border-radius: 4px; font-family: 'Cascadia Mono', Consolas, monospace; }
               pre { background: {{code}}; padding: 8px 12px; border-radius: 6px; overflow-x: auto; }
               pre code { padding: 0; }
-              img, video { max-width: 100%; height: auto; border-radius: 6px; }
+              img, video { max-width: 100%; height: auto; border-radius: 6px; vertical-align: middle; }
+              img.mw-file-element { border-radius: 0; }
+              .pixel-image img { image-rendering: pixelated; }
+              .wiki-source { margin-top: 24px; padding-top: 12px; border-top: 1px solid {{border}}; font-size: 12px; color: {{muted}}; }
               table { border-collapse: collapse; }
               td, th { border: 1px solid {{border}}; padding: 4px 8px; }
               blockquote { border-left: 3px solid {{border}}; margin: 8px 0; padding-left: 12px; }

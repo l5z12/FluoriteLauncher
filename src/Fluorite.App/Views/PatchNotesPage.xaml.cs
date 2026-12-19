@@ -1,45 +1,39 @@
-using System.Globalization;
 using Fluorite.App.Services;
-using Fluorite.Core.News;
+using Fluorite.App.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
+using Windows.ApplicationModel.DataTransfer;
 
 namespace Fluorite.App.Views;
 
-/// <summary>Renders Mojang's Java patch notes HTML with the app's theme. Links open in the default browser.</summary>
+/// <summary>
+/// Browses Minecraft Java Edition versions and renders Mojang's official patch notes HTML with the app's theme,
+/// falling back to Minecraft Wiki and minecraft.net links for versions without official launcher notes.
+/// </summary>
 public sealed partial class PatchNotesPage : Page
 {
+    private bool _closed;
+    private bool _syncingSelection;
+
     public PatchNotesPage()
     {
         InitializeComponent();
+        ItemKeys.AddRefreshKey(this, () => ViewModel.RefreshCommand);
+        ActualThemeChanged += Page_ActualThemeChanged;
     }
+
+    public PatchNotesViewModel ViewModel { get; } = App.Get<PatchNotesViewModel>();
+
+    /// <summary>Ctrl+F: focus the version search box.</summary>
+    public void FocusSearch() => SearchBox.Focus(FocusState.Programmatic);
 
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
-        if (e.Parameter is not PatchNoteEntry entry)
-            return;
-        TitleText.Text = entry.Title;
-        DateText.Text = entry.Date?.LocalDateTime.ToString("D", CultureInfo.CurrentCulture) ?? "";
-
-        try
-        {
-            var content = await App.Get<MojangNewsClient>().GetPatchNoteAsync(entry);
-            if (!_closed)
-                await HtmlContent.ShowAsync(Viewer, content?.Body ?? entry.ShortText ?? "");
-        }
-        catch (Exception ex) when (ex is HttpRequestException or System.Runtime.InteropServices.COMException)
-        {
-            Viewer.Visibility = Visibility.Collapsed;
-            DateText.Text = ex.Message;
-        }
-        finally
-        {
-            LoadingRing.IsActive = false;
-        }
+        ViewModel.ContentReady += ViewModel_ContentReady;
+        ViewModel.SelectionRequested += ViewModel_SelectionRequested;
+        await ViewModel.InitializeAsync(e.Parameter);
     }
-
-    private bool _closed;
 
     /// <summary>
     /// Its WebView2 (and the browser process behind it) closed now, not when the GC finalizes a page made per visit;
@@ -48,6 +42,105 @@ public sealed partial class PatchNotesPage : Page
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
         _closed = true;
+        ActualThemeChanged -= Page_ActualThemeChanged;
+        ViewModel.ContentReady -= ViewModel_ContentReady;
+        ViewModel.SelectionRequested -= ViewModel_SelectionRequested;
+        ViewModel.Detach();
         Viewer.Close();
+    }
+
+    private async void ViewModel_ContentReady(object? sender, string html)
+    {
+        if (!_closed)
+            await HtmlContent.ShowAsync(Viewer, html);
+    }
+
+    private void ViewModel_SelectionRequested(object? sender, PatchNoteVersionItem item)
+    {
+        if (_closed)
+            return;
+        _syncingSelection = true;
+        try
+        {
+            VersionList.SelectedItem = item;
+            VersionList.ScrollIntoView(item);
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                if (!_closed && ReferenceEquals(VersionList.SelectedItem, item))
+                    VersionList.ScrollIntoView(item);
+            });
+        }
+        finally
+        {
+            _syncingSelection = false;
+        }
+    }
+
+    private async void Page_ActualThemeChanged(FrameworkElement sender, object args)
+    {
+        if (!_closed && ViewModel.ContentHtml is { } html)
+            await HtmlContent.ShowAsync(Viewer, html);
+    }
+
+    private async void VersionList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_syncingSelection || _closed)
+            return;
+        if (VersionList.SelectedItem is PatchNoteVersionItem item)
+            await ViewModel.SelectAsync(item);
+    }
+
+    private async void SearchBox_QuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args) =>
+        await ViewModel.SubmitSearchAsync();
+
+    private void NewInstance_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.DisplayedVersion is { } v)
+            App.Window?.StartNewInstance(v.VersionId);
+    }
+
+    private void MoreMenu_Opening(object sender, object e) => ViewModel.LookUpArticles();
+
+    private async void OpenArticle_Click(object sender, RoutedEventArgs e)
+    {
+        if (await ViewModel.GetDisplayedArticleUriAsync() is { } uri)
+            _ = Windows.System.Launcher.LaunchUriAsync(uri);
+    }
+
+    private void OpenWiki_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.GetDisplayedWikiUri() is { } uri)
+            _ = Windows.System.Launcher.LaunchUriAsync(uri);
+    }
+
+    private void CopyVersion_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.DisplayedVersion is not { } v)
+            return;
+        var dp = new DataPackage();
+        dp.SetText(v.VersionId);
+        Clipboard.SetContent(dp);
+        CopiedFeedback.Announce(MoreButton);
+    }
+
+    private async void CopyArticleLink_Click(object sender, RoutedEventArgs e)
+    {
+        if (await ViewModel.GetDisplayedArticleUriAsync() is { } uri)
+            CopyUri(uri);
+    }
+
+    private void CopyWikiLink_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.GetDisplayedWikiUri() is { } uri)
+            CopyUri(uri);
+    }
+
+    private void CopyUri(Uri uri)
+    {
+        var dp = new DataPackage();
+        dp.SetText(uri.AbsoluteUri);
+        dp.SetWebLink(uri);
+        Clipboard.SetContent(dp);
+        CopiedFeedback.Announce(MoreButton);
     }
 }

@@ -40,6 +40,7 @@ public sealed class PatchNoteContent
     public string? Version { get; set; }
     public string Body { get; set; } = "";
     public NewsImage? Image { get; set; }
+    public string? SourceUrl { get; set; }
 }
 
 /// <summary>An entry of <c>news.json</c>.</summary>
@@ -103,6 +104,7 @@ public sealed class DiscoveredService
 public sealed partial class MojangNewsClient(HttpClient http, string cacheDir, ILogger<MojangNewsClient>? logger = null)
 {
     public const string BaseUrl = "https://launchercontent.mojang.com";
+    public const string FeedbackBaseUrl = "https://feedback.minecraft.net";
 
     private readonly ILogger _logger = logger ?? NullLogger<MojangNewsClient>.Instance;
 
@@ -252,9 +254,14 @@ public sealed partial class MojangNewsClient(HttpClient http, string cacheDir, I
     /// comes first when the listing is in. Older versions (1.20 and before) often have other addresses too. Null for
     /// a version it can't make one of.
     /// </summary>
-    public static Uri? ArticleUri(PatchNoteEntry entry)
+    public static Uri? ArticleUri(PatchNoteEntry entry) => ArticleUri(entry.Version);
+
+    /// <summary>
+    /// The minecraft.net article for a version ID, worked out from its format. Null for a version it can't make one of.
+    /// </summary>
+    public static Uri? ArticleUri(string? version)
     {
-        var v = entry.Version?.ToLowerInvariant() ?? "";
+        var v = version?.Trim().ToLowerInvariant() ?? "";
         string? slug = null;
         if (ReleaseVersion().IsMatch(v))
         {
@@ -274,11 +281,50 @@ public sealed partial class MojangNewsClient(HttpClient http, string cacheDir, I
     }
 
     /// <summary>The version's page on the Minecraft Wiki, or the Chinese one: every version has one, hotfixes too.</summary>
-    public static Uri? WikiUri(PatchNoteEntry entry, bool chinese = false) =>
-        entry.Version is { Length: > 0 } v
-            ? new Uri((chinese ? "https://zh.minecraft.wiki/w/Java%E7%89%88" : "https://minecraft.wiki/w/Java_Edition_")
-                + Uri.EscapeDataString(v.Replace(' ', '_')))
-            : null;
+    public static Uri? WikiUri(PatchNoteEntry entry, bool chinese = false) => WikiUri(entry.Version, chinese);
+
+    /// <summary>The version's page on the Minecraft Wiki, or the Chinese one: releases, snapshots, beta, alpha and classic.</summary>
+    public static Uri? WikiUri(string? version, bool chinese = false)
+    {
+        if (WikiPageName(version, chinese) is not { } page)
+            return null;
+        return new Uri((chinese ? "https://zh.minecraft.wiki/w/" : "https://minecraft.wiki/w/")
+            + Uri.EscapeDataString(page));
+    }
+
+    /// <summary>MediaWiki page title for a Minecraft Java Edition version (e.g. <c>Java_Edition_19w02a</c>, <c>Java版19w02a</c>).</summary>
+    public static string? WikiPageName(string? version, bool chinese = false)
+    {
+        if (string.IsNullOrWhiteSpace(version))
+            return null;
+        var v = version.Trim();
+        var suffix = v switch
+        {
+            _ when OldBetaVersion().Match(v) is { Success: true } b => "Beta_" + b.Groups["v"].Value,
+            _ when OldAlphaVersion().Match(v) is { Success: true } a => "Alpha_v" + a.Groups["v"].Value,
+            _ when InfdevVersion().Match(v) is { Success: true } inf => "Infdev_" + inf.Groups["v"].Value,
+            _ when ClassicVersion().Match(v) is { Success: true } c => "Classic_" + c.Groups["v"].Value,
+            _ when PreClassicVersion().IsMatch(v) => "pre-Classic_" + v,
+            _ => v.Replace(' ', '_'),
+        };
+        return (chinese ? "Java版" : "Java_Edition_") + suffix;
+    }
+
+    /// <summary>True when <paramref name="text"/> looks like a Minecraft Java Edition version ID.</summary>
+    public static bool LooksLikeVersionId(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+            return false;
+        var v = text.Trim().ToLowerInvariant();
+        return ReleaseVersion().IsMatch(v)
+            || TestVersion().IsMatch(v)
+            || WeeklySnapshot().IsMatch(v)
+            || OldBetaVersion().IsMatch(v)
+            || OldAlphaVersion().IsMatch(v)
+            || InfdevVersion().IsMatch(v)
+            || ClassicVersion().IsMatch(v)
+            || PreClassicVersion().IsMatch(v);
+    }
 
     [GeneratedRegex(@"^\d+(\.\d+)+$")]
     private static partial Regex ReleaseVersion();
@@ -290,6 +336,26 @@ public sealed partial class MojangNewsClient(HttpClient http, string cacheDir, I
     /// <summary>"24w44a".</summary>
     [GeneratedRegex(@"^\d\dw\d\d[a-z]$")]
     private static partial Regex WeeklySnapshot();
+
+    /// <summary>"b1.7.3", "b1.5_01".</summary>
+    [GeneratedRegex(@"^b(?<v>\d+\.\d+.*)$", RegexOptions.IgnoreCase)]
+    private static partial Regex OldBetaVersion();
+
+    /// <summary>"a1.2.6", "a1.0.17_04".</summary>
+    [GeneratedRegex(@"^a(?<v>\d+\.\d+.*)$", RegexOptions.IgnoreCase)]
+    private static partial Regex OldAlphaVersion();
+
+    /// <summary>"inf-20100618".</summary>
+    [GeneratedRegex(@"^inf-(?<v>\d.*)$", RegexOptions.IgnoreCase)]
+    private static partial Regex InfdevVersion();
+
+    /// <summary>"c0.30_01c", "c0.0.13a".</summary>
+    [GeneratedRegex(@"^c(?<v>\d+\.\d+.*)$", RegexOptions.IgnoreCase)]
+    private static partial Regex ClassicVersion();
+
+    /// <summary>"rd-132211".</summary>
+    [GeneratedRegex(@"^rd-\d+$", RegexOptions.IgnoreCase)]
+    private static partial Regex PreClassicVersion();
 
     /// <summary>
     /// Null for an entry without a picture (not the site's front page, which isn't one), or with an address that
@@ -322,6 +388,140 @@ public sealed partial class MojangNewsClient(HttpClient http, string cacheDir, I
         var safeName = "patch-" + string.Concat(entry.Id.Where(c => char.IsLetterOrDigit(c) || c is '-' or '_')) + ".json";
         return await GetCachedAsync("/v2/" + entry.ContentPath.TrimStart('/'), safeName, FluoriteJsonContext.Default.PatchNoteContent,
             c => !string.IsNullOrEmpty(c.Body), ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Fetches an official Java Edition changelog from <c>feedback.minecraft.net</c>'s Help Center API (verbatim
+    /// <c>minecraft.net</c> patch notes, covering 2018–2020 snapshots and 1.14.x releases omitted from the launcher
+    /// feed) and caches the result on disk.
+    /// </summary>
+    public async Task<PatchNoteContent?> GetFeedbackPatchNoteAsync(string version, bool refresh = false, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(version))
+            return null;
+        var v = version.Trim();
+        var safeName = $"feedback-{string.Concat(v.Where(c => char.IsLetterOrDigit(c) || c is '-' or '_' or '.'))}.json";
+        var cachePath = Path.Combine(cacheDir, safeName);
+
+        if (!refresh && await TryReadPatchNoteCacheAsync(cachePath, ct).ConfigureAwait(false) is { } cached)
+            return cached;
+
+        try
+        {
+            var query = FeedbackPatchNotes.BuildSearchQuery(v);
+            var uri = new Uri($"{FeedbackBaseUrl}/api/v2/help_center/articles/search.json?query={Uri.EscapeDataString(query)}&section={FeedbackPatchNotes.JavaChangelogSections}&per_page=10");
+            var bytes = await http.GetByteArrayAsync(uri, ct).ConfigureAwait(false);
+            var results = JsonSerializer.Deserialize(bytes, FluoriteJsonContext.Default.FeedbackArticleSearch)?.Results;
+            var match = results?.FirstOrDefault(a =>
+                a is not null
+                && !string.IsNullOrWhiteSpace(a.Body)
+                && FeedbackPatchNotes.TitleMatchesVersion(a.Title, v));
+            if (match is null)
+                return null;
+
+            var body = FeedbackPatchNotes.CleanHtml(match.Body!, match.HtmlUrl);
+            if (string.IsNullOrWhiteSpace(body))
+                return null;
+
+            var content = new PatchNoteContent
+            {
+                Id = "feedback:" + match.Id,
+                Title = match.Title ?? $"Minecraft {v}",
+                Version = v,
+                Body = body,
+                SourceUrl = match.HtmlUrl,
+            };
+            var savedBytes = JsonSerializer.SerializeToUtf8Bytes(content, FluoriteJsonContext.Default.PatchNoteContent);
+            if (await CacheFile.TrySaveAsync(cachePath, savedBytes).ConfigureAwait(false) is { } notSaved)
+                CoreLog.CacheNotSaved(_logger, notSaved, cachePath);
+            return content;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or InvalidDataException && !ct.IsCancellationRequested)
+        {
+            return await TryReadPatchNoteCacheAsync(cachePath, ct).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Fetches and cleans a version's changelog from Minecraft Wiki (<c>minecraft.wiki</c> or <c>zh.minecraft.wiki</c>)
+    /// via its MediaWiki API, caching the cleaned result on disk. When <paramref name="chinese"/> is true and the
+    /// Chinese wiki has no page for the version, falls back to the English wiki.
+    /// </summary>
+    public async Task<PatchNoteContent?> GetWikiPatchNoteAsync(string version, bool chinese = false, bool refresh = false, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(version))
+            return null;
+        var v = version.Trim();
+        var safeName = $"wiki-{(chinese ? "zh" : "en")}-{string.Concat(v.Where(c => char.IsLetterOrDigit(c) || c is '-' or '_' or '.'))}.json";
+        var cachePath = Path.Combine(cacheDir, safeName);
+
+        if (!refresh && await TryReadPatchNoteCacheAsync(cachePath, ct).ConfigureAwait(false) is { } cached)
+            return cached;
+
+        try
+        {
+            var fetched = await FetchWikiPageAsync(v, chinese, ct).ConfigureAwait(false);
+            if (fetched is null && chinese)
+                fetched = await FetchWikiPageAsync(v, chinese: false, ct).ConfigureAwait(false);
+            if (fetched is null)
+                return null;
+
+            var bytes = JsonSerializer.SerializeToUtf8Bytes(fetched, FluoriteJsonContext.Default.PatchNoteContent);
+            if (await CacheFile.TrySaveAsync(cachePath, bytes).ConfigureAwait(false) is { } notSaved)
+                CoreLog.CacheNotSaved(_logger, notSaved, cachePath);
+            return fetched;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or InvalidDataException && !ct.IsCancellationRequested)
+        {
+            return await TryReadPatchNoteCacheAsync(cachePath, ct).ConfigureAwait(false);
+        }
+    }
+
+    private async Task<PatchNoteContent?> FetchWikiPageAsync(string version, bool chinese, CancellationToken ct)
+    {
+        if (WikiPageName(version, chinese) is not { } pageName || WikiUri(version, chinese) is not { } pageUri)
+            return null;
+
+        var host = chinese ? "https://zh.minecraft.wiki" : "https://minecraft.wiki";
+        var variant = chinese ? "&variant=zh-cn" : "";
+        var apiUri = new Uri($"{host}/api.php?action=parse&page={Uri.EscapeDataString(pageName)}&prop=text&redirects=1&disableeditsection=1&disabletoc=1{variant}&format=json&formatversion=2");
+
+        var bytes = await http.GetByteArrayAsync(apiUri, ct).ConfigureAwait(false);
+        var parsed = JsonSerializer.Deserialize(bytes, FluoriteJsonContext.Default.WikiParseResponse);
+        if (parsed?.Error is not null || string.IsNullOrWhiteSpace(parsed?.Parse?.Text))
+            return null;
+
+        var resolvedPage = string.IsNullOrWhiteSpace(parsed.Parse.Title)
+            ? pageUri
+            : new Uri($"{host}/w/{Uri.EscapeDataString(parsed.Parse.Title.Replace(' ', '_'))}");
+        var body = WikiPatchNotes.CleanHtml(parsed.Parse.Text, resolvedPage, chinese);
+        if (string.IsNullOrWhiteSpace(body))
+            return null;
+
+        return new PatchNoteContent
+        {
+            Id = "wiki:" + version,
+            Title = parsed.Parse.Title ?? $"Minecraft {version}",
+            Version = version,
+            Body = body,
+            SourceUrl = resolvedPage.AbsoluteUri,
+        };
+    }
+
+    private static async Task<PatchNoteContent?> TryReadPatchNoteCacheAsync(string cachePath, CancellationToken ct)
+    {
+        if (!File.Exists(cachePath))
+            return null;
+        try
+        {
+            await using var fs = File.OpenRead(cachePath);
+            var cached = await JsonSerializer.DeserializeAsync(fs, FluoriteJsonContext.Default.PatchNoteContent, ct).ConfigureAwait(false);
+            return cached is { Body.Length: > 0 } ? cached : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return null;
+        }
     }
 
     private static bool HasEntries<T>(List<T>? entries) where T : class => entries?.Any(e => e is not null) == true;

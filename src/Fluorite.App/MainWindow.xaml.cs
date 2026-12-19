@@ -25,6 +25,7 @@ public sealed partial class MainWindow : Window
         ["Accounts"] = typeof(AccountsPage),
         ["Settings"] = typeof(SettingsPage),
         ["Developer"] = typeof(DeveloperOptionsPage),
+        ["PatchNotes"] = typeof(PatchNotesPage),
     };
 
     private readonly SettingsService _settings = App.Get<SettingsService>();
@@ -179,6 +180,10 @@ public sealed partial class MainWindow : Window
                 break;
             case SessionPage session:
                 args.Handled = session.FocusSearch();
+                break;
+            case PatchNotesPage patchNotes:
+                patchNotes.FocusSearch();
+                args.Handled = true;
                 break;
         }
     }
@@ -348,6 +353,10 @@ public sealed partial class MainWindow : Window
         ContentFrame.Navigate(typeof(DeveloperOptionsPage), null, new SlideNavigationTransitionInfo { Effect = SlideNavigationTransitionEffect.FromRight });
     }
 
+    /// <summary>Opens the Patch Notes browser, optionally jumping straight to a version ID or <see cref="Core.News.PatchNoteEntry"/>.</summary>
+    public void NavigateToPatchNotes(object? parameter = null) =>
+        ContentFrame.Navigate(typeof(PatchNotesPage), parameter, new SlideNavigationTransitionInfo { Effect = SlideNavigationTransitionEffect.FromRight });
+
     /// <summary>
     /// The previous page (the title bar's Back button, Alt+Left, the mouse's back button); from a page opened directly
     /// (no history), its parent. False when there's nowhere to go or a dialog is up.
@@ -433,7 +442,9 @@ public sealed partial class MainWindow : Window
     {
         var tag = e.SourcePageType == typeof(DeveloperOptionsPage)
             ? "Settings"
-            : s_pages.FirstOrDefault(p => p.Value == e.SourcePageType).Key ?? ParentPage(ContentFrame.Content);
+            : e.SourcePageType == typeof(PatchNotesPage)
+                ? "Home"
+                : s_pages.FirstOrDefault(p => p.Value == e.SourcePageType).Key ?? ParentPage(ContentFrame.Content);
         if (tag is not null)
             SelectNavItem(tag);
         if (_developer.ShowPerformanceOverlay)
