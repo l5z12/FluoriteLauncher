@@ -52,6 +52,7 @@
         <uap:Extension Category="windows.fileTypeAssociation">
           <uap:FileTypeAssociation Name="mrpack">
             <uap:DisplayName>Modrinth modpack</uap:DisplayName>
+            <uap:Logo>Assets\ModpackIcon.png</uap:Logo>
             <uap:SupportedFileTypes>
               <uap:FileType>.mrpack</uap:FileType>
             </uap:SupportedFileTypes>

@@ -42,7 +42,9 @@ instances that already use them.
 The website (`website/`) shows icons from Microsoft's Fluent UI System Icons
 (https://github.com/microsoft/fluentui-system-icons), built into its pages by the `fluentui-astro-icons` package.
 The `.flconfig` file icon (`tools/assets/ic_fluent_settings_48_color.svg`, rendered by `tools/generate-assets.py`)
-also incorporates `ic_fluent_settings_48_color.svg` from Fluent UI System Icons.
+also incorporates `ic_fluent_settings_48_color.svg`, and the `.mrpack` modpack file icon
+(`tools/assets/ic_fluent_archive_48_filled.svg`, recolored and rendered by `tools/generate-assets.py`) incorporates
+`ic_fluent_archive_48_filled.svg`, both from Fluent UI System Icons.
 
     MIT License
 

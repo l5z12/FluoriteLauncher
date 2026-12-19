@@ -11,6 +11,8 @@ public static partial class ShellIntegration
 {
     public const string Scheme = "fluorite";
     public const string ConfigTemplateProgId = "FluoriteLauncher.ConfigTemplate";
+    public const string ModpackProgId = "FluoriteLauncher.Modpack";
+    public const string ModpackFileExtension = ".mrpack";
 
     private const uint SHCNE_ASSOCCHANGED = 0x08000000;
     private const uint SHCNF_IDLIST = 0x0000;
@@ -36,36 +38,71 @@ public static partial class ShellIntegration
     }
 
     /// <summary>
-    /// Unpackaged builds register <c>.flconfig</c> per user (HKCU, no elevation) so double-clicking opens Fluorite.
-    /// Packaged builds declare the file association in the MSIX manifest instead, so this is a no-op there.
+    /// Unpackaged builds register <c>.flconfig</c> and <c>.mrpack</c> per user (HKCU, no elevation) so double-clicking
+    /// opens Fluorite and Explorer shows their icons. Packaged builds declare the file associations in the MSIX
+    /// manifest instead, so this is a no-op there.
     /// </summary>
-    public static void EnsureConfigTemplateAssociationRegistered(string exePath)
+    public static void EnsureFileAssociationsRegistered(string exePath)
     {
         if (PackageInfo.HasPackageIdentity || string.IsNullOrWhiteSpace(exePath))
             return;
 
+        var changed = RegisterConfigTemplateAssociation(exePath);
+        changed |= RegisterModpackAssociation(exePath);
+
+        if (changed)
+            SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, 0, 0);
+    }
+
+    private static bool RegisterConfigTemplateAssociation(string exePath)
+    {
         var changed = false;
         using (var extKey = Registry.CurrentUser.CreateSubKey($@"Software\Classes\{Core.Settings.ConfigTemplateEngine.FileExtension}"))
         {
             changed |= SetIfChanged(extKey, "", ConfigTemplateProgId);
             changed |= SetIfChanged(extKey, "Content Type", "application/json");
             changed |= SetIfChanged(extKey, "PerceivedType", "text");
+            using var openWith = extKey.CreateSubKey("OpenWithProgids");
+            changed |= SetIfChanged(openWith, ConfigTemplateProgId, "");
         }
-        using (var progKey = Registry.CurrentUser.CreateSubKey($@"Software\Classes\{ConfigTemplateProgId}"))
-        {
-            changed |= SetIfChanged(progKey, "", "Fluorite Config Template");
-            var templateIco = Path.GetDirectoryName(exePath) is { Length: > 0 } dir
-                ? Path.Combine(dir, "Assets", "ConfigTemplateIcon.ico")
-                : null;
-            var iconValue = templateIco is not null && File.Exists(templateIco) ? $"\"{templateIco}\",0" : $"\"{exePath}\",0";
-            using (var icon = progKey.CreateSubKey("DefaultIcon"))
-                changed |= SetIfChanged(icon, "", iconValue);
-            using (var command = progKey.CreateSubKey(@"shell\open\command"))
-                changed |= SetIfChanged(command, "", $"\"{exePath}\" \"%1\"");
-        }
+        changed |= RegisterProgId(exePath, ConfigTemplateProgId, "Fluorite Config Template", "ConfigTemplateIcon.ico");
+        return changed;
+    }
 
-        if (changed)
-            SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, 0, 0);
+    private static bool RegisterModpackAssociation(string exePath)
+    {
+        var changed = false;
+        using (var extKey = Registry.CurrentUser.CreateSubKey($@"Software\Classes\{ModpackFileExtension}"))
+        {
+            // Only claim the default handler if none is set (or it is already ours), so we don't hijack another launcher.
+            var existing = extKey.GetValue("") as string;
+            if (string.IsNullOrEmpty(existing) || string.Equals(existing, ModpackProgId, StringComparison.Ordinal))
+                changed |= SetIfChanged(extKey, "", ModpackProgId);
+            if (extKey.GetValue("Content Type") is null)
+                changed |= SetIfChanged(extKey, "Content Type", "application/x-modrinth-modpack+zip");
+            if (extKey.GetValue("PerceivedType") is null)
+                changed |= SetIfChanged(extKey, "PerceivedType", "compressed");
+            using var openWith = extKey.CreateSubKey("OpenWithProgids");
+            changed |= SetIfChanged(openWith, ModpackProgId, "");
+        }
+        changed |= RegisterProgId(exePath, ModpackProgId, "Modrinth Modpack", "ModpackIcon.ico");
+        return changed;
+    }
+
+    private static bool RegisterProgId(string exePath, string progId, string displayName, string iconFileName)
+    {
+        var changed = false;
+        using var progKey = Registry.CurrentUser.CreateSubKey($@"Software\Classes\{progId}");
+        changed |= SetIfChanged(progKey, "", displayName);
+        var assetIco = Path.GetDirectoryName(exePath) is { Length: > 0 } dir
+            ? Path.Combine(dir, "Assets", iconFileName)
+            : null;
+        var iconValue = assetIco is not null && File.Exists(assetIco) ? $"\"{assetIco}\",0" : $"\"{exePath}\",0";
+        using (var icon = progKey.CreateSubKey("DefaultIcon"))
+            changed |= SetIfChanged(icon, "", iconValue);
+        using (var command = progKey.CreateSubKey(@"shell\open\command"))
+            changed |= SetIfChanged(command, "", $"\"{exePath}\" \"%1\"");
+        return changed;
     }
 
     private static bool SetIfChanged(RegistryKey key, string name, string value)
