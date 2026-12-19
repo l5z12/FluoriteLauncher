@@ -17,7 +17,7 @@ updates:
     groups:
       windows-app:
         patterns:
-          - Microsoft.WindowsAppSDK
+          - Microsoft.WindowsAppSDK*
           - Microsoft.Windows.SDK.BuildTools
           - CommunityToolkit.*
           - WinUIEx
