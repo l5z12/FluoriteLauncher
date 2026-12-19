@@ -49,7 +49,6 @@ public static class PatchNoteCatalog
         IReadOnlyList<PatchNoteEntry>? patchNotes)
     {
         var notesByVersion = new Dictionary<string, PatchNoteEntry>(StringComparer.OrdinalIgnoreCase);
-        var extraNotes = new List<PatchNoteEntry>();
         if (patchNotes is not null)
         {
             foreach (var note in patchNotes)
@@ -57,14 +56,7 @@ public static class PatchNoteCatalog
                 if (note is null)
                     continue;
                 if (!string.IsNullOrWhiteSpace(note.Version))
-                {
-                    if (!notesByVersion.TryAdd(note.Version, note))
-                        continue;
-                }
-                else if (!string.IsNullOrWhiteSpace(note.Id))
-                {
-                    extraNotes.Add(note);
-                }
+                    notesByVersion.TryAdd(note.Version, note);
             }
         }
 
@@ -113,21 +105,6 @@ public static class PatchNoteCatalog
                     Entry = note,
                 });
             }
-        }
-
-        foreach (var note in extraNotes)
-        {
-            if (!seenVersions.Add(note.Id))
-                continue;
-            items.Add(new VersionPatchNote
-            {
-                VersionId = note.Id,
-                Title = !string.IsNullOrWhiteSpace(note.Title) ? note.Title : $"Minecraft {note.Id}",
-                Type = NormalizeType(note.Type, null),
-                Date = note.Date,
-                ShortText = note.ShortText,
-                Entry = note,
-            });
         }
 
         return [.. items.OrderByDescending(i => i.Date ?? DateTimeOffset.MinValue)];
@@ -338,10 +315,11 @@ public static class PatchNoteCatalog
 
     private static string InferType(string versionId)
     {
-        if (versionId.StartsWith('b') && versionId.Length > 1 && char.IsDigit(versionId[1]))
+        var first = versionId.Length > 0 ? char.ToLowerInvariant(versionId[0]) : '\0';
+        if (first == 'b' && versionId.Length > 1 && char.IsDigit(versionId[1]))
             return VersionTypes.OldBeta;
-        if ((versionId.StartsWith('a') && versionId.Length > 1 && char.IsDigit(versionId[1]))
-            || (versionId.StartsWith('c') && versionId.Length > 1 && char.IsDigit(versionId[1]))
+        if ((first == 'a' && versionId.Length > 1 && char.IsDigit(versionId[1]))
+            || (first == 'c' && versionId.Length > 1 && char.IsDigit(versionId[1]))
             || versionId.StartsWith("inf-", StringComparison.OrdinalIgnoreCase)
             || versionId.StartsWith("rd-", StringComparison.OrdinalIgnoreCase))
             return VersionTypes.OldAlpha;

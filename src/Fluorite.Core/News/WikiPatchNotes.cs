@@ -41,17 +41,28 @@ public static partial class WikiPatchNotes
         "视频", "你知道吗", "画廊", "漏洞", "参考", "导航", "注释", "外部链接", "参见", "备注", "另见",
     };
 
+    public static bool IsTrustedWikiUri(Uri? uri) =>
+        uri is not null
+        && uri.IsAbsoluteUri
+        && uri.Scheme == Uri.UriSchemeHttps
+        && (uri.Host.Equals("minecraft.wiki", StringComparison.OrdinalIgnoreCase)
+            || uri.Host.Equals("zh.minecraft.wiki", StringComparison.OrdinalIgnoreCase));
+
+    public static Uri? TryParseTrustedWikiUri(string? url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri) && IsTrustedWikiUri(uri) ? uri : null;
+
     /// <summary>
     /// Removes wiki chrome (infoboxes, message boxes, citations, trailing trivia/navigation sections) and rewrites
     /// relative links/images against <paramref name="pageUri"/>. Returns empty string if no usable body remains.
     /// </summary>
     public static string CleanHtml(string rawHtml, Uri pageUri, bool chinese = false)
     {
-        if (string.IsNullOrWhiteSpace(rawHtml))
+        if (string.IsNullOrWhiteSpace(rawHtml) || !IsTrustedWikiUri(pageUri))
             return "";
 
-        var html = StyleScriptTag().Replace(rawHtml, "");
-        html = LinkTag().Replace(html, "");
+        var html = HtmlComment().Replace(rawHtml, "");
+        html = StyleScriptTag().Replace(html, "");
+        html = LinkMetaBaseTag().Replace(html, "");
         html = ReferenceSup().Replace(html, "");
         html = StripElementsByClass(html, "div");
         html = StripElementsByClass(html, "table");
@@ -73,7 +84,7 @@ public static partial class WikiPatchNotes
     private static string StripElementsByClass(string html, string tagName)
     {
         var openToken = "<" + tagName;
-        var closeToken = "</" + tagName + ">";
+        var closeToken = "</" + tagName;
         var sb = new StringBuilder(html.Length);
         var pos = 0;
 
@@ -95,7 +106,7 @@ public static partial class WikiPatchNotes
                 continue;
             }
 
-            var tagEnd = html.IndexOf('>', afterName);
+            var tagEnd = FindTagEnd(html, afterName);
             if (tagEnd < 0)
             {
                 sb.Append(html, pos, html.Length - pos);
@@ -134,7 +145,7 @@ public static partial class WikiPatchNotes
                     var nextAfter = nextOpen + openToken.Length;
                     if (nextAfter < html.Length && (char.IsWhiteSpace(html[nextAfter]) || html[nextAfter] is '>' or '/'))
                     {
-                        var nextEnd = html.IndexOf('>', nextAfter);
+                        var nextEnd = FindTagEnd(html, nextAfter);
                         if (nextEnd < 0)
                         {
                             scan = html.Length;
@@ -151,14 +162,52 @@ public static partial class WikiPatchNotes
                 }
                 else
                 {
-                    depth--;
-                    scan = nextClose + closeToken.Length;
+                    var closeAfter = nextClose + closeToken.Length;
+                    if (closeAfter < html.Length && (char.IsWhiteSpace(html[closeAfter]) || html[closeAfter] == '>'))
+                    {
+                        var closeEnd = html.IndexOf('>', closeAfter);
+                        if (closeEnd < 0)
+                        {
+                            scan = html.Length;
+                            break;
+                        }
+                        depth--;
+                        scan = closeEnd + 1;
+                    }
+                    else
+                    {
+                        scan = closeAfter;
+                    }
                 }
             }
             pos = scan;
         }
 
         return sb.ToString();
+    }
+
+    /// <summary>Finds the closing <c>&gt;</c> of an HTML start tag while ignoring <c>&gt;</c> inside quoted attribute values.</summary>
+    private static int FindTagEnd(string html, int startIndex)
+    {
+        char quote = '\0';
+        for (var i = startIndex; i < html.Length; i++)
+        {
+            var c = html[i];
+            if (quote != '\0')
+            {
+                if (c == quote)
+                    quote = '\0';
+            }
+            else if (c is '"' or '\'')
+            {
+                quote = c;
+            }
+            else if (c == '>')
+            {
+                return i;
+            }
+        }
+        return -1;
     }
 
     private static bool HasStrippedClass(ReadOnlySpan<char> openTag)
@@ -183,9 +232,11 @@ public static partial class WikiPatchNotes
     {
         foreach (Match m in H2Heading().Matches(html))
         {
-            var id = WebUtility.HtmlDecode(m.Groups["id"].Value).Replace('_', ' ').Trim();
+            var attrs = m.Groups["attrs"].Value;
+            var idMatch = IdAttr().Match(attrs);
+            var id = idMatch.Success ? WebUtility.HtmlDecode(idMatch.Groups["id"].Value).Replace('_', ' ').Trim() : "";
             var text = PlainText(m.Groups["text"].Value).Trim();
-            if (s_stopSections.Contains(id) || s_stopSections.Contains(text))
+            if ((id.Length > 0 && s_stopSections.Contains(id)) || (text.Length > 0 && s_stopSections.Contains(text)))
                 return html[..m.Index];
         }
         return html;
@@ -201,11 +252,14 @@ public static partial class WikiPatchNotes
     private static string PlainText(string html) =>
         WebUtility.HtmlDecode(AnyTag().Replace(html, "")).Trim();
 
-    [GeneratedRegex(@"<(style|script)\b[^>]*>[\s\S]*?</\1>", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"<!--[\s\S]*?-->")]
+    private static partial Regex HtmlComment();
+
+    [GeneratedRegex(@"<(style|script)\b[^>]*>[\s\S]*?</\1\s*>", RegexOptions.IgnoreCase)]
     private static partial Regex StyleScriptTag();
 
-    [GeneratedRegex(@"<link\b[^>]*>", RegexOptions.IgnoreCase)]
-    private static partial Regex LinkTag();
+    [GeneratedRegex(@"<(?:link|meta|base)\b[^>]*>", RegexOptions.IgnoreCase)]
+    private static partial Regex LinkMetaBaseTag();
 
     [GeneratedRegex(@"<sup\b[^>]*(?:class=""[^""]*\breference\b[^""]*""|id=""cite_ref[^""]*"")[^>]*>[\s\S]*?</sup>", RegexOptions.IgnoreCase)]
     private static partial Regex ReferenceSup();
@@ -213,7 +267,10 @@ public static partial class WikiPatchNotes
     [GeneratedRegex(@"\bclass\s*=\s*(?:""(?<val>[^""]*)""|'(?<val>[^']*)')", RegexOptions.IgnoreCase)]
     private static partial Regex ClassAttr();
 
-    [GeneratedRegex(@"(?:<div\b[^>]*class=""[^""]*\bmw-heading2\b[^""]*""[^>]*>\s*)?<h2\b[^>]*?(?:id=""(?<id>[^""]*)"")?[^>]*>(?<text>[\s\S]*?)</h2>(?:\s*</div>)?", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\bid\s*=\s*(?:""(?<id>[^""]*)""|'(?<id>[^']*)')", RegexOptions.IgnoreCase)]
+    private static partial Regex IdAttr();
+
+    [GeneratedRegex(@"(?:<div\b[^>]*class=""[^""]*\bmw-heading2\b[^""]*""[^>]*>\s*)?<h2\b(?<attrs>[^>]*)>(?<text>[\s\S]*?)</h2>(?:\s*</div>)?", RegexOptions.IgnoreCase)]
     private static partial Regex H2Heading();
 
     [GeneratedRegex(@"(?<attr>\b(?:href|src))=""//(?<rest>[^""]*)""", RegexOptions.IgnoreCase)]

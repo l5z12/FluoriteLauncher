@@ -55,11 +55,13 @@ public static class HtmlContent
     /// WebView2 runtime is missing or the view was closed meanwhile (its dialog or page went away while the text
     /// loaded). Callers run in async void handlers, where an escaping exception ends the app.
     /// </summary>
-    public static async Task<bool> ShowAsync(WebView2 view, string bodyHtml)
+    public static async Task<bool> ShowAsync(WebView2 view, string bodyHtml, Func<bool>? isCurrent = null)
     {
         try
         {
             await view.EnsureCoreWebView2Async();
+            if (isCurrent is not null && !isCurrent())
+                return false;
             if (view.CoreWebView2 is not { } core)
                 return false;
             if (view.Tag is not "configured")
@@ -87,7 +89,9 @@ public static class HtmlContent
         if (args.Uri.StartsWith("data:", StringComparison.Ordinal) || args.Uri.StartsWith("about:", StringComparison.Ordinal))
             return;
         args.Cancel = true;
-        OpenExternal(args.Uri);
+        // Ignore automatic redirects (e.g. <meta http-equiv="refresh">) from third-party HTML.
+        if (args.IsUserInitiated)
+            OpenExternal(args.Uri);
     }
 
     private static void OnNewWindowRequested(CoreWebView2 sender, CoreWebView2NewWindowRequestedEventArgs args)

@@ -1155,6 +1155,7 @@ public static class ConfigTemplateEngine
         RequireDefinedEnum(settings.OnGameStart, "launcher.onGameStart");
         RequireDefinedEnum(settings.HomeLoading, "launcher.homeLoading");
         RequireDefinedEnum(settings.VersionCardClick, "launcher.versionCardClick");
+        RequireDefinedEnum(settings.PatchNotesSource, "launcher.patchNotesSource");
         RequireDefinedEnum(settings.OpenGameLogIn, "launcher.openGameLogIn");
         RequireDefinedEnum(settings.LibrarySort, "launcher.librarySort");
         RequireDefinedEnum(settings.ConfirmPermanentDelete, "launcher.confirmPermanentDelete");

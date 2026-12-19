@@ -32,6 +32,15 @@ public static partial class FeedbackPatchNotes
     /// <summary>Release Changelogs, Snapshot Information and Changelogs, and Beta and Snapshots Archive.</summary>
     public const string JavaChangelogSections = "360001186971,360002267532,360002480951";
 
+    public static bool IsTrustedFeedbackUri(Uri? uri) =>
+        uri is not null
+        && uri.IsAbsoluteUri
+        && uri.Scheme == Uri.UriSchemeHttps
+        && uri.Host.Equals("feedback.minecraft.net", StringComparison.OrdinalIgnoreCase);
+
+    public static Uri? TryParseTrustedFeedbackUri(string? url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri) && IsTrustedFeedbackUri(uri) ? uri : null;
+
     public static string BuildSearchQuery(string version)
     {
         var v = version.Trim();
@@ -61,19 +70,24 @@ public static partial class FeedbackPatchNotes
         return titleKey.Length > 0 && string.Equals(titleKey, versionKey, StringComparison.OrdinalIgnoreCase);
     }
 
-    public static string CleanHtml(string rawHtml, string? htmlUrl)
+    public static string CleanHtml(string rawHtml, string? htmlUrl, bool chinese = false)
     {
         if (string.IsNullOrWhiteSpace(rawHtml))
             return "";
 
-        var html = StyleScriptTag().Replace(rawHtml, "").Trim();
+        var html = StyleScriptTag().Replace(rawHtml, "");
+        html = MetaBaseTag().Replace(html, "");
+        html = ProtocolRelativeAttr().Replace(html, "${attr}=\"https://${rest}\"");
+        html = RootRelativeAttr().Replace(html, m => $"{m.Groups["attr"].Value}=\"{MojangNewsClient.FeedbackBaseUrl}{m.Groups["rest"].Value}\"");
+        html = html.Trim();
         if (html.Length == 0)
             return "";
 
-        if (Uri.TryCreate(htmlUrl, UriKind.Absolute, out var uri))
+        if (TryParseTrustedFeedbackUri(htmlUrl) is { } uri)
         {
+            var sourcePrefix = chinese ? "来源：" : "Source: ";
             var safeUrl = WebUtility.HtmlEncode(uri.AbsoluteUri);
-            html += $"\n<p class=\"wiki-source\">Source: <a href=\"{safeUrl}\">feedback.minecraft.net</a></p>";
+            html += $"\n<p class=\"wiki-source\">{sourcePrefix}<a href=\"{safeUrl}\">feedback.minecraft.net</a></p>";
         }
         return html;
     }
@@ -124,6 +138,15 @@ public static partial class FeedbackPatchNotes
     [GeneratedRegex(@"\s+")]
     private static partial Regex MultiSpace();
 
-    [GeneratedRegex(@"<(style|script)\b[^>]*>[\s\S]*?</\1>", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"<(style|script)\b[^>]*>[\s\S]*?</\1\s*>", RegexOptions.IgnoreCase)]
     private static partial Regex StyleScriptTag();
+
+    [GeneratedRegex(@"<(?:meta|base)\b[^>]*>", RegexOptions.IgnoreCase)]
+    private static partial Regex MetaBaseTag();
+
+    [GeneratedRegex(@"(?<attr>\b(?:href|src))=""//(?<rest>[^""]*)""", RegexOptions.IgnoreCase)]
+    private static partial Regex ProtocolRelativeAttr();
+
+    [GeneratedRegex(@"(?<attr>\b(?:href|src))=""(?<rest>/[^/""][^""]*)""", RegexOptions.IgnoreCase)]
+    private static partial Regex RootRelativeAttr();
 }

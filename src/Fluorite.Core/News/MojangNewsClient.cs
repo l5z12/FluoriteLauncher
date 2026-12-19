@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
@@ -122,6 +124,15 @@ public sealed partial class MojangNewsClient(HttpClient http, string cacheDir, I
 
     /// <summary>How long discovery's answer is used before asking again. A move shows sooner: the search fails.</summary>
     private static readonly TimeSpan DiscoveryMaxAge = TimeSpan.FromDays(7);
+
+    /// <summary>Per-request HTTP timeout so a stalled host never hangs source fallback or catalog locks.</summary>
+    private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(15);
+
+    /// <summary>How long cached Feedback/Wiki patch notes are reused before refreshing in the background.</summary>
+    private static readonly TimeSpan ExternalNoteMaxAge = TimeSpan.FromDays(7);
+
+    /// <summary>Shorter TTL when a Chinese wiki lookup fell back to English, so translations are picked up sooner.</summary>
+    private static readonly TimeSpan ChineseFallbackMaxAge = TimeSpan.FromHours(12);
 
     private Uri? _netService;
 
@@ -338,19 +349,19 @@ public sealed partial class MojangNewsClient(HttpClient http, string cacheDir, I
     private static partial Regex WeeklySnapshot();
 
     /// <summary>"b1.7.3", "b1.5_01".</summary>
-    [GeneratedRegex(@"^b(?<v>\d+\.\d+.*)$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^b(?<v>\d+\.\d+[\w._-]*)$", RegexOptions.IgnoreCase)]
     private static partial Regex OldBetaVersion();
 
     /// <summary>"a1.2.6", "a1.0.17_04".</summary>
-    [GeneratedRegex(@"^a(?<v>\d+\.\d+.*)$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^a(?<v>\d+\.\d+[\w._-]*)$", RegexOptions.IgnoreCase)]
     private static partial Regex OldAlphaVersion();
 
     /// <summary>"inf-20100618".</summary>
-    [GeneratedRegex(@"^inf-(?<v>\d.*)$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^inf-(?<v>\d[\w._-]*)$", RegexOptions.IgnoreCase)]
     private static partial Regex InfdevVersion();
 
     /// <summary>"c0.30_01c", "c0.0.13a".</summary>
-    [GeneratedRegex(@"^c(?<v>\d+\.\d+.*)$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^c(?<v>\d+\.\d+[\w._-]*)$", RegexOptions.IgnoreCase)]
     private static partial Regex ClassicVersion();
 
     /// <summary>"rd-132211".</summary>
@@ -371,23 +382,26 @@ public sealed partial class MojangNewsClient(HttpClient http, string cacheDir, I
     // take the other feed down with it on Home. Nor is it saved over the copy kept for offline (HasEntries).
 
     public async Task<IReadOnlyList<PatchNoteEntry>> GetPatchNotesAsync(CancellationToken ct = default) =>
-        (await GetCachedAsync("/v2/javaPatchNotes.json", "patch-notes.json", FluoriteJsonContext.Default.PatchNotesFeed, f => HasEntries(f.Entries), ct).ConfigureAwait(false))
+        (await GetCachedAsync("/v2/javaPatchNotes.json", "patch-notes.json", FluoriteJsonContext.Default.PatchNotesFeed, f => HasEntries(f.Entries), throwOnNetworkError: false, ct).ConfigureAwait(false))
             ?.Entries?.Where(e => e is not null).ToList() ?? [];
 
     /// <summary>Java-relevant news (entries tagged "Java").</summary>
     public async Task<IReadOnlyList<NewsEntry>> GetJavaNewsAsync(CancellationToken ct = default)
     {
-        var feed = await GetCachedAsync("/v2/news.json", "news.json", FluoriteJsonContext.Default.NewsFeed, f => HasEntries(f.Entries), ct).ConfigureAwait(false);
+        var feed = await GetCachedAsync("/v2/news.json", "news.json", FluoriteJsonContext.Default.NewsFeed, f => HasEntries(f.Entries), throwOnNetworkError: false, ct).ConfigureAwait(false);
         return feed?.Entries?.Where(e => e?.NewsType?.Contains("Java", StringComparer.OrdinalIgnoreCase) ?? false).ToList() ?? [];
     }
 
-    public async Task<PatchNoteContent?> GetPatchNoteAsync(PatchNoteEntry entry, CancellationToken ct = default)
+    public Task<PatchNoteContent?> GetPatchNoteAsync(PatchNoteEntry entry, CancellationToken ct = default) =>
+        GetPatchNoteAsync(entry, throwOnNetworkError: false, ct);
+
+    public async Task<PatchNoteContent?> GetPatchNoteAsync(PatchNoteEntry entry, bool throwOnNetworkError, CancellationToken ct = default)
     {
         if (string.IsNullOrEmpty(entry.ContentPath))
             return null;
-        var safeName = "patch-" + string.Concat(entry.Id.Where(c => char.IsLetterOrDigit(c) || c is '-' or '_')) + ".json";
+        var safeName = SafeCacheName("patch", entry.Id);
         return await GetCachedAsync("/v2/" + entry.ContentPath.TrimStart('/'), safeName, FluoriteJsonContext.Default.PatchNoteContent,
-            c => !string.IsNullOrEmpty(c.Body), ct).ConfigureAwait(false);
+            c => !string.IsNullOrEmpty(c.Body), throwOnNetworkError, ct).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -395,22 +409,22 @@ public sealed partial class MojangNewsClient(HttpClient http, string cacheDir, I
     /// <c>minecraft.net</c> patch notes, covering 2018–2020 snapshots and 1.14.x releases omitted from the launcher
     /// feed) and caches the result on disk.
     /// </summary>
-    public async Task<PatchNoteContent?> GetFeedbackPatchNoteAsync(string version, bool refresh = false, CancellationToken ct = default)
+    public async Task<PatchNoteContent?> GetFeedbackPatchNoteAsync(string version, bool chinese = false, bool refresh = false, bool throwOnNetworkError = false, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(version))
             return null;
         var v = version.Trim();
-        var safeName = $"feedback-{string.Concat(v.Where(c => char.IsLetterOrDigit(c) || c is '-' or '_' or '.'))}.json";
-        var cachePath = Path.Combine(cacheDir, safeName);
+        var cachePath = Path.Combine(cacheDir, SafeCacheName(chinese ? "feedback-v2-zh" : "feedback-v2-en", v));
 
-        if (!refresh && await TryReadPatchNoteCacheAsync(cachePath, ct).ConfigureAwait(false) is { } cached)
+        if (!refresh && IsCacheFresh(cachePath, ExternalNoteMaxAge)
+            && await TryReadPatchNoteCacheAsync(cachePath, ct).ConfigureAwait(false) is { } cached)
             return cached;
 
         try
         {
             var query = FeedbackPatchNotes.BuildSearchQuery(v);
             var uri = new Uri($"{FeedbackBaseUrl}/api/v2/help_center/articles/search.json?query={Uri.EscapeDataString(query)}&section={FeedbackPatchNotes.JavaChangelogSections}&per_page=10");
-            var bytes = await http.GetByteArrayAsync(uri, ct).ConfigureAwait(false);
+            var bytes = await GetBytesWithTimeoutAsync(uri, ct).ConfigureAwait(false);
             var results = JsonSerializer.Deserialize(bytes, FluoriteJsonContext.Default.FeedbackArticleSearch)?.Results;
             var match = results?.FirstOrDefault(a =>
                 a is not null
@@ -419,7 +433,8 @@ public sealed partial class MojangNewsClient(HttpClient http, string cacheDir, I
             if (match is null)
                 return null;
 
-            var body = FeedbackPatchNotes.CleanHtml(match.Body!, match.HtmlUrl);
+            var trustedUrl = FeedbackPatchNotes.TryParseTrustedFeedbackUri(match.HtmlUrl)?.AbsoluteUri;
+            var body = FeedbackPatchNotes.CleanHtml(match.Body!, trustedUrl, chinese);
             if (string.IsNullOrWhiteSpace(body))
                 return null;
 
@@ -429,7 +444,7 @@ public sealed partial class MojangNewsClient(HttpClient http, string cacheDir, I
                 Title = match.Title ?? $"Minecraft {v}",
                 Version = v,
                 Body = body,
-                SourceUrl = match.HtmlUrl,
+                SourceUrl = trustedUrl,
             };
             var savedBytes = JsonSerializer.SerializeToUtf8Bytes(content, FluoriteJsonContext.Default.PatchNoteContent);
             if (await CacheFile.TrySaveAsync(cachePath, savedBytes).ConfigureAwait(false) is { } notSaved)
@@ -438,7 +453,11 @@ public sealed partial class MojangNewsClient(HttpClient http, string cacheDir, I
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or InvalidDataException && !ct.IsCancellationRequested)
         {
-            return await TryReadPatchNoteCacheAsync(cachePath, ct).ConfigureAwait(false);
+            if (await TryReadPatchNoteCacheAsync(cachePath, ct).ConfigureAwait(false) is { } offline)
+                return offline;
+            if (throwOnNetworkError)
+                throw;
+            return null;
         }
     }
 
@@ -447,16 +466,21 @@ public sealed partial class MojangNewsClient(HttpClient http, string cacheDir, I
     /// via its MediaWiki API, caching the cleaned result on disk. When <paramref name="chinese"/> is true and the
     /// Chinese wiki has no page for the version, falls back to the English wiki.
     /// </summary>
-    public async Task<PatchNoteContent?> GetWikiPatchNoteAsync(string version, bool chinese = false, bool refresh = false, CancellationToken ct = default)
+    public async Task<PatchNoteContent?> GetWikiPatchNoteAsync(string version, bool chinese = false, bool refresh = false, bool throwOnNetworkError = false, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(version))
             return null;
         var v = version.Trim();
-        var safeName = $"wiki-{(chinese ? "zh" : "en")}-{string.Concat(v.Where(c => char.IsLetterOrDigit(c) || c is '-' or '_' or '.'))}.json";
-        var cachePath = Path.Combine(cacheDir, safeName);
+        var cachePath = Path.Combine(cacheDir, SafeCacheName(chinese ? "wiki-v2-zh" : "wiki-v2-en", v));
 
         if (!refresh && await TryReadPatchNoteCacheAsync(cachePath, ct).ConfigureAwait(false) is { } cached)
-            return cached;
+        {
+            var isChineseFallback = chinese && cached.SourceUrl is { } src
+                && Uri.TryCreate(src, UriKind.Absolute, out var srcUri)
+                && srcUri.Host.Equals("minecraft.wiki", StringComparison.OrdinalIgnoreCase);
+            if (IsCacheFresh(cachePath, isChineseFallback ? ChineseFallbackMaxAge : ExternalNoteMaxAge))
+                return cached;
+        }
 
         try
         {
@@ -473,7 +497,11 @@ public sealed partial class MojangNewsClient(HttpClient http, string cacheDir, I
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or InvalidDataException && !ct.IsCancellationRequested)
         {
-            return await TryReadPatchNoteCacheAsync(cachePath, ct).ConfigureAwait(false);
+            if (await TryReadPatchNoteCacheAsync(cachePath, ct).ConfigureAwait(false) is { } offline)
+                return offline;
+            if (throwOnNetworkError)
+                throw;
+            return null;
         }
     }
 
@@ -486,7 +514,7 @@ public sealed partial class MojangNewsClient(HttpClient http, string cacheDir, I
         var variant = chinese ? "&variant=zh-cn" : "";
         var apiUri = new Uri($"{host}/api.php?action=parse&page={Uri.EscapeDataString(pageName)}&prop=text&redirects=1&disableeditsection=1&disabletoc=1{variant}&format=json&formatversion=2");
 
-        var bytes = await http.GetByteArrayAsync(apiUri, ct).ConfigureAwait(false);
+        var bytes = await GetBytesWithTimeoutAsync(apiUri, ct).ConfigureAwait(false);
         var parsed = JsonSerializer.Deserialize(bytes, FluoriteJsonContext.Default.WikiParseResponse);
         if (parsed?.Error is not null || string.IsNullOrWhiteSpace(parsed?.Parse?.Text))
             return null;
@@ -506,6 +534,39 @@ public sealed partial class MojangNewsClient(HttpClient http, string cacheDir, I
             Body = body,
             SourceUrl = resolvedPage.AbsoluteUri,
         };
+    }
+
+    private async Task<byte[]> GetBytesWithTimeoutAsync(Uri uri, CancellationToken ct)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(RequestTimeout);
+        return await http.GetByteArrayAsync(uri, timeout.Token).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Collision-resistant, path-length-safe cache filename: bounded sanitized prefix + 8-hex-char SHA-256 of the
+    /// normalized key.
+    /// </summary>
+    internal static string SafeCacheName(string prefix, string key)
+    {
+        var normalized = key.Trim().ToLowerInvariant();
+        var sanitized = string.Concat(normalized.Where(c => char.IsLetterOrDigit(c) || c is '-' or '_' or '.'));
+        if (sanitized.Length > 32)
+            sanitized = sanitized[..32];
+        var hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(normalized)))[..8];
+        return sanitized.Length > 0 ? $"{prefix}-{sanitized}-{hash}.json" : $"{prefix}-{hash}.json";
+    }
+
+    private static bool IsCacheFresh(string path, TimeSpan maxAge)
+    {
+        try
+        {
+            return File.Exists(path) && DateTime.UtcNow - File.GetLastWriteTimeUtc(path) < maxAge;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     private static async Task<PatchNoteContent?> TryReadPatchNoteCacheAsync(string cachePath, CancellationToken ct)
@@ -531,13 +592,13 @@ public sealed partial class MojangNewsClient(HttpClient http, string cacheDir, I
     /// over the copy kept for offline; that copy is used instead, as when offline.
     /// </param>
     private async Task<T?> GetCachedAsync<T>(string path, string cacheName, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> info,
-        Func<T, bool> usable, CancellationToken ct)
+        Func<T, bool> usable, bool throwOnNetworkError, CancellationToken ct)
         where T : class
     {
         var cachePath = Path.Combine(cacheDir, cacheName);
         try
         {
-            var bytes = await http.GetByteArrayAsync(new Uri(BaseUrl + path), ct).ConfigureAwait(false);
+            var bytes = await GetBytesWithTimeoutAsync(new Uri(BaseUrl + path), ct).ConfigureAwait(false);
             var value = JsonSerializer.Deserialize(bytes, info) is { } v && usable(v) ? v : throw new InvalidDataException($"{path} has nothing to show.");
             if (await CacheFile.TrySaveAsync(cachePath, bytes).ConfigureAwait(false) is { } notSaved)
                 CoreLog.CacheNotSaved(_logger, notSaved, cachePath);
@@ -545,10 +606,22 @@ public sealed partial class MojangNewsClient(HttpClient http, string cacheDir, I
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or InvalidDataException && !ct.IsCancellationRequested)
         {
-            if (!File.Exists(cachePath))
-                return null;
-            await using var fs = File.OpenRead(cachePath);
-            return await JsonSerializer.DeserializeAsync(fs, info, ct).ConfigureAwait(false);
+            if (File.Exists(cachePath))
+            {
+                try
+                {
+                    await using var fs = File.OpenRead(cachePath);
+                    if (await JsonSerializer.DeserializeAsync(fs, info, ct).ConfigureAwait(false) is { } cached && usable(cached))
+                        return cached;
+                }
+                catch (Exception cacheEx) when (cacheEx is IOException or UnauthorizedAccessException or JsonException)
+                {
+                    // Corrupt or locked cache file: treat as missing instead of crashing the caller.
+                }
+            }
+            if (throwOnNetworkError)
+                throw;
+            return null;
         }
     }
 }

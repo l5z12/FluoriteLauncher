@@ -2076,7 +2076,6 @@
   <data name="PatchNotes_OpenFeedback.Text" xml:space="preserve"><value>在 feedback.minecraft.net 上打开</value></data>
   <data name="PatchNotes_MoreButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>更多操作</value></data>
   <data name="PatchNotes_MoreButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>更多操作</value></data>
-  <data name="PatchNotes_SourceButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>更新日志来源</value></data>
   <data name="PatchNotes_SourceAuto.Text" xml:space="preserve"><value>自动</value></data>
   <data name="PatchNotes_SourceLauncher.Text" xml:space="preserve"><value>Mojang 启动器</value></data>
   <data name="PatchNotes_SourceFeedback.Text" xml:space="preserve"><value>feedback.minecraft.net</value></data>

@@ -14,13 +14,16 @@ public sealed class PatchNotesService(
     MojangNewsClient news,
     ILogger<PatchNotesService> logger) : IDisposable
 {
-    public void Dispose() => _catalogLock.Dispose();
+    private static readonly TimeSpan CatalogTimeout = TimeSpan.FromSeconds(20);
+
     private readonly SemaphoreSlim _catalogLock = new(1, 1);
     private readonly ConcurrentDictionary<string, PatchNoteContent> _contentCache = new(StringComparer.OrdinalIgnoreCase);
 
     private IReadOnlyList<VersionPatchNote>? _catalog;
     private IReadOnlyList<PatchNoteEntry>? _seededNotes;
     private Task<IReadOnlyList<ArticleListing>>? _articles;
+
+    public void Dispose() => _catalogLock.Dispose();
 
     /// <summary>Catalog already loaded in this session, if any (for synchronous lookups such as the command palette).</summary>
     public IReadOnlyList<VersionPatchNote>? CachedCatalog => Volatile.Read(ref _catalog);
@@ -30,10 +33,19 @@ public sealed class PatchNotesService(
     {
         if (notes.Count == 0)
             return;
-        Volatile.Write(ref _seededNotes, [.. notes]);
-        // Rebuild on next catalog read if a catalog was already built without these notes.
-        if (_catalog is not null && !_catalog.Any(v => v.HasOfficialNotes))
+        var previous = Volatile.Read(ref _seededNotes);
+        IReadOnlyList<PatchNoteEntry> copy = [.. notes];
+        Volatile.Write(ref _seededNotes, copy);
+
+        var currentCatalog = Volatile.Read(ref _catalog);
+        if (currentCatalog is not null
+            && (!currentCatalog.Any(v => v.HasOfficialNotes)
+                || previous is null
+                || previous.Count != copy.Count
+                || !string.Equals(previous[0].Id, copy[0].Id, StringComparison.Ordinal)))
+        {
             Volatile.Write(ref _catalog, null);
+        }
     }
 
     public async Task<IReadOnlyList<VersionPatchNote>> GetCatalogAsync(bool refresh = false, CancellationToken ct = default)
@@ -44,24 +56,37 @@ public sealed class PatchNotesService(
         await _catalogLock.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            if (!refresh && _catalog is { Count: > 0 } current)
+            var current = Volatile.Read(ref _catalog);
+            if (!refresh && current is { Count: > 0 })
                 return current;
 
             if (refresh)
             {
                 _contentCache.Clear();
-                _seededNotes = null;
-                _articles = null;
+                Volatile.Write(ref _articles, null);
             }
 
-            var manifestTask = TryGetManifestVersionsAsync(refresh, ct);
-            var notesTask = TryGetPatchNotesAsync(refresh, ct);
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(CatalogTimeout);
+            var fetchCt = timeout.Token;
+
+            var manifestTask = TryGetManifestVersionsAsync(refresh, fetchCt);
+            var notesTask = TryGetPatchNotesAsync(refresh, fetchCt);
             await Task.WhenAll(manifestTask, notesTask).ConfigureAwait(false);
 
-            var built = PatchNoteCatalog.Build(await manifestTask.ConfigureAwait(false), await notesTask.ConfigureAwait(false));
-            if (built.Count > 0 || _catalog is null)
-                _catalog = built;
-            return _catalog;
+            var manifestVersions = await manifestTask.ConfigureAwait(false);
+            var notes = await notesTask.ConfigureAwait(false);
+            var built = PatchNoteCatalog.Build(manifestVersions, notes);
+
+            // Never replace a populated catalog with an empty one, or drop official notes when a refresh failed.
+            var hadOfficial = current is not null && current.Any(v => v.HasOfficialNotes);
+            var builtHasOfficial = built.Any(v => v.HasOfficialNotes);
+            if (current is null || (built.Count > 0 && (!hadOfficial || builtHasOfficial)))
+            {
+                Volatile.Write(ref _catalog, built);
+                return built;
+            }
+            return current;
         }
         finally
         {
@@ -69,46 +94,51 @@ public sealed class PatchNotesService(
         }
     }
 
-    public async Task<PatchNoteContent?> GetPatchNoteAsync(PatchNoteEntry entry, bool refresh = false, CancellationToken ct = default)
+    public async Task<PatchNoteContent?> GetPatchNoteAsync(PatchNoteEntry entry, bool refresh = false, bool throwOnNetworkError = false, CancellationToken ct = default)
     {
         var key = !string.IsNullOrEmpty(entry.Id) ? entry.Id : entry.ContentPath ?? "";
         if (!refresh && key.Length > 0 && _contentCache.TryGetValue(key, out var cached))
             return cached;
 
-        var content = await news.GetPatchNoteAsync(entry, ct).ConfigureAwait(false);
+        var content = await news.GetPatchNoteAsync(entry, throwOnNetworkError, ct).ConfigureAwait(false);
         if (content is not null && key.Length > 0)
             _contentCache[key] = content;
         return content;
     }
 
-    public async Task<PatchNoteContent?> GetFeedbackPatchNoteAsync(string version, bool refresh = false, CancellationToken ct = default)
+    public async Task<PatchNoteContent?> GetFeedbackPatchNoteAsync(string version, bool chinese, bool refresh = false, bool throwOnNetworkError = false, CancellationToken ct = default)
     {
-        var key = $"feedback:{version.Trim()}";
+        var key = $"feedback:{(chinese ? "zh" : "en")}:{version.Trim()}";
         if (!refresh && _contentCache.TryGetValue(key, out var cached))
             return cached;
 
-        var content = await news.GetFeedbackPatchNoteAsync(version, refresh, ct).ConfigureAwait(false);
+        var content = await news.GetFeedbackPatchNoteAsync(version, chinese, refresh, throwOnNetworkError, ct).ConfigureAwait(false);
         if (content is not null)
             _contentCache[key] = content;
         return content;
     }
 
-    public async Task<PatchNoteContent?> GetWikiPatchNoteAsync(string version, bool chinese, bool refresh = false, CancellationToken ct = default)
+    public async Task<PatchNoteContent?> GetWikiPatchNoteAsync(string version, bool chinese, bool refresh = false, bool throwOnNetworkError = false, CancellationToken ct = default)
     {
         var key = $"wiki:{(chinese ? "zh" : "en")}:{version.Trim()}";
         if (!refresh && _contentCache.TryGetValue(key, out var cached))
             return cached;
 
-        var content = await news.GetWikiPatchNoteAsync(version, chinese, refresh, ct).ConfigureAwait(false);
+        var content = await news.GetWikiPatchNoteAsync(version, chinese, refresh, throwOnNetworkError, ct).ConfigureAwait(false);
         if (content is not null)
             _contentCache[key] = content;
         return content;
     }
 
-    public void LookUpArticles()
+    public Task<IReadOnlyList<ArticleListing>> LookUpArticles()
     {
-        if (_articles is null || (_articles.IsCompletedSuccessfully && _articles.Result.Count == 0))
-            _articles = FetchArticlesAsync();
+        var task = Volatile.Read(ref _articles);
+        if (task is null || (task.IsCompletedSuccessfully && task.Result.Count == 0))
+        {
+            task = FetchArticlesAsync();
+            Volatile.Write(ref _articles, task);
+        }
+        return task;
     }
 
     public async Task<Uri?> GetArticleUriAsync(string version, PatchNoteEntry? entry)
@@ -116,10 +146,10 @@ public sealed class PatchNotesService(
         if (entry is null)
             return MojangNewsClient.ArticleUri(version);
 
-        LookUpArticles();
+        var articlesTask = LookUpArticles();
         try
         {
-            return MojangNewsClient.ArticleUri(entry, await _articles!.WaitAsync(TimeSpan.FromSeconds(3)).ConfigureAwait(false));
+            return MojangNewsClient.ArticleUri(entry, await articlesTask.WaitAsync(TimeSpan.FromSeconds(3)).ConfigureAwait(false));
         }
         catch (TimeoutException)
         {
@@ -139,6 +169,10 @@ public sealed class PatchNotesService(
             logger.LogWarning(ex, "Loading the version manifest for Patch Notes failed");
             return [];
         }
+        catch (OperationCanceledException)
+        {
+            return [];
+        }
     }
 
     private async Task<IReadOnlyList<PatchNoteEntry>> TryGetPatchNotesAsync(bool refresh, CancellationToken ct)
@@ -150,10 +184,13 @@ public sealed class PatchNotesService(
         {
             var notes = await news.GetPatchNotesAsync(ct).ConfigureAwait(false);
             if (notes.Count > 0)
+            {
                 Volatile.Write(ref _seededNotes, [.. notes]);
-            return notes;
+                return notes;
+            }
+            return Volatile.Read(ref _seededNotes) ?? [];
         }
-        catch (Exception ex) when (ex is not OutOfMemoryException && !ct.IsCancellationRequested)
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             logger.LogWarning(ex, "Loading the patch-notes feed failed");
             return Volatile.Read(ref _seededNotes) ?? [];

@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Fluorite.App.Services;
@@ -46,8 +47,11 @@ public sealed partial class PatchNotesViewModel(
     ILogger<PatchNotesViewModel> logger) : ObservableObject
 {
     private IReadOnlyList<VersionPatchNote> _all = [];
+    private Dictionary<VersionPatchNote, PatchNoteVersionItem> _itemCache = new(ReferenceEqualityComparer.Instance);
+    private CancellationTokenSource? _catalogCts;
     private CancellationTokenSource? _contentCts;
     private string? _loadedVersionId;
+    private string? _userSelectedDuringCatalogLoad;
     private Uri? _feedbackUri;
     private Uri? _resolvedWikiUri;
     private bool _disposed;
@@ -105,8 +109,10 @@ public sealed partial class PatchNotesViewModel(
         nameof(ActiveSourceLabel),
         nameof(ActiveSourceGlyph),
         nameof(ActiveSourceTooltip),
+        nameof(OpenCurrentSourceTooltip),
         nameof(NoOfficialNotesMessage))]
-    public partial PatchNotesSource SelectedSource { get; set; } = settings.Current.PatchNotesSource;
+    public partial PatchNotesSource SelectedSource { get; set; } =
+        Enum.IsDefined(settings.Current.PatchNotesSource) ? settings.Current.PatchNotesSource : PatchNotesSource.Auto;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(
@@ -189,6 +195,9 @@ public sealed partial class PatchNotesViewModel(
 
     public async Task InitializeAsync(object? parameter)
     {
+        if (_disposed)
+            return;
+
         string? targetVersion = parameter switch
         {
             PatchNoteEntry entry => !string.IsNullOrWhiteSpace(entry.Version) ? entry.Version : entry.Id,
@@ -219,15 +228,16 @@ public sealed partial class PatchNotesViewModel(
     }
 
     [RelayCommand]
-    private async Task RefreshAsync()
+    private Task RefreshAsync()
     {
-        var currentId = DisplayedVersion?.VersionId;
-        await LoadCatalogAsync(refresh: true, currentId, alreadyLoadingTarget: false);
+        if (_disposed)
+            return Task.CompletedTask;
+        return LoadCatalogAsync(refresh: true, DisplayedVersion?.VersionId, alreadyLoadingTarget: false);
     }
 
     [RelayCommand]
     private Task RetryContentAsync() =>
-        DisplayedVersion is { } item ? LoadContentAsync(item, refresh: true) : Task.CompletedTask;
+        !_disposed && DisplayedVersion is { } item ? LoadContentAsync(item, refresh: true) : Task.CompletedTask;
 
     [RelayCommand]
     private void ClearFilters()
@@ -239,7 +249,7 @@ public sealed partial class PatchNotesViewModel(
 
     public Task SetSourceAsync(PatchNotesSource source)
     {
-        if (SelectedSource == source)
+        if (_disposed || !Enum.IsDefined(source) || SelectedSource == source)
             return Task.CompletedTask;
         SelectedSource = source;
         settings.Current.PatchNotesSource = source;
@@ -257,6 +267,8 @@ public sealed partial class PatchNotesViewModel(
     {
         if (item is null || _disposed)
             return;
+        if (IsLoadingCatalog)
+            _userSelectedDuringCatalogLoad = item.VersionId;
         if (DisplayedVersion is { } current && string.Equals(current.VersionId, item.VersionId, StringComparison.OrdinalIgnoreCase)
             && ContentHtml is not null && ContentError is null && !IsLoadingContent)
         {
@@ -270,14 +282,14 @@ public sealed partial class PatchNotesViewModel(
     /// <summary>Enter in the search box: jump to the top matching version (exact match first).</summary>
     public async Task SubmitSearchAsync()
     {
-        if (FilteredVersions.Count == 0)
+        if (_disposed || FilteredVersions.Count == 0)
             return;
         var target = FilteredVersions[0];
         SelectionRequested?.Invoke(this, target);
         await SelectAsync(target);
     }
 
-    public void LookUpArticles() => patchNotes.LookUpArticles();
+    public void LookUpArticles() => _ = patchNotes.LookUpArticles();
 
     public Task<Uri?> GetDisplayedArticleUriAsync() =>
         DisplayedVersion is { } v
@@ -301,6 +313,9 @@ public sealed partial class PatchNotesViewModel(
     public void Detach()
     {
         _disposed = true;
+        _catalogCts?.Cancel();
+        _catalogCts?.Dispose();
+        _catalogCts = null;
         _contentCts?.Cancel();
         _contentCts?.Dispose();
         _contentCts = null;
@@ -308,10 +323,30 @@ public sealed partial class PatchNotesViewModel(
 
     private async Task LoadCatalogAsync(bool refresh, string? targetVersion, bool alreadyLoadingTarget)
     {
+        if (_disposed)
+            return;
+
+        _catalogCts?.Cancel();
+        _catalogCts?.Dispose();
+        var cts = new CancellationTokenSource();
+        _catalogCts = cts;
+        var ct = cts.Token;
+
+        _userSelectedDuringCatalogLoad = null;
         IsLoadingCatalog = true;
         try
         {
-            _all = await patchNotes.GetCatalogAsync(refresh);
+            var loaded = await patchNotes.GetCatalogAsync(refresh, ct);
+            if (ct.IsCancellationRequested || _disposed)
+                return;
+            _all = loaded;
+            _itemCache = new Dictionary<VersionPatchNote, PatchNoteVersionItem>(loaded.Count, ReferenceEqualityComparer.Instance);
+            foreach (var v in loaded)
+                _itemCache[v] = new PatchNoteVersionItem(v);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            return;
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -319,28 +354,40 @@ public sealed partial class PatchNotesViewModel(
         }
         finally
         {
-            IsLoadingCatalog = false;
+            if (ReferenceEquals(_catalogCts, cts) && !_disposed)
+                IsLoadingCatalog = false;
         }
 
-        if (_disposed)
+        if (ct.IsCancellationRequested || _disposed)
             return;
 
         ApplyFilter();
 
-        PatchNoteVersionItem? target = null;
-        if (!string.IsNullOrWhiteSpace(targetVersion))
-        {
-            target = FilteredVersions.FirstOrDefault(v => string.Equals(v.VersionId, targetVersion, StringComparison.OrdinalIgnoreCase))
-                ?? FilteredVersions.FirstOrDefault(v => v.Model.Entry is not null && string.Equals(v.Model.Entry.Id, targetVersion, StringComparison.OrdinalIgnoreCase));
+        // If the user clicked a different version while refresh was in flight, keep their choice instead of snapping back.
+        var effectiveTarget = _userSelectedDuringCatalogLoad ?? targetVersion;
+        _userSelectedDuringCatalogLoad = null;
 
-            if (target is null && PatchNoteCatalog.Find(_all, targetVersion) is { } inFullCatalog)
+        PatchNoteVersionItem? target = null;
+        if (!string.IsNullOrWhiteSpace(effectiveTarget))
+        {
+            target = FilteredVersions.FirstOrDefault(v => string.Equals(v.VersionId, effectiveTarget, StringComparison.OrdinalIgnoreCase))
+                ?? FilteredVersions.FirstOrDefault(v => v.Model.Entry is not null && string.Equals(v.Model.Entry.Id, effectiveTarget, StringComparison.OrdinalIgnoreCase));
+
+            if (target is null && PatchNoteCatalog.Find(_all, effectiveTarget) is { } inFullCatalog)
             {
                 // Target was hidden by active filters: show it in the reader anyway.
-                target = new PatchNoteVersionItem(inFullCatalog);
+                target = GetOrCreateItem(inFullCatalog);
+            }
+            else if (target is null && !MojangNewsClient.LooksLikeVersionId(effectiveTarget))
+            {
+                // Keyword query (e.g. "patch notes tricky trials" before catalog was warmed): search instead of fabricating a version.
+                SearchText = effectiveTarget;
+                if (FilteredVersions.Count > 0)
+                    target = FilteredVersions[0];
             }
             else if (target is null)
             {
-                target = new PatchNoteVersionItem(PatchNoteCatalog.ForUnknownVersion(targetVersion));
+                target = new PatchNoteVersionItem(PatchNoteCatalog.ForUnknownVersion(effectiveTarget));
             }
         }
         else if (FilteredVersions.Count > 0)
@@ -357,13 +404,22 @@ public sealed partial class PatchNotesViewModel(
         if (alreadyLoadingTarget && DisplayedVersion is { } current
             && string.Equals(current.VersionId, target.VersionId, StringComparison.OrdinalIgnoreCase))
         {
-            // Keep the content load already in flight; just upgrade DisplayedVersion to the catalog item.
             DisplayedVersion = target;
             return;
         }
 
         DisplayedVersion = target;
         await LoadContentAsync(target, refresh);
+    }
+
+    private PatchNoteVersionItem GetOrCreateItem(VersionPatchNote model)
+    {
+        if (!_itemCache.TryGetValue(model, out var item))
+        {
+            item = new PatchNoteVersionItem(model);
+            _itemCache[model] = item;
+        }
+        return item;
     }
 
     private void ApplyFilter()
@@ -373,7 +429,7 @@ public sealed partial class PatchNotesViewModel(
 
         FilteredVersions.Clear();
         foreach (var item in filtered)
-            FilteredVersions.Add(new PatchNoteVersionItem(item));
+            FilteredVersions.Add(GetOrCreateItem(item));
 
         CountSummary = FilteredVersions.Count == 1
             ? Loc.Get("PatchNotes_VersionCountOne")
@@ -389,6 +445,9 @@ public sealed partial class PatchNotesViewModel(
 
     private async Task LoadContentAsync(PatchNoteVersionItem item, bool refresh)
     {
+        if (_disposed)
+            return;
+
         _contentCts?.Cancel();
         _contentCts?.Dispose();
         var cts = new CancellationTokenSource();
@@ -398,11 +457,7 @@ public sealed partial class PatchNotesViewModel(
         var sameVersion = string.Equals(_loadedVersionId, item.VersionId, StringComparison.OrdinalIgnoreCase);
         _loadedVersionId = item.VersionId;
         if (!sameVersion || refresh)
-        {
-            _feedbackUri = null;
-            _resolvedWikiUri = null;
-            OnPropertyChanged(nameof(HasFeedbackLink));
-        }
+            SetFeedbackUri(null, clearWiki: true);
 
         ContentError = null;
         ContentHtml = null;
@@ -412,37 +467,55 @@ public sealed partial class PatchNotesViewModel(
         {
             string? html = null;
             PatchNotesSource? usedSource = null;
+            Exception? lastNetworkError = null;
 
             var skipFeedbackInAuto = item.Model.IsHistorical || item.Model.Date is { Year: < 2018 };
             var order = PatchNoteCatalog.ResolveSourceOrder(SelectedSource, item.HasOfficialNotes, skipFeedbackInAuto);
 
             foreach (var source in order)
             {
-                switch (source)
+                try
                 {
-                    case PatchNotesSource.MojangLauncher when item.Model.Entry is { } entry:
-                        html = await LoadFromLauncherAsync(entry, item.Model.ShortText, refresh, ct);
-                        break;
-                    case PatchNotesSource.MojangFeedback:
+                    switch (source)
                     {
-                        var fb = await patchNotes.GetFeedbackPatchNoteAsync(item.VersionId, refresh, ct);
-                        if (fb?.SourceUrl is { } fbUrl && Uri.TryCreate(fbUrl, UriKind.Absolute, out var fbUri))
+                        case PatchNotesSource.MojangLauncher when item.Model.Entry is { } entry:
+                            html = await LoadFromLauncherAsync(entry, item.Model.ShortText, refresh, ct);
+                            break;
+                        case PatchNotesSource.MojangFeedback:
                         {
-                            _feedbackUri = fbUri;
-                            OnPropertyChanged(nameof(HasFeedbackLink));
+                            var fb = await patchNotes.GetFeedbackPatchNoteAsync(item.VersionId, IsChinese, refresh, throwOnNetworkError: true, ct);
+                            if (ct.IsCancellationRequested || _disposed)
+                                return;
+                            if (FeedbackPatchNotes.TryParseTrustedFeedbackUri(fb?.SourceUrl) is { } fbUri)
+                                SetFeedbackUri(fbUri, clearWiki: false);
+                            html = fb?.Body;
+                            break;
                         }
-                        html = fb?.Body;
-                        break;
-                    }
-                    case PatchNotesSource.MinecraftWiki:
-                    {
-                        var wiki = await patchNotes.GetWikiPatchNoteAsync(item.VersionId, IsChinese, refresh, ct);
-                        if (wiki?.SourceUrl is { } wikiUrl && Uri.TryCreate(wikiUrl, UriKind.Absolute, out var wikiUri))
-                            _resolvedWikiUri = wikiUri;
-                        html = wiki?.Body;
-                        break;
+                        case PatchNotesSource.MinecraftWiki:
+                        {
+                            var wiki = await patchNotes.GetWikiPatchNoteAsync(item.VersionId, IsChinese, refresh, throwOnNetworkError: true, ct);
+                            if (ct.IsCancellationRequested || _disposed)
+                                return;
+                            if (WikiPatchNotes.TryParseTrustedWikiUri(wiki?.SourceUrl) is { } wikiUri)
+                                _resolvedWikiUri = wikiUri;
+                            html = wiki?.Body;
+                            break;
+                        }
                     }
                 }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                {
+                    return;
+                }
+                catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or InvalidDataException or IOException or UnauthorizedAccessException)
+                {
+                    if (ct.IsCancellationRequested || _disposed)
+                        return;
+                    logger.LogWarning(ex, "Loading patch notes for {Version} from {Source} failed", item.VersionId, source);
+                    lastNetworkError = ex;
+                    html = null;
+                }
+
                 if (ct.IsCancellationRequested || _disposed)
                     return;
                 if (!string.IsNullOrWhiteSpace(html))
@@ -453,7 +526,11 @@ public sealed partial class PatchNotesViewModel(
             }
 
             if (string.IsNullOrWhiteSpace(html))
+            {
+                if (lastNetworkError is not null)
+                    ContentError = Loc.Get("PatchNotes_LoadFailed");
                 return;
+            }
 
             ResolvedSource = usedSource;
             ContentHtml = html;
@@ -464,12 +541,12 @@ public sealed partial class PatchNotesViewModel(
         {
             // Switched to another version or left the page.
         }
-        catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException or System.Runtime.InteropServices.COMException)
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             if (ct.IsCancellationRequested || _disposed)
                 return;
             logger.LogWarning(ex, "Loading patch notes for {Version} failed", item.VersionId);
-            ContentError = ex.Message;
+            ContentError = Loc.Get("PatchNotes_LoadFailed");
         }
         finally
         {
@@ -478,9 +555,19 @@ public sealed partial class PatchNotesViewModel(
         }
     }
 
+    private void SetFeedbackUri(Uri? uri, bool clearWiki)
+    {
+        _feedbackUri = uri;
+        if (clearWiki)
+            _resolvedWikiUri = null;
+        OnPropertyChanged(nameof(HasFeedbackLink));
+        OnPropertyChanged(nameof(HasCurrentSourceLink));
+        OnPropertyChanged(nameof(OpenCurrentSourceTooltip));
+    }
+
     private async Task<string?> LoadFromLauncherAsync(PatchNoteEntry entry, string? fallbackShortText, bool refresh, CancellationToken ct)
     {
-        var content = await patchNotes.GetPatchNoteAsync(entry, refresh, ct);
+        var content = await patchNotes.GetPatchNoteAsync(entry, refresh, throwOnNetworkError: true, ct);
         return !string.IsNullOrWhiteSpace(content?.Body) ? content.Body : fallbackShortText;
     }
 }

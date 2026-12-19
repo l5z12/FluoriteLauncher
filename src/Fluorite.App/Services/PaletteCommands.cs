@@ -196,7 +196,7 @@ internal static class PaletteCommands
     public static IEnumerable<PaletteCommand> ForQuery(MainWindow window, string query)
     {
         var trimmed = query.Trim();
-        var catalog = App.Get<PatchNotesService>().CachedCatalog;
+        var catalog = App.Get<PatchNotesService>().CachedCatalog is { Count: > 0 } loaded ? loaded : null;
         var patchNotesLabel = Loc.Get("PatchNotes_Title/Text");
 
         if (PatchNoteCatalog.TryParseQuery(trimmed, out var target))

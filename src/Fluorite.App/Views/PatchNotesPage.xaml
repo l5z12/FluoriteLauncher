@@ -14,24 +14,20 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- Title + search -->
-        <Grid ColumnSpacing="12">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="320" />
-            </Grid.ColumnDefinitions>
+        <!-- Title + search (wraps cleanly on narrow windows) -->
+        <local:ToolbarPanel Spacing="12">
             <TextBlock x:Uid="PatchNotes_Title" Style="{StaticResource PageTitleStyle}" VerticalAlignment="Center" />
-            <Button Grid.Column="1" Command="{x:Bind ViewModel.RefreshCommand}" x:Uid="PatchNotes_RefreshButton" VerticalAlignment="Center">
+            <Button local:ToolbarPanel.Far="True" Command="{x:Bind ViewModel.RefreshCommand}" x:Uid="PatchNotes_RefreshButton" VerticalAlignment="Center"
+                    local:ToolbarPanel.Shrink="True">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <FontIcon Glyph="&#xE72C;" FontSize="14" />
                     <TextBlock x:Uid="Library_Refresh" />
                 </StackPanel>
             </Button>
-            <AutoSuggestBox x:Name="SearchBox" Grid.Column="2" x:Uid="PatchNotes_Search" QueryIcon="Find"
+            <AutoSuggestBox x:Name="SearchBox" local:ToolbarPanel.Far="True" MinWidth="220" Width="280" x:Uid="PatchNotes_Search" QueryIcon="Find"
                             Text="{x:Bind ViewModel.SearchText, Mode=TwoWay}" QuerySubmitted="SearchBox_QuerySubmitted"
                             VerticalAlignment="Center" />
-        </Grid>
+        </local:ToolbarPanel>
 
         <!-- Channel filter + official notes toggle + count -->
         <local:ToolbarPanel Grid.Row="1">
@@ -53,7 +49,7 @@
         <!-- Version list + patch-notes reader -->
         <Grid Grid.Row="2" ColumnSpacing="16">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="290" />
+                <ColumnDefinition Width="0.32*" MinWidth="200" MaxWidth="290" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
@@ -185,7 +181,8 @@
                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center"
                                                Visibility="{x:Bind local:Bind.VisibleIfText(ViewModel.DisplayedDate), Mode=OneWay, FallbackValue=Collapsed}" />
                                 </StackPanel>
-                                <DropDownButton Grid.Column="1" x:Name="SourceButton" x:Uid="PatchNotes_SourceButton" Padding="10,4" VerticalAlignment="Center"
+                                <DropDownButton Grid.Column="1" x:Name="SourceButton" Padding="10,4" VerticalAlignment="Center"
+                                                AutomationProperties.Name="{x:Bind ViewModel.ActiveSourceTooltip, Mode=OneWay}"
                                                 ToolTipService.ToolTip="{x:Bind ViewModel.ActiveSourceTooltip, Mode=OneWay}">
                                     <StackPanel Orientation="Horizontal" Spacing="6">
                                         <FontIcon Glyph="{x:Bind ViewModel.ActiveSourceGlyph, Mode=OneWay}" FontSize="12" />

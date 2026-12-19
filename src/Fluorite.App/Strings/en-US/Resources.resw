@@ -2076,7 +2076,6 @@
   <data name="PatchNotes_OpenFeedback.Text" xml:space="preserve"><value>Open on feedback.minecraft.net</value></data>
   <data name="PatchNotes_MoreButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>More actions</value></data>
   <data name="PatchNotes_MoreButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>More actions</value></data>
-  <data name="PatchNotes_SourceButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Patch notes source</value></data>
   <data name="PatchNotes_SourceAuto.Text" xml:space="preserve"><value>Automatic</value></data>
   <data name="PatchNotes_SourceLauncher.Text" xml:space="preserve"><value>Mojang Launcher</value></data>
   <data name="PatchNotes_SourceFeedback.Text" xml:space="preserve"><value>feedback.minecraft.net</value></data>

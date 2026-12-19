@@ -56,7 +56,7 @@ public sealed partial class CommandPalette : UserControl
     private async void WarmPatchNotesCatalog(int session)
     {
         var patchNotes = App.Get<PatchNotesService>();
-        if (patchNotes.CachedCatalog is not null)
+        if (patchNotes.CachedCatalog is { Count: > 0 })
             return;
         try
         {

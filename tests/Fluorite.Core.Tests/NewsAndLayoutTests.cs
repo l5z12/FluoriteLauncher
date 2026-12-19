@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using Fluorite.Core.Instances;
 using Fluorite.Core.News;
+using Fluorite.Core.Settings;
 using Fluorite.Core.Versions;
 
 namespace Fluorite.Core.Tests;
@@ -277,10 +278,39 @@ public class MojangNewsClientTests
     [InlineData("rd-132211", true)]
     [InlineData("sodium", false)]
     [InlineData("fabric", false)]
+    [InlineData("a1.0 mod shader", false)]
+    [InlineData("b1.7 pack", false)]
+    [InlineData("c0.30 test", false)]
     [InlineData("", false)]
     [InlineData(null, false)]
     public void LooksLikeVersionId_RecognizesMinecraftVersions(string? text, bool expected) =>
         Assert.Equal(expected, MojangNewsClient.LooksLikeVersionId(text));
+
+    [Fact]
+    public async Task CorruptDiskCache_DoesNotThrowJsonException()
+    {
+        using var dir = new TempDir();
+        await File.WriteAllTextAsync(Path.Combine(dir.Path, "patch-notes.json"), "{ not valid json", TestContext.Current.CancellationToken);
+        using var http = new HttpClient(new StubHandler(_ => throw new HttpRequestException("offline")));
+        var client = new MojangNewsClient(http, dir.Path);
+
+        Assert.Empty(await client.GetPatchNotesAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public void SafeCacheName_AvoidsCollisionsAndCapsLength()
+    {
+        var a = MojangNewsClient.SafeCacheName("feedback", "1.14 Pre-Release 5");
+        var b = MojangNewsClient.SafeCacheName("feedback", "1.14Pre-Release5");
+        Assert.NotEqual(a, b);
+
+        var longName = MojangNewsClient.SafeCacheName("wiki-en", new string('a', 300));
+        Assert.True(longName.Length < 64);
+
+        var punctOnly = MojangNewsClient.SafeCacheName("wiki-en", "///");
+        Assert.StartsWith("wiki-en-", punctOnly);
+        Assert.EndsWith(".json", punctOnly);
+    }
 }
 
 public class PatchNoteCatalogTests
@@ -382,7 +412,9 @@ public class PatchNoteCatalogTests
         Assert.Equal(VersionTypes.Release, PatchNoteCatalog.ForUnknownVersion("1.12.2").Type);
         Assert.Equal(VersionTypes.Snapshot, PatchNoteCatalog.ForUnknownVersion("24w33a").Type);
         Assert.Equal(VersionTypes.OldBeta, PatchNoteCatalog.ForUnknownVersion("b1.7.3").Type);
+        Assert.Equal(VersionTypes.OldBeta, PatchNoteCatalog.ForUnknownVersion("B1.7.3").Type);
         Assert.Equal(VersionTypes.OldAlpha, PatchNoteCatalog.ForUnknownVersion("a1.2.6").Type);
+        Assert.Equal(VersionTypes.OldAlpha, PatchNoteCatalog.ForUnknownVersion("A1.2.6").Type);
         Assert.Equal(VersionTypes.OldAlpha, PatchNoteCatalog.ForUnknownVersion("rd-132211").Type);
     }
 
@@ -566,6 +598,89 @@ public class PatchNoteCatalogTests
         Assert.Equal(
             [PatchNotesSource.MinecraftWiki],
             PatchNoteCatalog.ResolveSourceOrder(PatchNotesSource.MinecraftWiki, hasOfficialLauncherNotes: true, skipFeedbackInAuto: false));
+    }
+
+    [Fact]
+    public void WikiPatchNotes_CleanHtml_HandlesNonFirstIdAttributeWhitespaceClosingTagsAndUntrustedUri()
+    {
+        var raw = """
+        <div class="mw-parser-output">
+          <!-- comment -->
+          <style type="text/css">body{display:none}</style >
+          <meta http-equiv="refresh" content="0;url=https://evil.example" />
+          <div class="infobox" data-title="a>b"><div>Nested</div ></div>
+          <p>Added <a href="//cdn.example/x">thing</a>.</p>
+          <div class="mw-heading mw-heading2"><h2 class="section" id="Videos">Showcase</h2></div>
+          <p>Trimmed section</p>
+        </div>
+        """;
+
+        var cleaned = WikiPatchNotes.CleanHtml(raw, new Uri("https://minecraft.wiki/w/Java_Edition_19w02a"));
+        Assert.DoesNotContain("display:none", cleaned);
+        Assert.DoesNotContain("http-equiv", cleaned);
+        Assert.DoesNotContain("Nested", cleaned);
+        Assert.DoesNotContain("Trimmed section", cleaned);
+        Assert.Contains("href=\"https://cdn.example/x\"", cleaned);
+
+        // Untrusted host or non-https URI rejected.
+        Assert.Equal("", WikiPatchNotes.CleanHtml(raw, new Uri("http://minecraft.wiki/w/Java_Edition_19w02a")));
+        Assert.Equal("", WikiPatchNotes.CleanHtml(raw, new Uri("https://evil.example/w/Java_Edition_19w02a")));
+
+        // Chinese stop section & attribution.
+        var zhRaw = """<p>加入了营火。</p><div class="mw-heading mw-heading2"><h2 id="参考">参考</h2></div><p>Ref</p>""";
+        var zhCleaned = WikiPatchNotes.CleanHtml(zhRaw, new Uri("https://zh.minecraft.wiki/w/Java%E7%89%8819w02a"), chinese: true);
+        Assert.Contains("加入了营火", zhCleaned);
+        Assert.DoesNotContain("Ref", zhCleaned);
+        Assert.Contains("来源：", zhCleaned);
+    }
+
+    [Fact]
+    public void FeedbackPatchNotes_CleanHtml_StripsUnsafeTagsRewritesUrlsAndValidatesHost()
+    {
+        var raw = """
+        <style>body{color:red}</style >
+        <meta http-equiv="refresh" content="0;url=https://evil.example">
+        <p>See <a href="/hc/en-us/articles/1">article</a> and <img src="//cdn.example/a.png" />.</p>
+        """;
+
+        var cleaned = FeedbackPatchNotes.CleanHtml(raw, "https://feedback.minecraft.net/hc/en-us/articles/360021795911", chinese: true);
+        Assert.DoesNotContain("color:red", cleaned);
+        Assert.DoesNotContain("http-equiv", cleaned);
+        Assert.Contains("href=\"https://feedback.minecraft.net/hc/en-us/articles/1\"", cleaned);
+        Assert.Contains("src=\"https://cdn.example/a.png\"", cleaned);
+        Assert.Contains("来源：", cleaned);
+        Assert.Contains("https://feedback.minecraft.net/hc/en-us/articles/360021795911", cleaned);
+
+        // Untrusted scheme or spoofed host is omitted from the attribution link.
+        var untrusted = FeedbackPatchNotes.CleanHtml("<p>Hello</p>", "javascript:alert(1)");
+        Assert.DoesNotContain("javascript:", untrusted);
+        var spoofed = FeedbackPatchNotes.CleanHtml("<p>Hello</p>", "https://evil.example/hc/1");
+        Assert.DoesNotContain("evil.example", spoofed);
+    }
+
+    [Fact]
+    public async Task GetFeedbackAndWikiPatchNotes_ThrowOnNetworkErrorWhenRequestedAndUncached()
+    {
+        using var dir = new TempDir();
+        using var http = new HttpClient(new StubHandler(_ => throw new HttpRequestException("offline")));
+        var client = new MojangNewsClient(http, dir.Path);
+        var ct = TestContext.Current.CancellationToken;
+
+        await Assert.ThrowsAsync<HttpRequestException>(() => client.GetFeedbackPatchNoteAsync("19w02a", throwOnNetworkError: true, ct: ct));
+        await Assert.ThrowsAsync<HttpRequestException>(() => client.GetWikiPatchNoteAsync("19w02a", throwOnNetworkError: true, ct: ct));
+        Assert.Null(await client.GetFeedbackPatchNoteAsync("19w02a", throwOnNetworkError: false, ct: ct));
+    }
+
+    [Fact]
+    public void ConfigTemplate_RejectsUndefinedPatchNotesSourceEnum()
+    {
+        var ex = Assert.Throws<ConfigTemplateException>(() =>
+            ConfigTemplateEngine.Parse("""{"formatVersion": 1, "launcher": {"patchNotesSource": 999}}"""));
+        Assert.Contains("patchNotesSource", ex.Message, StringComparison.OrdinalIgnoreCase);
+
+        var (goodDoc, _) = ConfigTemplateEngine.Parse("""{"formatVersion": 1, "launcher": {"patchNotesSource": "MinecraftWiki"}}""");
+        var plan = ConfigTemplateEngine.PlanLauncher(goodDoc.Launcher!, new LauncherSettings(), []);
+        Assert.Equal(PatchNotesSource.MinecraftWiki, plan.MergedLauncherSettings!.PatchNotesSource);
     }
 }
 

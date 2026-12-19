@@ -291,6 +291,7 @@ public sealed partial class InstancePage : Page
         if (await App.Get<ModpackInstallService>().UpdateAsync(instance))
         {
             ViewModel.RefreshPackInfo();
+            ViewModel.InstanceMinecraftVersion = instance.Manifest.MinecraftVersion;
             ViewModel.Item?.Refresh();
             foreach (var panel in ContentPanels)
                 _ = panel.ViewModel?.RefreshAsync();

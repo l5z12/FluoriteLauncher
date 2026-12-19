@@ -9,8 +9,8 @@ using Windows.ApplicationModel.DataTransfer;
 namespace Fluorite.App.Views;
 
 /// <summary>
-/// Browses Minecraft Java Edition versions and renders Mojang's official patch notes HTML with the app's theme,
-/// falling back to Minecraft Wiki and minecraft.net links for versions without official launcher notes.
+/// Browses Minecraft Java Edition versions and renders patch notes from Mojang Launcher, feedback.minecraft.net,
+/// or Minecraft Wiki with the app's theme.
 /// </summary>
 public sealed partial class PatchNotesPage : Page
 {
@@ -46,6 +46,7 @@ public sealed partial class PatchNotesPage : Page
         ActualThemeChanged -= Page_ActualThemeChanged;
         ViewModel.ContentReady -= ViewModel_ContentReady;
         ViewModel.SelectionRequested -= ViewModel_SelectionRequested;
+        Bindings.StopTracking();
         ViewModel.Detach();
         Viewer.Close();
     }
@@ -53,7 +54,7 @@ public sealed partial class PatchNotesPage : Page
     private async void ViewModel_ContentReady(object? sender, string html)
     {
         if (!_closed)
-            await HtmlContent.ShowAsync(Viewer, html);
+            await HtmlContent.ShowAsync(Viewer, html, () => !_closed && ReferenceEquals(ViewModel.ContentHtml, html));
     }
 
     private void ViewModel_SelectionRequested(object? sender, PatchNoteVersionItem item)
@@ -80,7 +81,7 @@ public sealed partial class PatchNotesPage : Page
     private async void Page_ActualThemeChanged(FrameworkElement sender, object args)
     {
         if (!_closed && ViewModel.ContentHtml is { } html)
-            await HtmlContent.ShowAsync(Viewer, html);
+            await HtmlContent.ShowAsync(Viewer, html, () => !_closed && ReferenceEquals(ViewModel.ContentHtml, html));
     }
 
     private async void VersionList_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -121,49 +122,56 @@ public sealed partial class PatchNotesPage : Page
     private async void OpenCurrentSource_Click(object sender, RoutedEventArgs e)
     {
         if (await ViewModel.GetCurrentSourceUriAsync() is { } uri)
-            _ = Windows.System.Launcher.LaunchUriAsync(uri);
+            HtmlContent.OpenExternal(uri.AbsoluteUri);
     }
 
     private async void OpenArticle_Click(object sender, RoutedEventArgs e)
     {
         if (await ViewModel.GetDisplayedArticleUriAsync() is { } uri)
-            _ = Windows.System.Launcher.LaunchUriAsync(uri);
+            HtmlContent.OpenExternal(uri.AbsoluteUri);
     }
 
     private void OpenFeedback_Click(object sender, RoutedEventArgs e)
     {
         if (ViewModel.GetDisplayedFeedbackUri() is { } uri)
-            _ = Windows.System.Launcher.LaunchUriAsync(uri);
+            HtmlContent.OpenExternal(uri.AbsoluteUri);
     }
 
     private void OpenWiki_Click(object sender, RoutedEventArgs e)
     {
         if (ViewModel.GetDisplayedWikiUri() is { } uri)
-            _ = Windows.System.Launcher.LaunchUriAsync(uri);
+            HtmlContent.OpenExternal(uri.AbsoluteUri);
     }
 
     private void CopyVersion_Click(object sender, RoutedEventArgs e)
     {
         if (ViewModel.DisplayedVersion is not { } v)
             return;
-        var dp = new DataPackage();
-        dp.SetText(v.VersionId);
-        Clipboard.SetContent(dp);
-        CopiedFeedback.Announce(MoreButton);
+        TryCopy(dp => dp.SetText(v.VersionId));
     }
 
     private async void CopyCurrentSourceLink_Click(object sender, RoutedEventArgs e)
     {
         if (await ViewModel.GetCurrentSourceUriAsync() is { } uri)
-            CopyUri(uri);
+            TryCopy(dp =>
+            {
+                dp.SetText(uri.AbsoluteUri);
+                dp.SetWebLink(uri);
+            });
     }
 
-    private void CopyUri(Uri uri)
+    private void TryCopy(Action<DataPackage> populate)
     {
-        var dp = new DataPackage();
-        dp.SetText(uri.AbsoluteUri);
-        dp.SetWebLink(uri);
-        Clipboard.SetContent(dp);
-        CopiedFeedback.Announce(MoreButton);
+        try
+        {
+            var dp = new DataPackage();
+            populate(dp);
+            Clipboard.SetContent(dp);
+            CopiedFeedback.Announce(MoreButton);
+        }
+        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or UnauthorizedAccessException)
+        {
+            // Clipboard temporarily locked by another process.
+        }
     }
 }
