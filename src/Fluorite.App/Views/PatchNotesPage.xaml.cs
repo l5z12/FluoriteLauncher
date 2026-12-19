@@ -1,5 +1,6 @@
 using Fluorite.App.Services;
 using Fluorite.App.ViewModels;
+using Fluorite.Core.News;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
@@ -99,11 +100,39 @@ public sealed partial class PatchNotesPage : Page
             App.Window?.StartNewInstance(v.VersionId);
     }
 
+    private void SourceMenu_Opening(object sender, object e)
+    {
+        var current = ViewModel.SelectedSource;
+        SourceAutoItem.IsChecked = current == PatchNotesSource.Auto;
+        SourceLauncherItem.IsChecked = current == PatchNotesSource.MojangLauncher;
+        SourceFeedbackItem.IsChecked = current == PatchNotesSource.MojangFeedback;
+        SourceWikiItem.IsChecked = current == PatchNotesSource.MinecraftWiki;
+        SourceLauncherItem.IsEnabled = current == PatchNotesSource.MojangLauncher || ViewModel.DisplayedVersion is { HasOfficialNotes: true };
+    }
+
+    private async void Source_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is string tag && Enum.TryParse<PatchNotesSource>(tag, out var source))
+            await ViewModel.SetSourceAsync(source);
+    }
+
     private void MoreMenu_Opening(object sender, object e) => ViewModel.LookUpArticles();
+
+    private async void OpenCurrentSource_Click(object sender, RoutedEventArgs e)
+    {
+        if (await ViewModel.GetCurrentSourceUriAsync() is { } uri)
+            _ = Windows.System.Launcher.LaunchUriAsync(uri);
+    }
 
     private async void OpenArticle_Click(object sender, RoutedEventArgs e)
     {
         if (await ViewModel.GetDisplayedArticleUriAsync() is { } uri)
+            _ = Windows.System.Launcher.LaunchUriAsync(uri);
+    }
+
+    private void OpenFeedback_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.GetDisplayedFeedbackUri() is { } uri)
             _ = Windows.System.Launcher.LaunchUriAsync(uri);
     }
 
@@ -123,15 +152,9 @@ public sealed partial class PatchNotesPage : Page
         CopiedFeedback.Announce(MoreButton);
     }
 
-    private async void CopyArticleLink_Click(object sender, RoutedEventArgs e)
+    private async void CopyCurrentSourceLink_Click(object sender, RoutedEventArgs e)
     {
-        if (await ViewModel.GetDisplayedArticleUriAsync() is { } uri)
-            CopyUri(uri);
-    }
-
-    private void CopyWikiLink_Click(object sender, RoutedEventArgs e)
-    {
-        if (ViewModel.GetDisplayedWikiUri() is { } uri)
+        if (await ViewModel.GetCurrentSourceUriAsync() is { } uri)
             CopyUri(uri);
     }
 

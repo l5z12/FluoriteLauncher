@@ -439,6 +439,9 @@ public sealed class LauncherSettings
     /// <summary>Platform the Browse page opens with: <c>Modrinth</c> or <c>CurseForge</c>.</summary>
     public string BrowsePlatform { get; set; } = "Modrinth";
 
+    /// <summary>Preferred source on the Patch Notes page (Auto tries Mojang Launcher, feedback.minecraft.net, then Minecraft Wiki).</summary>
+    public News.PatchNotesSource PatchNotesSource { get; set; } = News.PatchNotesSource.Auto;
+
     /// <summary>Extra layout roots (official .minecraft, HMCL/PCL, Prism/MultiMC) browsed in place.</summary>
     [ConfigOption(ConfigOptionTraits.Sensitive | ConfigOptionTraits.MayContainSecrets, "Settings_OtherLaunchers/Header")]
     public List<ExternalRoot> ExternalRoots { get; set; } = [];

@@ -37,16 +37,19 @@ public sealed class PatchNoteVersionItem
     public string DateText { get; }
     public string FullDateText { get; }
     public bool HasOfficialNotes => Model.HasOfficialNotes;
-    public bool IsWikiOnly => !HasOfficialNotes;
     public string AutomationName { get; }
 }
 
 public sealed partial class PatchNotesViewModel(
     PatchNotesService patchNotes,
+    SettingsService settings,
     ILogger<PatchNotesViewModel> logger) : ObservableObject
 {
     private IReadOnlyList<VersionPatchNote> _all = [];
     private CancellationTokenSource? _contentCts;
+    private string? _loadedVersionId;
+    private Uri? _feedbackUri;
+    private Uri? _resolvedWikiUri;
     private bool _disposed;
 
     public static bool IsChinese => CultureInfo.CurrentUICulture.Name.StartsWith("zh", StringComparison.OrdinalIgnoreCase);
@@ -74,6 +77,10 @@ public sealed partial class PatchNotesViewModel(
         nameof(DisplayedDate),
         nameof(HasArticleLink),
         nameof(HasWikiLink),
+        nameof(HasCurrentSourceLink),
+        nameof(OpenCurrentSourceTooltip),
+        nameof(ShowOpenWikiFallback),
+        nameof(ShowOpenArticleFallback),
         nameof(NoOfficialNotesMessage),
         nameof(ShowWebView),
         nameof(ShowNoOfficialNotes),
@@ -89,7 +96,27 @@ public sealed partial class PatchNotesViewModel(
     [NotifyPropertyChangedFor(nameof(ShowWebView), nameof(ShowNoOfficialNotes), nameof(ShowContentError))]
     public partial string? ContentError { get; set; }
 
-    [ObservableProperty] public partial string? ContentSourceBadge { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(
+        nameof(IsCustomSourceSelected),
+        nameof(ShowTryWikiAction),
+        nameof(ShowOpenWikiFallback),
+        nameof(ShowOpenArticleFallback),
+        nameof(ActiveSourceLabel),
+        nameof(ActiveSourceGlyph),
+        nameof(ActiveSourceTooltip),
+        nameof(NoOfficialNotesMessage))]
+    public partial PatchNotesSource SelectedSource { get; set; } = settings.Current.PatchNotesSource;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(
+        nameof(ActiveSourceLabel),
+        nameof(ActiveSourceGlyph),
+        nameof(ActiveSourceTooltip),
+        nameof(OpenCurrentSourceTooltip),
+        nameof(HasFeedbackLink),
+        nameof(HasCurrentSourceLink))]
+    public partial PatchNotesSource? ResolvedSource { get; set; }
 
     [ObservableProperty] public partial string CountSummary { get; set; } = "";
 
@@ -99,11 +126,50 @@ public sealed partial class PatchNotesViewModel(
     public string DisplayedChannelBadge => DisplayedVersion?.ChannelBadge ?? "";
     public string DisplayedDate => DisplayedVersion?.FullDateText ?? "";
     public bool HasArticleLink => DisplayedVersion is { } v && MojangNewsClient.ArticleUri(v.VersionId) is not null;
+    public bool HasFeedbackLink => _feedbackUri is not null;
     public bool HasWikiLink => DisplayedVersion is { } v && MojangNewsClient.WikiUri(v.VersionId, IsChinese) is not null;
+    public bool HasCurrentSourceLink => HasArticleLink || HasFeedbackLink || HasWikiLink;
 
-    public string NoOfficialNotesMessage => DisplayedVersion is { } v
-        ? Loc.Format("PatchNotes_NoOfficialBody", v.VersionId)
-        : "";
+    public string OpenCurrentSourceTooltip => (ResolvedSource ?? SelectedSource) switch
+    {
+        PatchNotesSource.MojangFeedback when HasFeedbackLink => Loc.Get("PatchNotes_OpenFeedback/Text"),
+        PatchNotesSource.MinecraftWiki => Loc.Get("PatchNotes_OpenWikiAction/Text"),
+        PatchNotesSource.MojangLauncher when HasArticleLink => Loc.Get("PatchNotes_OpenArticleAction/Text"),
+        _ => Loc.Get("Home_NewsOpen/Text"),
+    };
+
+    public bool IsCustomSourceSelected => SelectedSource != PatchNotesSource.Auto;
+    public bool ShowTryWikiAction => IsCustomSourceSelected && SelectedSource != PatchNotesSource.MinecraftWiki;
+    public bool ShowOpenWikiFallback => !IsCustomSourceSelected && HasWikiLink;
+    public bool ShowOpenArticleFallback => !IsCustomSourceSelected && HasArticleLink;
+
+    public string ActiveSourceLabel => SourceDisplayName(ResolvedSource ?? SelectedSource);
+
+    public string ActiveSourceGlyph => (ResolvedSource ?? SelectedSource) switch
+    {
+        PatchNotesSource.MojangLauncher => "\uE8A5",
+        PatchNotesSource.MojangFeedback => "\uE774",
+        PatchNotesSource.MinecraftWiki => "\uE82D",
+        _ => "\uE945",
+    };
+
+    public string ActiveSourceTooltip => SelectedSource == PatchNotesSource.Auto && ResolvedSource is { } resolved
+        ? Loc.Format("PatchNotes_SourceTooltipAuto", SourceDisplayName(resolved))
+        : Loc.Format("PatchNotes_SourceTooltip", SourceDisplayName(SelectedSource));
+
+    public string NoOfficialNotesMessage => DisplayedVersion is not { } v
+        ? ""
+        : SelectedSource == PatchNotesSource.Auto
+            ? Loc.Format("PatchNotes_NoOfficialBody", v.VersionId)
+            : Loc.Format("PatchNotes_SourceUnavailableBody", v.VersionId, SourceDisplayName(SelectedSource));
+
+    public static string SourceDisplayName(PatchNotesSource source) => source switch
+    {
+        PatchNotesSource.MojangLauncher => Loc.Get("PatchNotes_SourceLauncher/Text"),
+        PatchNotesSource.MojangFeedback => Loc.Get("PatchNotes_SourceFeedback/Text"),
+        PatchNotesSource.MinecraftWiki => Loc.Get("PatchNotes_SourceWikiItem/Text"),
+        _ => Loc.Get("PatchNotes_SourceAuto/Text"),
+    };
 
     public bool ShowWebView => DisplayedVersion is not null && ContentError is null && !IsLoadingContent && ContentHtml is not null;
     public bool ShowNoOfficialNotes => DisplayedVersion is not null && ContentError is null && !IsLoadingContent && ContentHtml is null;
@@ -171,6 +237,22 @@ public sealed partial class PatchNotesViewModel(
         OfficialNotesOnly = false;
     }
 
+    public Task SetSourceAsync(PatchNotesSource source)
+    {
+        if (SelectedSource == source)
+            return Task.CompletedTask;
+        SelectedSource = source;
+        settings.Current.PatchNotesSource = source;
+        settings.Save();
+        return DisplayedVersion is { } item ? LoadContentAsync(item, refresh: false) : Task.CompletedTask;
+    }
+
+    [RelayCommand]
+    private Task SwitchToAutoAsync() => SetSourceAsync(PatchNotesSource.Auto);
+
+    [RelayCommand]
+    private Task SwitchToWikiAsync() => SetSourceAsync(PatchNotesSource.MinecraftWiki);
+
     public async Task SelectAsync(PatchNoteVersionItem? item)
     {
         if (item is null || _disposed)
@@ -203,7 +285,18 @@ public sealed partial class PatchNotesViewModel(
             : Task.FromResult<Uri?>(null);
 
     public Uri? GetDisplayedWikiUri() =>
-        DisplayedVersion is { } v ? MojangNewsClient.WikiUri(v.VersionId, IsChinese) : null;
+        _resolvedWikiUri ?? (DisplayedVersion is { } v ? MojangNewsClient.WikiUri(v.VersionId, IsChinese) : null);
+
+    public Uri? GetDisplayedFeedbackUri() => _feedbackUri;
+
+    /// <summary>The web URL of the source currently displayed (for the Open in browser button and Copy link).</summary>
+    public async Task<Uri?> GetCurrentSourceUriAsync() => (ResolvedSource ?? SelectedSource) switch
+    {
+        PatchNotesSource.MojangFeedback when _feedbackUri is { } fb => fb,
+        PatchNotesSource.MinecraftWiki => GetDisplayedWikiUri(),
+        PatchNotesSource.MojangLauncher => await GetDisplayedArticleUriAsync() ?? GetDisplayedWikiUri(),
+        _ => _feedbackUri ?? await GetDisplayedArticleUriAsync() ?? GetDisplayedWikiUri(),
+    };
 
     public void Detach()
     {
@@ -302,52 +395,67 @@ public sealed partial class PatchNotesViewModel(
         _contentCts = cts;
         var ct = cts.Token;
 
+        var sameVersion = string.Equals(_loadedVersionId, item.VersionId, StringComparison.OrdinalIgnoreCase);
+        _loadedVersionId = item.VersionId;
+        if (!sameVersion || refresh)
+        {
+            _feedbackUri = null;
+            _resolvedWikiUri = null;
+            OnPropertyChanged(nameof(HasFeedbackLink));
+        }
+
         ContentError = null;
         ContentHtml = null;
-        ContentSourceBadge = null;
+        ResolvedSource = null;
         IsLoadingContent = true;
         try
         {
             string? html = null;
-            string? sourceBadge = null;
+            PatchNotesSource? usedSource = null;
 
-            if (item.HasOfficialNotes && item.Model.Entry is { } entry)
-            {
-                var content = await patchNotes.GetPatchNoteAsync(entry, refresh, ct);
-                if (ct.IsCancellationRequested || _disposed)
-                    return;
-                html = !string.IsNullOrWhiteSpace(content?.Body) ? content.Body : item.Model.ShortText;
-            }
+            var skipFeedbackInAuto = item.Model.IsHistorical || item.Model.Date is { Year: < 2018 };
+            var order = PatchNoteCatalog.ResolveSourceOrder(SelectedSource, item.HasOfficialNotes, skipFeedbackInAuto);
 
-            // Official Mojang changelogs on feedback.minecraft.net (same verbatim articles as minecraft.net, 2018+).
-            if (string.IsNullOrWhiteSpace(html) && !item.Model.IsHistorical && item.Model.Date is not { Year: < 2018 })
+            foreach (var source in order)
             {
-                var feedback = await patchNotes.GetFeedbackPatchNoteAsync(item.VersionId, refresh, ct);
-                if (ct.IsCancellationRequested || _disposed)
-                    return;
-                if (!string.IsNullOrWhiteSpace(feedback?.Body))
+                switch (source)
                 {
-                    html = feedback.Body;
-                    sourceBadge = "feedback.minecraft.net";
+                    case PatchNotesSource.MojangLauncher when item.Model.Entry is { } entry:
+                        html = await LoadFromLauncherAsync(entry, item.Model.ShortText, refresh, ct);
+                        break;
+                    case PatchNotesSource.MojangFeedback:
+                    {
+                        var fb = await patchNotes.GetFeedbackPatchNoteAsync(item.VersionId, refresh, ct);
+                        if (fb?.SourceUrl is { } fbUrl && Uri.TryCreate(fbUrl, UriKind.Absolute, out var fbUri))
+                        {
+                            _feedbackUri = fbUri;
+                            OnPropertyChanged(nameof(HasFeedbackLink));
+                        }
+                        html = fb?.Body;
+                        break;
+                    }
+                    case PatchNotesSource.MinecraftWiki:
+                    {
+                        var wiki = await patchNotes.GetWikiPatchNoteAsync(item.VersionId, IsChinese, refresh, ct);
+                        if (wiki?.SourceUrl is { } wikiUrl && Uri.TryCreate(wikiUrl, UriKind.Absolute, out var wikiUri))
+                            _resolvedWikiUri = wikiUri;
+                        html = wiki?.Body;
+                        break;
+                    }
                 }
-            }
-
-            if (string.IsNullOrWhiteSpace(html))
-            {
-                var wiki = await patchNotes.GetWikiPatchNoteAsync(item.VersionId, IsChinese, refresh, ct);
                 if (ct.IsCancellationRequested || _disposed)
                     return;
-                if (!string.IsNullOrWhiteSpace(wiki?.Body))
+                if (!string.IsNullOrWhiteSpace(html))
                 {
-                    html = wiki.Body;
-                    sourceBadge = Loc.Get("PatchNotes_SourceWiki/Text");
+                    usedSource = source;
+                    break;
                 }
             }
 
             if (string.IsNullOrWhiteSpace(html))
                 return;
 
-            ContentSourceBadge = sourceBadge;
+            ResolvedSource = usedSource;
             ContentHtml = html;
             IsLoadingContent = false;
             ContentReady?.Invoke(this, html);
@@ -368,5 +476,11 @@ public sealed partial class PatchNotesViewModel(
             if (ReferenceEquals(_contentCts, cts) && !_disposed)
                 IsLoadingContent = false;
         }
+    }
+
+    private async Task<string?> LoadFromLauncherAsync(PatchNoteEntry entry, string? fallbackShortText, bool refresh, CancellationToken ct)
+    {
+        var content = await patchNotes.GetPatchNoteAsync(entry, refresh, ct);
+        return !string.IsNullOrWhiteSpace(content?.Body) ? content.Body : fallbackShortText;
     }
 }

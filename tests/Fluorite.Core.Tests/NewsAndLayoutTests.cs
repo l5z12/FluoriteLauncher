@@ -535,6 +535,38 @@ public class PatchNoteCatalogTests
         Assert.NotNull(cached);
         Assert.Equal(note.Body, cached.Body);
     }
+
+    [Fact]
+    public void ResolveSourceOrder_HonorsExplicitAndAutoPreferences()
+    {
+        Assert.Equal(
+            [PatchNotesSource.MojangLauncher, PatchNotesSource.MojangFeedback, PatchNotesSource.MinecraftWiki],
+            PatchNoteCatalog.ResolveSourceOrder(PatchNotesSource.Auto, hasOfficialLauncherNotes: true, skipFeedbackInAuto: false));
+
+        Assert.Equal(
+            [PatchNotesSource.MojangFeedback, PatchNotesSource.MinecraftWiki],
+            PatchNoteCatalog.ResolveSourceOrder(PatchNotesSource.Auto, hasOfficialLauncherNotes: false, skipFeedbackInAuto: false));
+
+        Assert.Equal(
+            [PatchNotesSource.MinecraftWiki],
+            PatchNoteCatalog.ResolveSourceOrder(PatchNotesSource.Auto, hasOfficialLauncherNotes: false, skipFeedbackInAuto: true));
+
+        Assert.Equal(
+            [PatchNotesSource.MojangLauncher],
+            PatchNoteCatalog.ResolveSourceOrder(PatchNotesSource.MojangLauncher, hasOfficialLauncherNotes: true, skipFeedbackInAuto: false));
+
+        Assert.Empty(
+            PatchNoteCatalog.ResolveSourceOrder(PatchNotesSource.MojangLauncher, hasOfficialLauncherNotes: false, skipFeedbackInAuto: false));
+
+        // Explicit MojangFeedback always tries feedback even when Auto would skip it.
+        Assert.Equal(
+            [PatchNotesSource.MojangFeedback],
+            PatchNoteCatalog.ResolveSourceOrder(PatchNotesSource.MojangFeedback, hasOfficialLauncherNotes: false, skipFeedbackInAuto: true));
+
+        Assert.Equal(
+            [PatchNotesSource.MinecraftWiki],
+            PatchNoteCatalog.ResolveSourceOrder(PatchNotesSource.MinecraftWiki, hasOfficialLauncherNotes: true, skipFeedbackInAuto: false));
+    }
 }
 
 public class FluoriteLayoutTests

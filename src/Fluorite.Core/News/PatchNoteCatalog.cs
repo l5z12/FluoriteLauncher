@@ -11,6 +11,19 @@ public enum PatchNoteChannel
     Old,
 }
 
+/// <summary>Where patch-notes content is fetched from.</summary>
+public enum PatchNotesSource
+{
+    /// <summary>Best available source: Mojang Launcher, then feedback.minecraft.net, then Minecraft Wiki.</summary>
+    Auto,
+    /// <summary>Mojang's official launcher feed (<c>launchercontent.mojang.com</c>).</summary>
+    MojangLauncher,
+    /// <summary>Mojang's official Help Center changelogs (<c>feedback.minecraft.net</c>).</summary>
+    MojangFeedback,
+    /// <summary>Minecraft Wiki (<c>minecraft.wiki</c> / <c>zh.minecraft.wiki</c>).</summary>
+    MinecraftWiki,
+}
+
 /// <summary>
 /// A Minecraft version in the patch-notes catalog, pairing a manifest version with Mojang's official launcher patch
 /// note entry when one exists (1.13 onward). Older or unindexed versions still appear with their metadata and links.
@@ -173,6 +186,36 @@ public static class PatchNoteCatalog
         if (exact is not null)
             matches.Insert(0, exact);
         return matches;
+    }
+
+    /// <summary>
+    /// Concrete patch-notes sources to try in order for a version, given the user's preferred
+    /// <paramref name="source"/>. When an explicit source is chosen, only that source is tried.
+    /// </summary>
+    public static IReadOnlyList<PatchNotesSource> ResolveSourceOrder(
+        PatchNotesSource source,
+        bool hasOfficialLauncherNotes,
+        bool skipFeedbackInAuto)
+    {
+        switch (source)
+        {
+            case PatchNotesSource.MojangLauncher:
+                return hasOfficialLauncherNotes ? [PatchNotesSource.MojangLauncher] : [];
+            case PatchNotesSource.MojangFeedback:
+                return [PatchNotesSource.MojangFeedback];
+            case PatchNotesSource.MinecraftWiki:
+                return [PatchNotesSource.MinecraftWiki];
+            default:
+            {
+                var order = new List<PatchNotesSource>(3);
+                if (hasOfficialLauncherNotes)
+                    order.Add(PatchNotesSource.MojangLauncher);
+                if (!skipFeedbackInAuto)
+                    order.Add(PatchNotesSource.MojangFeedback);
+                order.Add(PatchNotesSource.MinecraftWiki);
+                return order;
+            }
+        }
     }
 
     private static readonly string[] s_queryPrefixes =

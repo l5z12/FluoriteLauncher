@@ -2069,15 +2069,23 @@
   <data name="PatchNotes_VersionCountOne" xml:space="preserve"><value>1 version</value></data>
   <data name="PatchNotes_VersionCount" xml:space="preserve"><value>{0} versions</value></data>
   <data name="PatchNotes_VersionList.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Minecraft versions</value></data>
-  <data name="PatchNotes_WikiBadge.Text" xml:space="preserve"><value>Wiki</value></data>
   <data name="PatchNotes_NoMatches.Text" xml:space="preserve"><value>No versions match your search or filters.</value></data>
   <data name="PatchNotes_ClearFilters.Content" xml:space="preserve"><value>Clear filters</value></data>
   <data name="PatchNotes_NewInstanceButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>New instance with this version</value></data>
-  <data name="PatchNotes_OpenWikiButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Open Minecraft Wiki</value></data>
-  <data name="PatchNotes_OpenWikiButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Open Minecraft Wiki</value></data>
+  <data name="PatchNotes_OpenArticleItem.Text" xml:space="preserve"><value>Open on minecraft.net</value></data>
+  <data name="PatchNotes_OpenFeedback.Text" xml:space="preserve"><value>Open on feedback.minecraft.net</value></data>
   <data name="PatchNotes_MoreButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>More actions</value></data>
   <data name="PatchNotes_MoreButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>More actions</value></data>
-  <data name="PatchNotes_SourceWiki.Text" xml:space="preserve"><value>Minecraft Wiki</value></data>
+  <data name="PatchNotes_SourceButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Patch notes source</value></data>
+  <data name="PatchNotes_SourceAuto.Text" xml:space="preserve"><value>Automatic</value></data>
+  <data name="PatchNotes_SourceLauncher.Text" xml:space="preserve"><value>Mojang Launcher</value></data>
+  <data name="PatchNotes_SourceFeedback.Text" xml:space="preserve"><value>feedback.minecraft.net</value></data>
+  <data name="PatchNotes_SourceWikiItem.Text" xml:space="preserve"><value>Minecraft Wiki</value></data>
+  <data name="PatchNotes_SourceTooltip" xml:space="preserve"><value>Source: {0}</value></data>
+  <data name="PatchNotes_SourceTooltipAuto" xml:space="preserve"><value>Source: {0} (Automatic)</value></data>
+  <data name="PatchNotes_SourceUnavailableBody" xml:space="preserve"><value>Minecraft {0} doesn't have patch notes on {1}. Try another source or open the page in your browser.</value></data>
+  <data name="PatchNotes_SwitchToAuto.Content" xml:space="preserve"><value>Switch to Automatic</value></data>
+  <data name="PatchNotes_TryWiki.Content" xml:space="preserve"><value>Try Minecraft Wiki</value></data>
   <data name="PatchNotes_NoOfficialTitle.Text" xml:space="preserve"><value>Patch notes unavailable</value></data>
   <data name="PatchNotes_NoOfficialBody" xml:space="preserve"><value>Couldn't load patch notes for Minecraft {0} from Mojang or the Minecraft Wiki right now. You can open the page in your browser or try again.</value></data>
   <data name="PatchNotes_OpenWikiAction.Text" xml:space="preserve"><value>Open Minecraft Wiki</value></data>
