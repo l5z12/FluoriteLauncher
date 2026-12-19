@@ -466,7 +466,7 @@
 
         <!-- Settings tab (level.dat edits) -->
         <ScrollViewer x:Name="SettingsPanel" Grid.Row="3" Visibility="Collapsed">
-            <StackPanel Spacing="12" Padding="0,4,0,24" MaxWidth="680" HorizontalAlignment="Left">
+            <StackPanel Spacing="12" Padding="0,4,0,24">
                 <TextBlock x:Uid="World_SettingsHint" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
                 <TextBox x:Uid="World_SettingsName" Text="{x:Bind ViewModel.EditName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" MaxLength="120"
                          IsEnabled="{x:Bind ViewModel.CanEditSettings, Mode=OneWay}" />
