@@ -15,7 +15,7 @@
     <Company>FluoriteLauncher</Company>
     <Product>Fluorite Launcher</Product>
     <Copyright>Copyright © FluoriteLauncher contributors</Copyright>
-    <VersionPrefix>0.1.0</VersionPrefix>
+    <VersionPrefix>0.1.1</VersionPrefix>
 
     <!-- Shared TFMs -->
     <FluoriteCoreTfm>net10.0</FluoriteCoreTfm>
