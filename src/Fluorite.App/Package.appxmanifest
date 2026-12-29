@@ -8,7 +8,7 @@
   IgnorableNamespaces="uap uap5 desktop6 rescap">
 
   <!-- Name/Publisher are replaced by the Partner Center reservation before Store submission. -->
-  <Identity Name="FluoriteLauncher" Publisher="CN=FluoriteLauncher Dev" Version="0.1.0.0" />
+  <Identity Name="FluoriteLauncher" Publisher="CN=FluoriteLauncher Dev" Version="0.1.1.0" />
 
   <Properties>
     <DisplayName>Fluorite Launcher</DisplayName>
