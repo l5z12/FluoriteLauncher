@@ -1,5 +1,11 @@
-import type { HastPluginDefinition } from 'satteri';
+import type { SatteriResolvedOptions } from '@astrojs/markdown-satteri';
 import { blob } from '../site';
+
+// Derive the plugin type from @astrojs/markdown-satteri so it stays in lockstep with the satteri version Astro ships.
+type HastPluginDefinition = Exclude<
+    Extract<SatteriResolvedOptions['hastPlugins'][number], { name: string }>,
+    (...args: never[]) => unknown
+>;
 
 // A Sätteri hast plugin for the repository's own Markdown (PRIVACY.md, TERMS.md), which is written for GitHub:
 // - repo-relative links point at the site's page for that document, or at the file on GitHub;
